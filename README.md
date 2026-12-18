@@ -18,3 +18,15 @@ AI video production and publishing workspace.
 - `storage` — local development output; production storage will be configurable.
 
 Publishing is intentionally separated from generation so every upload requires an explicit review and approval step.
+
+## Local development
+
+Set the YouTube OAuth values in your local environment (never commit them):
+
+```powershell
+$env:YOUTUBE_CLIENT_ID = "your-client-id"
+$env:YOUTUBE_CLIENT_SECRET = "your-client-secret"
+node server.js
+```
+
+Open `http://localhost:3000`. The YouTube callback is `/api/auth/youtube/callback`.

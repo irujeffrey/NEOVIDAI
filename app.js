@@ -5,6 +5,7 @@ const previewFormat = document.querySelector('#previewFormat');
 const previewTitle = document.querySelector('#previewTitle');
 const toast = document.querySelector('#toast');
 const projectList = document.querySelector('#projectList');
+const youtubeButton = document.querySelector('#youtubeButton');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 let toastTimer;
@@ -53,5 +54,18 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   topic.focus();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
+
+youtubeButton.addEventListener('click', async () => {
+  try {
+    const response = await fetch('/api/youtube/status');
+    const status = await response.json();
+    if (status.connected) return showToast('YouTube is already connected.');
+    window.location.href = '/api/auth/youtube';
+  } catch {
+    showToast('Start the NEOVIDAI server before connecting YouTube.');
+  }
+});
+
+if (new URLSearchParams(window.location.search).get('youtube') === 'connected') showToast('YouTube connected successfully.');
 
 updatePreview();
