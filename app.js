@@ -6,6 +6,13 @@ const previewTitle = document.querySelector('#previewTitle');
 const toast = document.querySelector('#toast');
 const projectList = document.querySelector('#projectList');
 const youtubeButton = document.querySelector('#youtubeButton');
+const planPanel = document.querySelector('#planPanel');
+const planTitle = document.querySelector('#planTitle');
+const planHook = document.querySelector('#planHook');
+const planDuration = document.querySelector('#planDuration');
+const planVoice = document.querySelector('#planVoice');
+const planMedia = document.querySelector('#planMedia');
+const sceneList = document.querySelector('#sceneList');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 let toastTimer;
@@ -40,12 +47,28 @@ form.addEventListener('submit', (event) => {
     return;
   }
 
-  const row = document.createElement('div');
-  row.className = 'table-row';
-  row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">04</span><strong>${value.replace(/[<>]/g, '')}</strong></span><span>${format.options[format.selectedIndex].text}</span><span>Just now</span><span class="status-pill amber">Planning</span>`;
-  projectList.appendChild(row);
-  showToast('Your video plan is being prepared.');
-  document.querySelector('#projects').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const submitButton = form.querySelector('.primary-button');
+  submitButton.disabled = true;
+  submitButton.innerHTML = '<span>◌</span> Generating plan…';
+  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
+    .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
+    .then((plan) => {
+      planTitle.textContent = plan.title;
+      planHook.textContent = plan.hook;
+      planDuration.textContent = plan.duration;
+      planVoice.textContent = plan.voice;
+      planMedia.textContent = plan.mediaSource;
+      sceneList.innerHTML = plan.scenes.map((scene, index) => `<article class="scene-item"><span class="scene-number">0${index + 1}</span><div><span class="scene-time">${scene.time}</span><strong>${scene.visual}</strong><p>${scene.narration}</p></div></article>`).join('');
+      planPanel.hidden = false;
+      const row = document.createElement('div');
+      row.className = 'table-row';
+      row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">04</span><strong>${value.replace(/[<>]/g, '')}</strong></span><span>${format.options[format.selectedIndex].text}</span><span>Just now</span><span class="status-pill green">Plan ready</span>`;
+      projectList.appendChild(row);
+      showToast(plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
+      planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    })
+    .catch((error) => showToast(error.message))
+    .finally(() => { submitButton.disabled = false; submitButton.innerHTML = '<span>✦</span> Generate video plan <span class="arrow">→</span>'; });
 });
 
 document.querySelector('#newProjectButton').addEventListener('click', () => {
