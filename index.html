@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="NEOVIDAI turns one idea into a ready-to-publish video." />
+    <title>NEOVIDAI — AI video studio</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#top" aria-label="NEOVIDAI home">
+          <span class="brand-mark">N</span>
+          <span>NEOVIDAI</span>
+        </a>
+
+        <nav class="primary-nav" aria-label="Main navigation">
+          <a class="nav-item active" href="#studio"><span class="nav-icon">✦</span>Studio</a>
+          <a class="nav-item" href="#projects"><span class="nav-icon">▣</span>Projects</a>
+          <a class="nav-item" href="#publishing"><span class="nav-icon">↗</span>Publishing</a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="usage-card">
+            <div class="usage-label"><span>Monthly renders</span><span>3 / 10</span></div>
+            <div class="progress"><span></span></div>
+            <p>7 renders left this month</p>
+          </div>
+          <a class="nav-item" href="#settings"><span class="nav-icon">⚙</span>Settings</a>
+          <div class="profile"><span class="avatar">JC</span><span><strong>Jeffrey C.</strong><small>Creator account</small></span><span class="profile-more">•••</span></div>
+        </div>
+      </aside>
+
+      <main class="main-content" id="top">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">Creator studio</p>
+            <h1>Make something people will watch.</h1>
+          </div>
+          <div class="topbar-actions">
+            <button class="icon-button" aria-label="Notifications">♢</button>
+            <button class="secondary-button" id="newProjectButton">+ New project</button>
+          </div>
+        </header>
+
+        <section class="hero-grid" id="studio">
+          <div class="create-card">
+            <div class="section-kicker"><span class="sparkle">✦</span> New video</div>
+            <h2>What should we make today?</h2>
+            <p class="muted">Start with a topic. NEOVIDAI will shape the story, scenes, voiceover and captions for you.</p>
+
+            <form id="videoForm">
+              <label for="topic">Video topic</label>
+              <div class="topic-input-wrap">
+                <textarea id="topic" rows="3" placeholder="e.g. 5 surprising facts about the ocean"></textarea>
+                <span class="input-hint">⌘ ↵</span>
+              </div>
+              <div class="form-row">
+                <label class="select-label">Format
+                  <select id="format">
+                    <option value="short">Short video · 9:16</option>
+                    <option value="landscape">Landscape · 16:9</option>
+                    <option value="square">Square · 1:1</option>
+                  </select>
+                </label>
+                <label class="select-label">Voice
+                  <select id="voice">
+                    <option>Warm narrator</option>
+                    <option>Confident storyteller</option>
+                    <option>Energetic host</option>
+                  </select>
+                </label>
+              </div>
+              <button class="primary-button" type="submit"><span>✦</span> Generate video plan <span class="arrow">→</span></button>
+              <p class="form-note">You’ll review the script before anything is rendered or published.</p>
+            </form>
+          </div>
+
+          <div class="preview-card" aria-label="Video preview">
+            <div class="preview-top"><span class="live-dot"></span><span>Preview canvas</span><span class="preview-format" id="previewFormat">9:16</span></div>
+            <div class="video-canvas">
+              <div class="canvas-glow"></div>
+              <div class="play-orb">▶</div>
+              <div class="canvas-copy"><span class="mini-tag">NEOVIDAI / 001</span><strong id="previewTitle">Your next story<br />starts here.</strong><span class="canvas-caption">AI-assisted video, made simple.</span></div>
+              <div class="canvas-controls"><span>00:00</span><span class="timeline"><i></i></span><span>00:30</span></div>
+            </div>
+            <div class="preview-footer"><span>Ready for your idea</span><span class="status-pill">Draft</span></div>
+          </div>
+        </section>
+
+        <section class="workflow-section">
+          <div class="section-heading"><div><p class="eyebrow">The workflow</p><h2>From idea to everywhere.</h2></div><span class="muted small">Your content, your approval, your channels.</span></div>
+          <div class="workflow-grid">
+            <article class="workflow-card"><span class="step-number">01</span><span class="workflow-icon">✎</span><h3>Shape the story</h3><p>Turn a rough topic into a clear script and scene-by-scene plan.</p></article>
+            <article class="workflow-card"><span class="step-number">02</span><span class="workflow-icon">◉</span><h3>Build the video</h3><p>Generate voice, visuals, captions and a polished first cut.</p></article>
+            <article class="workflow-card"><span class="step-number">03</span><span class="workflow-icon">↗</span><h3>Publish everywhere</h3><p>Approve once, then send the final video to YouTube and Facebook.</p></article>
+          </div>
+        </section>
+
+        <section class="projects-section" id="projects">
+          <div class="section-heading"><div><p class="eyebrow">Recent work</p><h2>Projects in progress</h2></div><a class="text-link" href="#projects">View all <span>→</span></a></div>
+          <div class="project-table" id="projectList">
+            <div class="table-row table-head"><span>Project</span><span>Format</span><span>Updated</span><span>Status</span></div>
+            <div class="table-row"><span class="project-name"><span class="project-thumb thumb-one">01</span><strong>Why the ocean is still unexplored</strong></span><span>Short · 9:16</span><span>Today, 10:42</span><span class="status-pill amber">Script ready</span></div>
+            <div class="table-row"><span class="project-name"><span class="project-thumb thumb-two">02</span><strong>3 habits that change your mornings</strong></span><span>Landscape · 16:9</span><span>Yesterday</span><span class="status-pill blue">Rendering</span></div>
+            <div class="table-row"><span class="project-name"><span class="project-thumb thumb-three">03</span><strong>The quiet power of consistency</strong></span><span>Short · 9:16</span><span>Dec 14, 2026</span><span class="status-pill green">Published</span></div>
+          </div>
+        </section>
+
+        <footer class="footer"><span>NEOVIDAI <span class="muted">· Make more. Move faster.</span></span><span class="muted">v0.1 prototype</span></footer>
+      </main>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
