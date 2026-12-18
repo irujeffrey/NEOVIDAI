@@ -30,3 +30,7 @@ node server.js
 ```
 
 Open `http://localhost:3000`. The YouTube callback is `/api/auth/youtube/callback`.
+
+## Vercel deployment
+
+Import this GitHub repository into Vercel and add `GEMINI_API_KEY` under Project Settings → Environment Variables. Every push to `main` will then deploy the website automatically. The production topic-generation endpoint is `api/generate.js`.
