@@ -2,6 +2,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
   const query = new URL(req.url, 'http://localhost').searchParams.get('q');
   if (!query) return res.status(400).json({ error: 'A search query is required.' });
+  if (query.trim().length > 200) return res.status(413).json({ error: 'The visual search query is too long.' });
   if (!process.env.PIXABAY_API_KEY) return res.status(200).json({ source: 'demo', items: [] });
   try {
     const params = new URLSearchParams({ key: process.env.PIXABAY_API_KEY, q: query, safesearch: 'true', per_page: '6', order: 'popular' });

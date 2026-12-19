@@ -73,7 +73,12 @@ let draftUrl = null;
 let draftBlob = null;
 let sessionMedia = [];
 let mediaRequestId = 0;
+let isRendering = false;
 const projectStorageKey = 'neovidai-projects';
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
+}
 
 function getSavedProjects() {
   try { return JSON.parse(localStorage.getItem(projectStorageKey) || '[]'); } catch { return []; }
@@ -105,7 +110,7 @@ function renderSavedProjects() {
     row.className = 'table-row saved-project-row';
     row.dataset.savedProject = project.id;
     const date = new Date(project.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">${String(index + 1).padStart(2, '0')}</span><strong>${(project.topic || project.title || 'Untitled project').replace(/[<>]/g, '')}</strong></span><span>${formatLabels[project.format] || project.format || 'Short · 9:16'}</span><span>${date}</span><span class="project-actions"><span class="status-pill green">${project.status || 'Plan ready'}</span><button type="button" data-project-action="duplicate">Copy</button><button type="button" data-project-action="delete">Delete</button></span>`;
+    row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">${String(index + 1).padStart(2, '0')}</span><strong>${escapeHtml(project.topic || project.title || 'Untitled project')}</strong></span><span>${escapeHtml(formatLabels[project.format] || project.format || 'Short · 9:16')}</span><span>${date}</span><span class="project-actions"><span class="status-pill green">${escapeHtml(project.status || 'Plan ready')}</span><button type="button" data-project-action="duplicate">Copy</button><button type="button" data-project-action="delete">Delete</button></span>`;
     row.addEventListener('click', () => openSavedProject(project.id));
     row.querySelector('[data-project-action="duplicate"]').addEventListener('click', (event) => { event.stopPropagation(); duplicateProject(project.id); });
     row.querySelector('[data-project-action="delete"]').addEventListener('click', (event) => { event.stopPropagation(); deleteProject(project.id); });
@@ -281,6 +286,14 @@ captionStyle.addEventListener('change', () => {
   }
 }));
 
+mediaSource.addEventListener('change', () => {
+  if (!currentPlan) return;
+  currentPlan.mediaSource = mediaSource.value;
+  saveProject(currentPlan.status || 'Plan ready');
+  markDraftStale();
+  loadMedia(currentPlan.title || topic.value.trim());
+});
+
 detailLevel.addEventListener('change', () => {
   if (currentPlan) {
     currentPlan.detailLevel = detailLevel.value;
@@ -368,7 +381,7 @@ async function loadMedia(query) {
     saveProject(currentPlan.status || 'Plan ready');
     renderSceneEditor(currentPlan.scenes || []);
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
-    mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.url || item.page}" target="_blank" rel="noreferrer" download="neovidai-scene-${item.type}.jpg"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.generated ? 'AI image' : item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
+    mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${escapeHtml(item.url || item.page || '#')}" target="_blank" rel="noreferrer" download="neovidai-scene-${escapeHtml(item.type || 'image')}.jpg"><img src="${escapeHtml(item.preview || '')}" alt="${escapeHtml(item.author || 'Stock visual')}"><span>${item.generated ? 'AI image' : escapeHtml(item.type || 'image')}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
   } catch (error) {
     if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
     mediaNote.textContent = error.message || 'Visual search is unavailable right now.';
@@ -598,6 +611,7 @@ async function renderVisualDraft(plan) {
 
 renderButton.addEventListener('click', async () => {
   if (!currentPlan) return;
+  isRendering = true;
   renderButton.disabled = true;
   renderButton.textContent = '◌ Rendering draft…';
   renderProgress.hidden = false;
@@ -607,6 +621,7 @@ renderButton.addEventListener('click', async () => {
     const blob = await renderVisualDraft(currentPlan, (percent) => {
       renderPercent.textContent = `${percent}%`;
       renderProgressBar.style.width = `${percent}%`;
+      renderProgressBar.setAttribute('aria-valuenow', String(percent));
     });
     draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
@@ -627,7 +642,15 @@ renderButton.addEventListener('click', async () => {
     renderButton.textContent = '▶ Render video with voice';
     renderProgress.hidden = true;
     showToast(error.message);
+  } finally {
+    isRendering = false;
   }
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (!isRendering) return;
+  event.preventDefault();
+  event.returnValue = 'Your video is still rendering.';
 });
 
 uploadButton.addEventListener('click', async () => {

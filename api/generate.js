@@ -55,6 +55,7 @@ module.exports = async function handler(req, res) {
   const { topic, script, inputMode, detailLevel, format, voice, mediaSource } = req.body || {};
   const source = inputMode === 'script' ? script : topic;
   if (!source || source.trim().length < 3) return res.status(400).json({ error: inputMode === 'script' ? 'Paste a script first.' : 'Enter a video topic first.' });
+  if (source.trim().length > (inputMode === 'script' ? 24000 : 800)) return res.status(413).json({ error: inputMode === 'script' ? 'That script is too long for one request. Split it into smaller projects.' : 'That topic is too long. Keep it under 800 characters.' });
   if (!process.env.GEMINI_API_KEY) return res.status(200).json(inputMode === 'script' ? scriptDemoPlan(source, format, voice, mediaSource) : demoPlan(topic, format, voice, mediaSource, detailLevel));
 
   try {
@@ -72,7 +73,9 @@ module.exports = async function handler(req, res) {
     if (!response.ok) return res.status(502).json({ error: data.error?.message || 'Gemini generation failed.' });
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) return res.status(502).json({ error: 'Gemini returned an empty response.' });
-    const plan = JSON.parse(text);
+    let plan;
+    try { plan = JSON.parse(text); } catch { return res.status(502).json({ error: 'Gemini returned an invalid video plan. Please try again.' }); }
+    if (!Array.isArray(plan.scenes) || !plan.scenes.length) return res.status(502).json({ error: 'Gemini returned a plan without scenes. Please try again.' });
     if (inputMode === 'script') plan.sourceScript = source;
     return res.status(200).json(plan);
   } catch (error) {

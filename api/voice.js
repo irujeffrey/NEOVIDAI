@@ -3,6 +3,7 @@ module.exports = async function handler(req, res) {
   if (!process.env.ELEVENLABS_API_KEY) return res.status(503).json({ error: 'ELEVENLABS_API_KEY is not configured.' });
   const { text, voiceId } = req.body || {};
   if (!text) return res.status(400).json({ error: 'Narration text is required.' });
+  if (text.trim().length > 12000) return res.status(413).json({ error: 'The narration is too long for one voiceover. Split the project into smaller parts.' });
   const selectedVoice = voiceId || process.env.ELEVENLABS_VOICE_ID || 'JBFqnCBsd6RMkjVDRZzb';
   try {
     const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${selectedVoice}`, {

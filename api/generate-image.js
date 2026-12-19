@@ -3,6 +3,7 @@ module.exports = async function handler(req, res) {
   if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) return res.status(503).json({ error: 'Cloudflare image generation is not configured. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in Vercel.' });
   const { prompt, aspectRatio } = req.body || {};
   if (!prompt || prompt.trim().length < 3) return res.status(400).json({ error: 'An image prompt is required.' });
+  if (prompt.trim().length > 4000) return res.status(413).json({ error: 'The visual prompt is too long.' });
   try {
     const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
       method: 'POST',

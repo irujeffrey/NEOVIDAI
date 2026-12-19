@@ -96,6 +96,8 @@ function scriptDemoPlan(script, format, voice, mediaSource) {
 async function generatePlan(input) {
   const { topic, script, inputMode, detailLevel, format, voice, mediaSource } = input;
   const source = inputMode === 'script' ? script : topic;
+  if (!source || source.trim().length < 3) throw new Error(inputMode === 'script' ? 'Paste a script first.' : 'Enter a video topic first.');
+  if (source.trim().length > (inputMode === 'script' ? 24000 : 800)) throw new Error(inputMode === 'script' ? 'That script is too long for one request. Split it into smaller projects.' : 'That topic is too long. Keep it under 800 characters.');
   if (!process.env.GEMINI_API_KEY) return inputMode === 'script' ? scriptDemoPlan(source, format, voice, mediaSource) : demoPlan(topic, format, voice, mediaSource, detailLevel);
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const targetScenes = inputMode === 'script' ? Math.max(1, Math.ceil(source.length / 260), depthSceneCount(source, detailLevel)) : depthSceneCount(source, detailLevel);
@@ -109,7 +111,9 @@ async function generatePlan(input) {
   if (!response.ok) throw new Error(data.error?.message || 'Gemini generation failed.');
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('Gemini returned an empty response.');
-    const plan = JSON.parse(text);
+    let plan;
+    try { plan = JSON.parse(text); } catch { throw new Error('Gemini returned an invalid video plan. Please try again.'); }
+    if (!Array.isArray(plan.scenes) || !plan.scenes.length) throw new Error('Gemini returned a plan without scenes. Please try again.');
     if (inputMode === 'script') plan.sourceScript = source;
     return plan;
 }
