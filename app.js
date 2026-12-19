@@ -15,6 +15,8 @@ const planMedia = document.querySelector('#planMedia');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
 const downloadLink = document.querySelector('#downloadLink');
+const mediaGrid = document.querySelector('#mediaGrid');
+const mediaNote = document.querySelector('#mediaNote');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 let toastTimer;
@@ -65,6 +67,7 @@ form.addEventListener('submit', (event) => {
       planMedia.textContent = plan.mediaSource;
       sceneList.innerHTML = plan.scenes.map((scene, index) => `<article class="scene-item"><span class="scene-number">0${index + 1}</span><div><span class="scene-time">${scene.time}</span><strong>${scene.visual}</strong><p>${scene.narration}</p></div></article>`).join('');
       planPanel.hidden = false;
+      loadMedia(value);
       const row = document.createElement('div');
       row.className = 'table-row';
       row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">04</span><strong>${value.replace(/[<>]/g, '')}</strong></span><span>${format.options[format.selectedIndex].text}</span><span>Just now</span><span class="status-pill green">Plan ready</span>`;
@@ -75,6 +78,17 @@ form.addEventListener('submit', (event) => {
     .catch((error) => showToast(error.message))
     .finally(() => { submitButton.disabled = false; submitButton.innerHTML = '<span>✦</span> Generate video plan <span class="arrow">→</span>'; });
 });
+
+async function loadMedia(query) {
+  mediaGrid.innerHTML = '<span class="media-loading">Finding visuals…</span>';
+  try {
+    const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
+    const data = await response.json();
+    currentPlan.media = data.items || [];
+    mediaNote.textContent = data.source === 'pixabay' ? 'Free suggestions from Pixabay · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
+    mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.page}" target="_blank" rel="noreferrer"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
+  } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
+}
 
 document.querySelector('#newProjectButton').addEventListener('click', () => {
   topic.value = '';
