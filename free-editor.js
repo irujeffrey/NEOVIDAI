@@ -29,20 +29,53 @@
     .scene-edit-actions{display:flex;gap:5px}.scene-edit-actions button{padding:6px 8px}
     .free-voice-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:15px}
     .free-voice-row select{max-width:280px}.free-voice-row button{border:0;border-radius:7px;padding:9px 12px;background:var(--orange);color:#17100e;font-weight:700;cursor:pointer}
+    .free-music-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:center;margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:9px;background:#19191f}
+    .free-music-row label{display:grid;gap:6px;color:var(--muted);font-size:10px}
+    .free-music-row input[type=range]{width:100%;accent-color:var(--orange)}
+    .free-music-row output{color:var(--text);font-size:11px;font-variant-numeric:tabular-nums}
+    .free-music-row button{border:1px solid var(--line);border-radius:7px;padding:9px 12px;background:#24242b;color:var(--text);cursor:pointer;font-size:11px}
+    .free-music-row button:hover{border-color:var(--orange)}
     .free-edit-studio button:disabled{opacity:.45;cursor:not-allowed}
   `;
   document.head.append(style);
   const editor = document.createElement('section');
   editor.className = 'free-edit-studio';
-  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set duration in seconds and choose video in/out points for each assigned clip. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
+  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set duration in seconds and choose video in/out points for each assigned clip. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><div class="free-music-row"><label for="freeMusicVolume">Generated ambient music volume <output id="freeMusicVolumeValue">100%</output><input id="freeMusicVolume" type="range" min="0" max="100" step="1" value="100"></label><button type="button" id="freeMusicMute" aria-pressed="false">Mute music</button></div><p class="free-edit-note">This is a simple soundtrack synthesized in your browser at no cost. It is embedded in the exported WebM draft; it is not a licensed music library.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
   panel.append(editor);
   const list = editor.querySelector('#freeSceneEditor');
   const voiceSelect = editor.querySelector('#freeVoiceSelect');
   const timelineTrack = editor.querySelector('#freeTimelineTrack');
   const timelineTotal = editor.querySelector('#freeTimelineTotal');
   const templateGrid = editor.querySelector('#freeTemplateGrid');
+  const musicVolumeInput = editor.querySelector('#freeMusicVolume');
+  const musicVolumeValue = editor.querySelector('#freeMusicVolumeValue');
+  const musicMuteButton = editor.querySelector('#freeMusicMute');
   let plan = null;
   let voices = [];
+  function renderMusicControls(active) {
+    const volume = Math.max(0, Math.min(100, Number.isFinite(Number(active.musicVolume)) ? Number(active.musicVolume) : 100));
+    const muted = active.musicMuted === true;
+    musicVolumeInput.value = String(volume);
+    musicVolumeValue.textContent = volume + '%';
+    musicMuteButton.textContent = muted ? 'Unmute music' : 'Mute music';
+    musicMuteButton.setAttribute('aria-pressed', String(muted));
+  }
+  musicVolumeInput.addEventListener('input', () => {
+    const active = getPlan();
+    if (!active) return;
+    const volume = Math.max(0, Math.min(100, Number(musicVolumeInput.value) || 0));
+    plan = { ...active, musicVolume: volume };
+    window.neovidaiPlan = plan;
+    musicVolumeValue.textContent = volume + '%';
+  });
+  musicVolumeInput.addEventListener('change', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, musicVolume: Math.max(0, Math.min(100, Number(musicVolumeInput.value) || 0)) });
+  });
+  musicMuteButton.addEventListener('click', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, musicMuted: active.musicMuted !== true });
+  });
   const getPlan = () => window.neovidaiPlan || plan;
   function updatePlan(next) {
     plan = next;
@@ -61,6 +94,7 @@
     const active = getPlan();
     list.replaceChildren();
     if (!active || !Array.isArray(active.scenes)) return;
+    renderMusicControls(active);
     timelineTrack.replaceChildren();
     const totalSeconds = active.scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 5), 0);
     timelineTotal.textContent = active.scenes.length + ' scenes · ' + totalSeconds + ' seconds';
