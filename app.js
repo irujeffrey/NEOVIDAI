@@ -69,12 +69,12 @@ function saveProject(status = 'Plan ready') {
   if (!currentPlan) return;
   const projects = getSavedProjects();
   const existing = projects.find((project) => project.id === currentPlan.id);
-  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.sourceText || topic.value.trim(), format: format.value, status, updatedAt: new Date().toISOString() };
+  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.title || topic.value.trim(), sourceText: currentPlan.sourceText || topic.value.trim(), format: format.value, status, updatedAt: new Date().toISOString() };
   const persistedProject = { ...project, media: (project.media || []).filter((item) => !item.local && !item.generated) };
   currentPlan = project;
   inputMode.value = project.sourceMode || 'topic';
   updateInputMode();
-  if (inputMode.value === 'script') scriptInput.value = project.topic || '';
+  if (inputMode.value === 'script') scriptInput.value = project.sourceText || project.topic || '';
   const next = existing ? projects.map((item) => item.id === project.id ? persistedProject : item) : [persistedProject, ...projects];
   saveProjects(next);
   renderSavedProjects();
@@ -99,8 +99,8 @@ function openSavedProject(id) {
   currentPlan = project;
   inputMode.value = project.sourceMode || 'topic';
   updateInputMode();
-  topic.value = inputMode.value === 'topic' ? project.topic || '' : '';
-  scriptInput.value = inputMode.value === 'script' ? project.topic || '' : '';
+  topic.value = inputMode.value === 'topic' ? project.sourceText || project.topic || '' : '';
+  scriptInput.value = inputMode.value === 'script' ? project.sourceText || project.topic || '' : '';
   format.value = project.format || 'short';
   if ([...document.querySelector('#voice').options].some((option) => option.value === project.voice)) document.querySelector('#voice').value = project.voice;
   captionStyle.value = project.captionStyle || 'clean';
