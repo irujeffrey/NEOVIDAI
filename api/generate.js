@@ -40,14 +40,27 @@ function topicDemoPlan(topic, format, voice, mediaSource, detailLevel) {
 }
 
 function scriptDemoPlan(script, format, voice, mediaSource, detailLevel) {
-  const sentences = script.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [script];
   const sceneCount = Math.max(1, Math.min(40, Math.max(Math.ceil(script.length / 260), depthSceneCount(script, detailLevel))));
-  const sentencesPerScene = Math.max(1, Math.ceil(sentences.length / sceneCount));
-  const scenes = [];
-  for (let index = 0; index < sentences.length; index += sentencesPerScene) {
-    const narration = sentences.slice(index, index + sentencesPerScene).map((sentence) => sentence.trim()).filter(Boolean).join(' ').trim();
-    scenes.push({ time: `Scene ${scenes.length + 1}`, visual: 'Supporting visual matched to this section of the script', narration, durationSeconds: 5 });
+  const targetChunkLength = Math.ceil(script.length / sceneCount);
+  const words = script.trim().split(/\s+/);
+  const chunks = [];
+  let currentChunk = '';
+  for (const word of words) {
+    const nextChunk = currentChunk ? currentChunk + ' ' + word : word;
+    if (currentChunk && nextChunk.length > targetChunkLength && chunks.length < sceneCount - 1) {
+      chunks.push(currentChunk);
+      currentChunk = word;
+    } else {
+      currentChunk = nextChunk;
+    }
   }
+  if (currentChunk) chunks.push(currentChunk);
+  const scenes = chunks.map((narration, index) => ({
+    time: `Scene ${index + 1}`,
+    visual: 'Supporting visual matched to this section of the script',
+    narration,
+    durationSeconds: 5
+  }));
   return {
     title: 'Script-based video',
     hook: scenes[0]?.narration || 'Your script is ready to become a video.',
