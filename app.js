@@ -34,6 +34,7 @@ mp4Link.hidden = true;
 cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
+const localMediaInput = document.querySelector('#localMedia');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 const voiceProfiles = {
@@ -45,6 +46,7 @@ let toastTimer;
 let currentPlan = null;
 let draftUrl = null;
 let draftBlob = null;
+let sessionMedia = [];
 const projectStorageKey = 'neovidai-projects';
 
 function getSavedProjects() {
@@ -60,8 +62,9 @@ function saveProject(status = 'Plan ready') {
   const projects = getSavedProjects();
   const existing = projects.find((project) => project.id === currentPlan.id);
   const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: topic.value.trim(), format: format.value, status, updatedAt: new Date().toISOString() };
+  const persistedProject = { ...project, media: (project.media || []).filter((item) => !item.local) };
   currentPlan = project;
-  const next = existing ? projects.map((item) => item.id === project.id ? project : item) : [project, ...projects];
+  const next = existing ? projects.map((item) => item.id === project.id ? persistedProject : item) : [persistedProject, ...projects];
   saveProjects(next);
   renderSavedProjects();
 }
@@ -196,7 +199,7 @@ async function loadMedia(query) {
   try {
     const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
     const data = await response.json();
-    currentPlan.media = data.items || [];
+    currentPlan.media = [...(data.items || []), ...sessionMedia];
     saveProject(currentPlan.status || 'Plan ready');
     renderSceneEditor(currentPlan.scenes || []);
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
@@ -205,10 +208,33 @@ async function loadMedia(query) {
 }
 
 document.querySelector('#newProjectButton').addEventListener('click', () => {
+  sessionMedia.forEach((item) => URL.revokeObjectURL(item.url));
+  sessionMedia = [];
+  currentPlan = null;
+  draftBlob = null;
+  if (draftUrl) URL.revokeObjectURL(draftUrl);
+  draftUrl = null;
   topic.value = '';
+  localMediaInput.value = '';
+  captionStyle.value = 'clean';
+  planPanel.hidden = true;
+  draftPreview.hidden = true;
+  downloadLink.hidden = true;
+  uploadButton.hidden = true;
+  cloudinaryLink.hidden = true;
+  mp4Link.hidden = true;
   updatePreview();
   topic.focus();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+localMediaInput.addEventListener('change', () => {
+  sessionMedia.forEach((item) => URL.revokeObjectURL(item.url));
+  sessionMedia = [...localMediaInput.files].map((file) => {
+    const url = URL.createObjectURL(file);
+    return { type: file.type.startsWith('video/') ? 'video' : 'image', preview: url, url, page: '#', author: 'Your upload', local: true };
+  });
+  if (currentPlan) loadMedia(topic.value.trim() || currentPlan.title);
 });
 
 youtubeButton.addEventListener('click', async () => {
@@ -321,7 +347,8 @@ async function renderVisualDraft(plan) {
   audioSource.connect(audioContext.destination);
   const ambientMusic = createAmbientMusic(audioContext, audioDestination, audioBuffer.duration);
   const canvas = document.createElement('canvas');
-  canvas.width = 720; canvas.height = 1280;
+  const dimensions = plan.format === 'landscape' ? [1280, 720] : plan.format === 'square' ? [1080, 1080] : [720, 1280];
+  canvas.width = dimensions[0]; canvas.height = dimensions[1];
   const ctx = canvas.getContext('2d');
   const videoStream = canvas.captureStream(30);
   const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()]);
@@ -335,7 +362,7 @@ async function renderVisualDraft(plan) {
   const scenes = plan.scenes || [];
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((_, index) => {
-    const selectedIndex = Number.isInteger(scenes[index].mediaIndex) ? scenes[index].mediaIndex : index % Math.max(media.length, 1);
+      const selectedIndex = Number.isInteger(scenes[index].mediaIndex) ? scenes[index].mediaIndex : index % Math.max(media.length, 1);
     const item = media.length ? media[selectedIndex % media.length] : null;
     return loadRenderMedia(item);
   }));
@@ -348,6 +375,8 @@ async function renderVisualDraft(plan) {
   const captions = captionPresets[plan.captionStyle] || captionPresets.clean;
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
+    const selectedIndex = Number.isInteger(scene.mediaIndex) ? scene.mediaIndex : index % Math.max(media.length, 1);
+    const item = media.length ? media[selectedIndex % media.length] : null;
     const started = performance.now();
     const sceneLength = (audioBuffer.duration * 1000) * ((Number(scene.duration) || 1) / Math.max(totalTiming, 1));
     while (performance.now() - started < sceneLength) {
@@ -372,13 +401,19 @@ async function renderVisualDraft(plan) {
       ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, 180 + progress * 40, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff9a78'; ctx.font = '500 20px monospace'; ctx.fillText(`NEOVIDAI / 00${index + 1}`, 52, 82);
       ctx.fillStyle = '#f5f3ef'; ctx.font = '800 47px Arial';
-      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, 610);
-      titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, 52, 460 + lineIndex * 58));
+      const titleY = Math.round(canvas.height * .38);
+      const contentWidth = canvas.width - 104;
+      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, contentWidth);
+      titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, 52, titleY + lineIndex * 58));
       ctx.fillStyle = captions.color; ctx.font = captions.font; ctx.shadowColor = captions.shadow; ctx.shadowBlur = plan.captionStyle === 'bold' ? 8 : 4;
-      wrapCanvasText(ctx, scene.narration, 610).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, 52, 730 + lineIndex * 34));
+      const captionY = Math.min(canvas.height - 180, titleY + 270);
+      wrapCanvasText(ctx, scene.narration, contentWidth).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, 52, captionY + lineIndex * 34));
       ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(52, 1115, 616, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(52, 1115, 616 * ((index + progress) / scenes.length), 3);
-      ctx.fillStyle = '#aaa5aa'; ctx.font = '400 16px monospace'; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, 52, 1170);
+      const progressY = canvas.height - 95;
+      const progressWidth = canvas.width - 104;
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(52, progressY, progressWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(52, progressY, progressWidth * ((index + progress) / scenes.length), 3);
+      ctx.fillStyle = '#aaa5aa'; ctx.font = '400 16px monospace'; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, 52, canvas.height - 40);
+      ctx.fillStyle = '#aaa5aa'; ctx.font = '400 13px monospace'; ctx.fillText(item?.local ? 'VISUALS: YOUR UPLOAD' : item ? 'VISUALS: PIXABAY' : 'VISUALS: NEOVIDAI', 52, canvas.height - 65);
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   }
