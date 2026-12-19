@@ -179,9 +179,9 @@
     if (active) updatePlan({ ...active, voiceoverVolume: Math.max(0, Math.min(100, Number(voiceoverVolumeInput.value) || 0)) });
   });
   function stopNarrationRecording(discard = false) {
-    if (!narrationRecorder || narrationRecorder.state === 'inactive') return;
+    if (!narrationRecorder) return;
     discardNarrationRecording = discard;
-    narrationRecorder.stop();
+    if (narrationRecorder.state !== 'inactive') narrationRecorder.stop();
   }
   startNarrationRecordButton.addEventListener('click', async () => {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
@@ -200,7 +200,7 @@
         if (event.data?.size) narrationChunks.push(event.data);
       });
       narrationRecorder.addEventListener('stop', () => {
-        const blob = new Blob(narrationChunks, { type: narrationRecorder?.mimeType || 'audio/webm' });
+        const blob = new Blob(narrationChunks, { type: narrationRecorder?.mimeType || narrationChunks[0]?.type || 'audio/webm' });
         narrationStream?.getTracks().forEach((track) => track.stop());
         narrationStream = null;
         narrationRecorder = null;
