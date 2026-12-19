@@ -13,7 +13,7 @@ function parseCookies(req) {
 function cookie(name, value, options = {}) {
   const parts = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
   if (options.maxAge !== undefined) parts.push(`Max-Age=${options.maxAge}`);
-  if (options.secure !== false) parts.push('Secure');
+  if (options.secure ?? process.env.NODE_ENV === 'production') parts.push('Secure');
   return parts.join('; ');
 }
 
