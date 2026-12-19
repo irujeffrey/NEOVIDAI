@@ -616,7 +616,8 @@ importLocalBackupFile?.addEventListener('change', async () => {
     }
     if (!imported) throw new Error('No valid projects were found in that backup.');
     if (!currentUser) await loadProjects();
-    showToast(imported + ' local project' + (imported === 1 ? '' : 's') + ' imported. Local uploads and narration files must be re-added.');
+    const visibilityNote = currentUser ? ' Sign out of cloud sync to view the local projects.' : '';
+    showToast(imported + ' local project' + (imported === 1 ? '' : 's') + ' imported.' + visibilityNote + ' Local uploads and narration files must be re-added.');
   } catch (error) {
     showToast('Import failed: ' + error.message);
   } finally {
