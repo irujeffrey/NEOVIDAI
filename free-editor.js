@@ -25,6 +25,7 @@
     .free-timeline-clip strong{display:block;font-size:10px}.free-timeline-clip span{display:block;margin-top:5px;color:var(--muted);font-size:9px}
     .free-timeline-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:10px}
     .free-duration{display:flex;align-items:center;gap:8px}.free-duration input{max-width:90px}
+    .free-transition-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,.45fr);gap:8px;margin-top:9px}.free-transition-row label{margin:0}.free-transition-row select,.free-transition-row input{width:100%}
     .scene-edit-actions{display:flex;gap:5px}.scene-edit-actions button{padding:6px 8px}
     .free-voice-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:15px}
     .free-voice-row select{max-width:280px}.free-voice-row button{border:0;border-radius:7px;padding:9px 12px;background:var(--orange);color:#17100e;font-weight:700;cursor:pointer}
@@ -92,6 +93,32 @@
         field.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,[key]:field.value}:item)};updatePlan(copy)});
         wrap.append(field);card.append(wrap);
       });
+      const transitionRow = document.createElement('div');
+      transitionRow.className = 'free-transition-row';
+      const transitionLabel = document.createElement('label');
+      transitionLabel.textContent = 'Transition into this scene';
+      const transitionSelect = document.createElement('select');
+      [['cut', 'Cut'], ['dissolve', 'Cross dissolve']].forEach(([value, label]) => transitionSelect.add(new Option(label, value)));
+      transitionSelect.value = scene.transition === 'dissolve' ? 'dissolve' : 'cut';
+      transitionSelect.addEventListener('change', () => {
+        const copy = { ...getPlan(), scenes: getPlan().scenes.map((item, i) => i === index ? { ...item, transition: transitionSelect.value } : item) };
+        updatePlan(copy);
+      });
+      transitionLabel.append(transitionSelect);
+      const transitionDurationLabel = document.createElement('label');
+      transitionDurationLabel.textContent = 'Duration (sec)';
+      const transitionDuration = document.createElement('input');
+      transitionDuration.type = 'number'; transitionDuration.min = '0.2'; transitionDuration.max = '2'; transitionDuration.step = '0.1';
+      transitionDuration.value = String(Math.max(0.2, Math.min(2, Number(scene.transitionDurationSeconds) || 0.7)));
+      transitionDuration.disabled = transitionSelect.value !== 'dissolve';
+      transitionDuration.addEventListener('change', () => {
+        const copy = { ...getPlan(), scenes: getPlan().scenes.map((item, i) => i === index ? { ...item, transitionDurationSeconds: Math.max(0.2, Math.min(2, Number(transitionDuration.value) || 0.7)) } : item) };
+        updatePlan(copy);
+      });
+      transitionSelect.addEventListener('change', () => { transitionDuration.disabled = transitionSelect.value !== 'dissolve'; });
+      transitionDurationLabel.append(transitionDuration);
+      transitionRow.append(transitionLabel, transitionDurationLabel);
+      card.append(transitionRow);
       const mediaItems = (active.media || []).filter(item => item && (item.preview || item.url));
       const mediaWrap = document.createElement('label');
       mediaWrap.textContent = 'Visual for this scene';
@@ -148,7 +175,7 @@
     return [p.title||'Untitled video','', 'HOOK',p.hook||'','',...(p.scenes||[]).flatMap((s,i)=>['SCENE '+(i+1)+' · '+(s.time||'')+' · '+(s.durationSeconds||5)+' seconds','VISUAL: '+(s.visual||''),'NARRATION: '+(s.narration||''),'']), 'CAPTIONS',...(p.captions||[])].join('\n');
   }
   function srtTime(seconds){const ms=Math.max(0,Math.round(seconds*1000));const h=String(Math.floor(ms/3600000)).padStart(2,'0');const m=String(Math.floor(ms%3600000/60000)).padStart(2,'0');const s=String(Math.floor(ms%60000/1000)).padStart(2,'0');const milli=String(ms%1000).padStart(3,'0');return h+':'+m+':'+s+','+milli}
-  editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=8){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 8 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.',durationSeconds:5}]})});
+  editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=8){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 8 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.',durationSeconds:5,transition:'cut',transitionDurationSeconds:0.7}]})});
   editor.querySelector('#freeExportScript').addEventListener('click',()=>{const p=getPlan();if(!p)return;download('neovidai-edited-script.txt',plainScript(),'text/plain;charset=utf-8')});
   editor.querySelector('#freeExportSrt').addEventListener('click',()=>{const p=getPlan();if(!p)return;const scenes=(p.scenes||[]).filter(s=>(s.narration||'').trim());let cursor=0;const srt=scenes.map((s,i)=>{const duration=Math.max(2,Math.min(30,Number(s.durationSeconds)||5));const start=cursor;cursor+=duration;return (i+1)+'\n'+srtTime(start)+' --> '+srtTime(cursor)+'\n'+s.narration.trim()}).join('\n\n');download('neovidai-subtitles-estimated.srt',srt+'\n','text/plain;charset=utf-8');editor.querySelector('#freeVoiceNote').textContent='Subtitle timings follow your scene durations. Fine-tune timing to match the final narration.'});
   const localMediaInput = editor.querySelector('#freeLocalMedia');
