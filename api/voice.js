@@ -1,9 +1,15 @@
+const { getUser } = require('./_lib/supabase');
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
   if (!process.env.ELEVENLABS_API_KEY) return res.status(503).json({ error: 'ELEVENLABS_API_KEY is not configured.' });
   const { text, voiceId } = req.body || {};
   if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Narration text is required.' });
   if (text.length > 5000) return res.status(400).json({ error: 'Narration must be 5,000 characters or fewer.' });
+  let session;
+  try { session = await getUser(req, res); }
+  catch (error) { return res.status(503).json({ error: error.message }); }
+  if (!session) return res.status(401).json({ error: 'Sign in before generating paid voiceovers.' });
   const selectedVoice = voiceId || process.env.ELEVENLABS_VOICE_ID || 'JBFqnCBsd6RMkjVDRZzb';
   try {
     const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${selectedVoice}`, {
