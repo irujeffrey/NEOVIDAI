@@ -78,8 +78,8 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Gemini plan generation, plus a demo fallback when the API key is absent.
 - Pixabay stock-media search.
 - Optional ElevenLabs endpoint remains in the API but is not called by the zero-cost creator workflow.
-- Browser-side WebM draft rendering with generated ambient tones, adjustable soundtrack volume/mute, uploaded local narration audio mixed into the export, and optional burned-in estimated-timing captions. Device speech preview remains separate and is not embedded in the video.
-- Local IndexedDB project storage works without a Supabase account; cloud project storage is optional and requires the user's own Supabase setup. Local uploads and narration audio must be re-added after reopening a project.
+- Browser-side WebM draft rendering with generated ambient tones, adjustable soundtrack volume/mute, uploaded local narration audio and optional uploaded background music mixed into the export, adjustable audio levels, and optional burned-in estimated-timing captions. Device speech preview remains separate and is not embedded in the video.
+- Local IndexedDB project storage works without a Supabase account, with local workspace backup/restore; cloud project storage is optional and requires the user's own Supabase setup. Local visuals, narration audio and background music must be re-added after reopening a project.
 - Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. This does not publish to social accounts.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
 - Local YouTube OAuth authorization flow.
