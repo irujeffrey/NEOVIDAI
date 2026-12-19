@@ -8,15 +8,18 @@ NEOVIDAI is an AI-assisted video creation workspace. This repository contains th
 - `api/generate.js` — Gemini-powered script and scene-plan generation, with a clearly labelled demo fallback.
 - `api/media.js` — Pixabay stock image/video search.
 - `api/voice.js` — ElevenLabs narration generation.
-- `api/cloudinary.js` — signed Cloudinary upload parameters for browser uploads.
-- `server.js` — local Node.js development server and local YouTube OAuth connection flow.
+- `api/cloudinary.js` — authenticated, creator-scoped signed Cloudinary uploads.
+- `api/auth/` and `api/_lib/supabase.js` — Supabase email/password authentication, HttpOnly sessions, refresh handling, and shared API helpers.
+- `api/projects.js` — user-scoped project persistence through Supabase Postgres and Row Level Security.
+- `supabase/schema.sql` — database schema and per-creator access policies.
+- `server.js` — local Node.js development server, local `.env` loading, shared API routing, and local YouTube OAuth connection flow.
 - `tests/` — Node.js built-in test-runner API contract tests.
 
 The codebase is currently a small, root-level application. It does **not** yet use the `apps/web`, `apps/api`, or `packages/core` monorepo structure described in an earlier draft of this README.
 
 ## Local development
 
-Requirements: Node.js 18 or newer. No package installation is currently required.
+Requirements: Node.js 18 or newer. No package installation is currently required. The local server reads a root `.env` file if present; `.env` is ignored by Git.
 
 Run the local server:
 
@@ -65,6 +68,10 @@ Important: the YouTube OAuth routes currently live in `server.js`, not in server
 
 A push to `main` only triggers automatic deployment if the repository is connected to a hosting provider and that provider's deployment integration is enabled. Verify the actual deployment in the hosting dashboard.
 
+## Personal-first account setup
+
+See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase project, run `supabase/schema.sql`, create your personal user in Supabase Auth, then set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in your local `.env` and hosting environment. Public registration is intentionally disabled. Sessions use HttpOnly cookies, and project records are protected by Postgres Row Level Security so each creator can access only their own projects.
+
 ## Honest feature status
 
 ### Present in the code
@@ -77,13 +84,13 @@ A push to `main` only triggers automatic deployment if the repository is connect
 - Responsive creator-studio layout and API contract tests.
 
 ### Not yet complete
-- Durable user accounts, authentication, and project/database persistence.
+- Public SaaS registration, onboarding, billing, team workspaces, and account recovery.
 - Full editing timeline, clip trimming, transitions, and reusable brand kits.
 - AI-generated video/image provider integration.
 - User media uploads and asset library.
 - Reliable cross-browser MP4 export; current browser render produces WebM and the Cloudinary MP4 URL is a requested transformation, not yet verified after upload.
 - End-to-end YouTube video publishing, scheduling, metadata, thumbnail, and status tracking.
 - Facebook Pages connection and publishing.
-- Production monitoring, rate limiting, abuse protection, and automated deployment checks.
+- Production monitoring, rate limiting, abuse protection, and complete deployment checks.
 
 Publishing must remain a separate, explicit approval step. Do not auto-publish a generated video without the creator reviewing and approving it.
