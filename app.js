@@ -683,7 +683,7 @@ importLocalBackupFile?.addEventListener('change', async () => {
     let imported = 0;
     for (const item of backup.projects) {
       if (!item || typeof item.title !== 'string' || !item.title.trim() || !item.plan || typeof item.plan !== 'object' ||
-          !Array.isArray(item.plan.scenes) || item.plan.scenes.length < 1 || item.plan.scenes.length > 8) continue;
+          !Array.isArray(item.plan.scenes) || item.plan.scenes.length < 1 || item.plan.scenes.length > 40) continue;
       const now = new Date().toISOString();
       const record = {
         id: typeof item.id === 'string' && item.id.length <= 100 ? item.id : (crypto.randomUUID ? crypto.randomUUID() : 'local-' + Date.now() + '-' + Math.random().toString(16).slice(2)),
