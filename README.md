@@ -4,7 +4,7 @@ NEOVIDAI is an AI-assisted video creation workspace. This repository contains th
 
 ## Current architecture
 
-- `index.html`, `styles.css`, `app.js` — browser-based creator studio.
+- `index.html`, `styles.css`, `app.js`, `free-editor.js` — browser-based creator studio and zero-cost scene editor.
 - `api/generate.js` — Gemini-powered script and scene-plan generation, with a clearly labelled demo fallback.
 - `api/media.js` — Pixabay stock image/video search.
 - `api/voice.js` — ElevenLabs narration generation.
@@ -85,10 +85,10 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 
 ### Not yet complete
 - Public SaaS registration, onboarding, billing, team workspaces, and account recovery.
-- Full editing timeline, clip trimming, transitions, and reusable brand kits.
+- Full multitrack editing timeline, clip-level trimming, transitions, and reusable brand kits. The current free editor supports scene text edits, scene ordering, scene addition/removal, device speech preview, and script/subtitle downloads.
 - AI-generated video/image provider integration.
 - User media uploads and a searchable asset library.
-- Reliable cross-browser MP4 export; current browser render produces WebM and the Cloudinary MP4 URL is a requested transformation, not yet verified after upload.
+- Reliable cross-browser MP4 export; current browser render produces WebM. The current subtitle export uses estimated timing and needs final synchronization against the rendered video.
 - End-to-end YouTube video publishing, scheduling, metadata, thumbnail, and status tracking.
 - Facebook Pages connection and publishing.
 - Production monitoring, rate limiting, abuse protection, and complete deployment checks.
