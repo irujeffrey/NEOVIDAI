@@ -10,7 +10,7 @@ module.exports = async function handler(req, res) {
     if (!session) return res.status(401).json({ error: 'Sign in to access your projects.' });
 
     if (req.method === 'GET') {
-      const projects = await databaseRequest(session, 'projects?select=id,title,format,status,plan,created_at,updated_at&order=updated_at.desc');
+      const projects = await databaseRequest(session, 'projects?select=id,title,format,status,plan,render_url,render_public_id,render_format,render_duration,created_at,updated_at&order=updated_at.desc');
       return res.status(200).json({ projects });
     }
 
@@ -45,6 +45,17 @@ module.exports = async function handler(req, res) {
       if (req.body?.plan && typeof req.body.plan === 'object') {
         if (Buffer.byteLength(JSON.stringify(req.body.plan), 'utf8') > 750000) return res.status(413).json({ error: 'The project plan is too large to save.' });
         updates.plan = req.body.plan;
+      }
+      if (req.body?.render_asset && typeof req.body.render_asset === 'object') {
+        const asset = req.body.render_asset;
+        if (typeof asset.secure_url !== 'string' || !asset.secure_url.startsWith('https://') || typeof asset.public_id !== 'string' || !asset.public_id.trim()) {
+          return res.status(400).json({ error: 'A valid uploaded render asset is required.' });
+        }
+        updates.render_url = asset.secure_url;
+        updates.render_public_id = asset.public_id.slice(0, 255);
+        updates.render_format = ['webm', 'mp4', 'mov'].includes(asset.format) ? asset.format : 'webm';
+        if (Number.isFinite(asset.duration) && asset.duration >= 0) updates.render_duration = asset.duration;
+        updates.status = 'rendered';
       }
       if (!Object.keys(updates).length) return res.status(400).json({ error: 'No valid project changes were supplied.' });
       updates.updated_at = new Date().toISOString();
