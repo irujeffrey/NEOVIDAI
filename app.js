@@ -135,6 +135,16 @@ async function putLocalMedia(projectId, items) {
   });
 }
 
+async function cacheProjectMedia(projectId, items) {
+  try {
+    await putLocalMedia(projectId, items);
+    return true;
+  } catch (error) {
+    if (mediaNote) mediaNote.textContent = 'Your project was saved, but this browser could not cache its visuals: ' + error.message;
+    return false;
+  }
+}
+
 async function deleteLocalMedia(projectId) {
   if (!projectId) return;
   const db = await openLocalProjectDb();
@@ -196,7 +206,7 @@ async function saveLocalProject(plan, title) {
     updated_at: now
   };
   await putLocalProject(project);
-  if (Array.isArray(plan.media)) await putLocalMedia(project.id, plan.media);
+  if (Array.isArray(plan.media)) await cacheProjectMedia(project.id, plan.media);
   currentProjectId = project.id;
   await loadProjects();
   return project;
@@ -422,7 +432,7 @@ async function loadProjects() {
         currentProjectId = project.id;
         currentPlan = project.plan || null;
         if (currentPlan) {
-          const savedMedia = await getLocalMedia(project.id);
+          const savedMedia = await getLocalMedia(project.id).catch(() => []);
           if (savedMedia.length) currentPlan.media = savedMedia;
         }
         renderButton.disabled = false;
@@ -520,7 +530,7 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   }
   if (!currentProjectId) {
     await saveProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
-    if (currentProjectId && Array.isArray(plan.media)) await putLocalMedia(currentProjectId, plan.media);
+    if (currentProjectId && Array.isArray(plan.media)) await cacheProjectMedia(currentProjectId, plan.media);
     return Boolean(currentProjectId);
   }
   const response = await fetch('/api/projects?id=' + encodeURIComponent(currentProjectId), {
@@ -529,7 +539,7 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Could not save your scene edits.');
-  if (Array.isArray(plan.media)) await putLocalMedia(currentProjectId, plan.media);
+  if (Array.isArray(plan.media)) await cacheProjectMedia(currentProjectId, plan.media);
   return true;
 };
 
