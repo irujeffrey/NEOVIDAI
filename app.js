@@ -517,6 +517,9 @@ async function renderVisualDraft(plan) {
     return loadRenderMedia(item);
   }));
   let elapsedBeforeScene = 0;
+  const previousFrame = document.createElement('canvas');
+  previousFrame.width = canvas.width; previousFrame.height = canvas.height;
+  const previousFrameContext = previousFrame.getContext('2d');
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
     const sceneLength = sceneDurations[index] * 1000;
@@ -556,8 +559,19 @@ async function renderVisualDraft(plan) {
       const progressY = canvas.height * .87;
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((elapsedBeforeScene + progress * sceneDurations[index]) / totalDuration), 3);
       ctx.fillStyle = '#aaa5aa'; ctx.font = `400 ${Math.round(canvas.width * .022)}px monospace`; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, margin, canvas.height * .915);
+      if (index > 0 && scene.transition === 'dissolve') {
+        const transitionMs = Math.max(200, Math.min(2000, (Number(scene.transitionDurationSeconds) || 0.7) * 1000));
+        const transitionProgress = Math.min((performance.now() - started) / transitionMs, 1);
+        if (transitionProgress < 1) {
+          ctx.save(); ctx.globalAlpha = 1 - transitionProgress;
+          ctx.drawImage(previousFrame, 0, 0, canvas.width, canvas.height);
+          ctx.restore();
+        }
+      }
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
+    previousFrameContext.clearRect(0, 0, canvas.width, canvas.height);
+    previousFrameContext.drawImage(canvas, 0, 0, canvas.width, canvas.height);
     elapsedBeforeScene += sceneDurations[index];
   }
   recorder.stop();
