@@ -796,14 +796,15 @@ function buildCaptionSegments(text, durationSeconds) {
   });
 }
 
-async function renderVisualDraft(plan) {
+async function renderVisualDraft(plan, onProgress = () => {}) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const audioContext = new AudioContext();
   await audioContext.resume();
   const audioDestination = audioContext.createMediaStreamDestination();
   const scenes = plan.scenes || [];
   const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(30, Number(scene.durationSeconds) || 5)));
-  const totalDuration = Math.max(10, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
+  const totalDuration = Math.max(1, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
+  onProgress(0, 0, scenes.length);
   const ambientMusic = createAmbientMusic(audioContext, audioDestination, totalDuration, plan);
   let voiceoverElement = null;
   if (plan.voiceoverAudio?.url) {
@@ -890,9 +891,16 @@ async function renderVisualDraft(plan) {
     const sceneLength = sceneDurations[index] * 1000;
     const captionSegments = buildCaptionSegments(scene.narration, sceneDurations[index]);
     const started = performance.now();
+    let lastProgressUpdate = 0;
+    onProgress(elapsedBeforeScene / totalDuration, index + 1, scenes.length);
     while (performance.now() - started < sceneLength) {
-      const elapsedSceneSeconds = (performance.now() - started) / 1000;
+      const frameNow = performance.now();
+      const elapsedSceneSeconds = (frameNow - started) / 1000;
       const progress = Math.min(elapsedSceneSeconds / sceneDurations[index], 1);
+      if (frameNow - lastProgressUpdate >= 200) {
+        onProgress(Math.min(1, (elapsedBeforeScene + elapsedSceneSeconds) / totalDuration), index + 1, scenes.length);
+        lastProgressUpdate = frameNow;
+      }
       const hue = (index * 58 + progress * 25) % 360;
       const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
       gradient.addColorStop(0, `hsl(${hue}, 35%, 13%)`);
@@ -965,6 +973,7 @@ async function renderVisualDraft(plan) {
     previousFrameContext.clearRect(0, 0, canvas.width, canvas.height);
     previousFrameContext.drawImage(canvas, 0, 0, canvas.width, canvas.height);
     elapsedBeforeScene += sceneDurations[index];
+    onProgress(Math.min(1, elapsedBeforeScene / totalDuration), index + 1, scenes.length);
   }
   recorder.stop();
   const result = await finished;
@@ -983,7 +992,9 @@ renderButton.addEventListener('click', async () => {
   try {
     if (projectSavePromise) await projectSavePromise;
     clearThumbnail();
-    const renderResult = await renderVisualDraft(currentPlan);
+    const renderResult = await renderVisualDraft(currentPlan, (progress, scene, totalScenes) => {
+      renderButton.textContent = '◌ Rendering scene ' + scene + ' of ' + totalScenes + ' · ' + Math.round(progress * 100) + '%';
+    });
     const blob = renderResult.video;
     draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
@@ -1004,7 +1015,7 @@ renderButton.addEventListener('click', async () => {
     showToast('Visual video draft rendered and ready to download.');
   } catch (error) {
     renderButton.disabled = false;
-    renderButton.textContent = '▶ Render video with voice';
+    renderButton.textContent = '▶ Render free video draft';
     showToast(error.message);
   }
 });
