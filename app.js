@@ -431,7 +431,7 @@ async function renderVisualDraft(plan) {
   audioSource.connect(audioContext.destination);
   const ambientMusic = createAmbientMusic(audioContext, audioDestination, audioBuffer.duration);
   const canvas = document.createElement('canvas');
-  canvas.width = 720; canvas.height = 1280;
+  [canvas.width, canvas.height] = format.value === 'landscape' ? [1280, 720] : format.value === 'square' ? [1080, 1080] : [720, 1280];
   const ctx = canvas.getContext('2d');
   const videoStream = canvas.captureStream(30);
   const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()]);
@@ -471,15 +471,22 @@ async function renderVisualDraft(plan) {
         ctx.fillStyle = imageShade;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
-      ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, 180 + progress * 40, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff9a78'; ctx.font = '500 20px monospace'; ctx.fillText(`NEOVIDAI / 00${index + 1}`, 52, 82);
-      ctx.fillStyle = '#f5f3ef'; ctx.font = '800 47px Arial';
-      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, 610);
-      titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, 52, 460 + lineIndex * 58));
-      ctx.fillStyle = '#d6c1bc'; ctx.font = '400 24px Arial';
-      wrapCanvasText(ctx, scene.narration, 610).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, 52, 730 + lineIndex * 34));
-      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(52, 1115, 616, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(52, 1115, 616 * ((index + progress) / scenes.length), 3);
-      ctx.fillStyle = '#aaa5aa'; ctx.font = '400 16px monospace'; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, 52, 1170);
+      const margin = canvas.width * 0.072;
+      const maxTextWidth = canvas.width - margin * 2;
+      ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, canvas.width * .25 + progress * 40, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff9a78'; ctx.font = `500 ${Math.round(canvas.width * .028)}px monospace`; ctx.fillText(`NEOVIDAI / 00${index + 1}`, margin, canvas.height * .065);
+      ctx.fillStyle = '#f5f3ef'; ctx.font = `800 ${Math.round(canvas.width * .065)}px Arial`;
+      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, maxTextWidth);
+      const titleY = canvas.height * .36;
+      const titleLineHeight = canvas.width * .08;
+      titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, margin, titleY + lineIndex * titleLineHeight));
+      ctx.fillStyle = '#d6c1bc'; ctx.font = `400 ${Math.round(canvas.width * .033)}px Arial`;
+      const narrationY = canvas.height * .59;
+      const narrationLineHeight = canvas.width * .047;
+      wrapCanvasText(ctx, scene.narration, maxTextWidth).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, margin, narrationY + lineIndex * narrationLineHeight));
+      const progressY = canvas.height * .87;
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((index + progress) / scenes.length), 3);
+      ctx.fillStyle = '#aaa5aa'; ctx.font = `400 ${Math.round(canvas.width * .022)}px monospace`; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, margin, canvas.height * .915);
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   }
