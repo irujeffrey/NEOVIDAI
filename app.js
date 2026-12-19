@@ -53,6 +53,8 @@ mp4Link.hidden = true;
 cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
+const mediaSource = document.querySelector('#mediaSource');
+let mediaRequestId = 0;
 const publishPlatform = document.querySelector('#publishPlatform');
 const publishTitle = document.querySelector('#publishTitle');
 const publishDescription = document.querySelector('#publishDescription');
@@ -683,44 +685,99 @@ form.addEventListener('submit', async (event) => {
 });
 
 async function loadMedia(query) {
+  const requestId = ++mediaRequestId;
+  const planId = currentPlan?.id;
   mediaGrid.replaceChildren();
   const loading = document.createElement('span');
   loading.className = 'media-loading';
-  loading.textContent = 'Finding visuals…';
+  loading.textContent = mediaSource.value.startsWith('AI-generated') ? 'Generating scene visuals…' : 'Finding visuals…';
   mediaGrid.append(loading);
   try {
-    const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
-    const data = await response.json();
-    currentPlan.media = data.items || [];
-    window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
-    mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
+    let items = [];
+    if (mediaSource.value.startsWith('AI-generated')) {
+      mediaNote.textContent = 'Creating custom scene images with Cloudflare FLUX. This may take a little while.';
+      const aspectRatio = format.value === 'landscape' ? '16:9' : format.value === 'square' ? '1:1' : '9:16';
+      const failures = [];
+      for (const [index, scene] of (currentPlan.scenes || []).entries()) {
+        if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
+        try {
+          const response = await fetch('/api/generate-image', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              aspectRatio,
+              prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${currentPlan.title}. Scene ${index + 1}: ${scene.visual}. Narration context: ${scene.narration}. Match the scene accurately, use a clear cinematic composition, and leave uncluttered space for captions.`
+            })
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Cloudflare image generation failed.');
+          if (!data.dataUrl || !data.dataUrl.startsWith('data:image/')) throw new Error('The image provider returned an invalid image.');
+          items.push({ type: 'image', preview: data.dataUrl, url: data.dataUrl, page: '#', author: 'Cloudflare FLUX', generated: true });
+          mediaNote.textContent = `Generating scene visuals… ${items.length}/${currentPlan.scenes.length} complete.`;
+        } catch (error) {
+          failures.push(error.message || 'A scene image failed.');
+        }
+      }
+      if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
+      if (!items.length) throw new Error(failures[0] || 'No AI visuals could be generated. Check the Cloudflare Workers AI settings.');
+      currentPlan.media = items;
+      window.neovidaiPlan = currentPlan;
+      window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
+      if (window.neovidaiSaveCurrentPlan) {
+        window.neovidaiPendingMediaSave = Promise.resolve(window.neovidaiSaveCurrentPlan(currentPlan)).catch(() => false);
+      }
+      mediaNote.textContent = failures.length
+        ? `AI visuals ready for ${items.length}/${currentPlan.scenes.length} scenes. ${failures.length} scene(s) will use the editor fallback.`
+        : 'AI-generated FLUX visuals are ready and assigned automatically across your scenes.';
+    } else {
+      const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Stock media search failed.');
+      items = data.items || [];
+      if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
+      currentPlan.media = items;
+      window.neovidaiPlan = currentPlan;
+      window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
+      mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
+    }
     mediaGrid.replaceChildren();
-    if (currentPlan.media.length) {
-      currentPlan.media.forEach((item) => {
-        const pageUrl = safeHttpsUrl(item.page);
-        const previewUrl = safeHttpsUrl(item.preview);
-        if (!pageUrl || !previewUrl) return;
-        const card = document.createElement('a');
+    if (items.length) {
+      items.forEach((item) => {
+        const previewUrl = item.generated ? item.preview : safeHttpsUrl(item.preview);
+        const pageUrl = item.generated ? '#' : safeHttpsUrl(item.page);
+        if (!previewUrl || (!item.generated && !pageUrl)) return;
+        const card = document.createElement(item.generated ? 'div' : 'a');
         card.className = 'media-card';
-        card.href = pageUrl;
-        card.target = '_blank';
-        card.rel = 'noopener noreferrer';
+        if (!item.generated) {
+          card.href = pageUrl;
+          card.target = '_blank';
+          card.rel = 'noopener noreferrer';
+        }
         const image = document.createElement('img');
         image.src = previewUrl;
-        image.alt = item.author ? `Stock visual by ${item.author}` : 'Stock visual';
+        image.alt = item.generated ? 'AI-generated scene visual' : item.author ? `Stock visual by ${item.author}` : 'Stock visual';
         image.loading = 'lazy';
         const type = document.createElement('span');
-        type.textContent = item.type || 'media';
+        type.textContent = item.generated ? 'AI generated' : item.type || 'media';
         card.append(image, type);
         mediaGrid.append(card);
       });
     } else {
       const empty = document.createElement('span');
       empty.className = 'media-loading';
-      empty.textContent = 'No stock media found yet.';
+      empty.textContent = 'No visuals found yet.';
       mediaGrid.append(empty);
     }
-  } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.replaceChildren(); }
+  } catch (error) {
+    if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
+    mediaNote.textContent = error.message || 'Visual generation is unavailable right now.';
+    mediaGrid.replaceChildren();
+    const message = document.createElement('span');
+    message.className = 'media-loading';
+    message.textContent = 'No visuals loaded. You can switch to stock media or check the Cloudflare AI configuration.';
+    mediaGrid.append(message);
+    showToast(mediaNote.textContent);
+  }
 }
 
 document.querySelector('#newProjectButton').addEventListener('click', async () => {
