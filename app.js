@@ -359,7 +359,8 @@ async function loadProjects() {
       status.textContent = ({ script_ready: 'Script ready', rendered: 'Rendered', published: 'Published', archived: 'Archived' })[project.status] || 'Draft';
       row.append(name, projectFormat, updated, status);
       row.tabIndex = 0;
-      row.addEventListener('click', () => {
+      row.addEventListener('click', async () => {
+        if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
         currentProjectId = project.id;
         currentPlan = project.plan || null;
         renderButton.disabled = false;
@@ -449,6 +450,7 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
 
 accountButton.addEventListener('click', async () => {
   if (currentUser) {
+    if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
     await fetch('/api/auth/logout', { method: 'POST' });
     updateAccount(null);
     await checkAccount();
@@ -602,7 +604,7 @@ importLocalBackupFile?.addEventListener('change', async () => {
 topic.addEventListener('input', updatePreview);
 format.addEventListener('change', updatePreview);
 
-form.addEventListener('submit', (event) => {
+form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const value = topic.value.trim();
   if (!value) {
@@ -611,6 +613,7 @@ form.addEventListener('submit', (event) => {
     return;
   }
 
+  if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
   currentProjectId = null;
   projectSavePromise = null;
   const submitButton = form.querySelector('.primary-button');
@@ -677,7 +680,8 @@ async function loadMedia(query) {
   } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.replaceChildren(); }
 }
 
-document.querySelector('#newProjectButton').addEventListener('click', () => {
+document.querySelector('#newProjectButton').addEventListener('click', async () => {
+  if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
   currentPlan = null;
   currentProjectId = null;
   projectSavePromise = null;
