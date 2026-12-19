@@ -202,6 +202,23 @@ async function saveProject(plan, title) {
   await loadProjects();
 }
 
+
+window.neovidaiSaveCurrentPlan = async (plan) => {
+  if (!currentUser) return false;
+  if (projectSavePromise) await projectSavePromise;
+  if (!currentProjectId) {
+    await saveProject(plan, topic.value.trim() || plan.title || 'Untitled project');
+    return Boolean(currentProjectId);
+  }
+  const response = await fetch('/api/projects?id=' + encodeURIComponent(currentProjectId), {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan, title: (topic.value.trim() || plan.title || 'Untitled project').slice(0,180), format: format.value })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Could not save your scene edits.');
+  return true;
+};
+
 accountButton.addEventListener('click', async () => {
   if (currentUser) {
     await fetch('/api/auth/logout', { method: 'POST' });
