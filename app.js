@@ -35,6 +35,15 @@ const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
+
+function safeHttpsUrl(value) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
 let toastTimer;
 let currentPlan = null;
 let draftUrl = null;
@@ -52,9 +61,9 @@ function updatePreview() {
   const value = topic.value.trim();
   if (value) {
     const shortTitle = value.length > 43 ? `${value.slice(0, 40)}…` : value;
-    previewTitle.innerHTML = shortTitle.replace(/\n/g, '<br />');
+    previewTitle.textContent = shortTitle;
   } else {
-    previewTitle.innerHTML = 'Your next story<br />starts here.';
+    previewTitle.textContent = 'Your next story\nstarts here.';
   }
 }
 
@@ -82,12 +91,45 @@ form.addEventListener('submit', (event) => {
       planDuration.textContent = plan.duration;
       planVoice.textContent = plan.voice;
       planMedia.textContent = plan.mediaSource;
-      sceneList.innerHTML = plan.scenes.map((scene, index) => `<article class="scene-item"><span class="scene-number">0${index + 1}</span><div><span class="scene-time">${scene.time}</span><strong>${scene.visual}</strong><p>${scene.narration}</p></div></article>`).join('');
+      sceneList.replaceChildren();
+      (Array.isArray(plan.scenes) ? plan.scenes : []).forEach((scene, index) => {
+        const item = document.createElement('article');
+        item.className = 'scene-item';
+        const number = document.createElement('span');
+        number.className = 'scene-number';
+        number.textContent = String(index + 1).padStart(2, '0');
+        const content = document.createElement('div');
+        const time = document.createElement('span');
+        time.className = 'scene-time';
+        time.textContent = scene.time || '';
+        const visual = document.createElement('strong');
+        visual.textContent = scene.visual || 'Scene';
+        const narrationText = document.createElement('p');
+        narrationText.textContent = scene.narration || '';
+        content.append(time, visual, narrationText);
+        item.append(number, content);
+        sceneList.append(item);
+      });
       planPanel.hidden = false;
       loadMedia(value);
       const row = document.createElement('div');
       row.className = 'table-row';
-      row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">04</span><strong>${value.replace(/[<>]/g, '')}</strong></span><span>${format.options[format.selectedIndex].text}</span><span>Just now</span><span class="status-pill green">Plan ready</span>`;
+      const projectName = document.createElement('span');
+      projectName.className = 'project-name';
+      const thumb = document.createElement('span');
+      thumb.className = 'project-thumb thumb-one';
+      thumb.textContent = '04';
+      const projectTitle = document.createElement('strong');
+      projectTitle.textContent = value;
+      projectName.append(thumb, projectTitle);
+      const projectFormat = document.createElement('span');
+      projectFormat.textContent = format.options[format.selectedIndex].text;
+      const updated = document.createElement('span');
+      updated.textContent = 'Just now';
+      const status = document.createElement('span');
+      status.className = 'status-pill green';
+      status.textContent = 'Plan ready';
+      row.append(projectName, projectFormat, updated, status);
       projectList.appendChild(row);
       showToast(plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -103,7 +145,32 @@ async function loadMedia(query) {
     const data = await response.json();
     currentPlan.media = data.items || [];
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
-    mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.page}" target="_blank" rel="noreferrer"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
+    mediaGrid.replaceChildren();
+    if (currentPlan.media.length) {
+      currentPlan.media.forEach((item) => {
+        const pageUrl = safeHttpsUrl(item.page);
+        const previewUrl = safeHttpsUrl(item.preview);
+        if (!pageUrl || !previewUrl) return;
+        const card = document.createElement('a');
+        card.className = 'media-card';
+        card.href = pageUrl;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+        const image = document.createElement('img');
+        image.src = previewUrl;
+        image.alt = item.author ? `Stock visual by ${item.author}` : 'Stock visual';
+        image.loading = 'lazy';
+        const type = document.createElement('span');
+        type.textContent = item.type || 'media';
+        card.append(image, type);
+        mediaGrid.append(card);
+      });
+    } else {
+      const empty = document.createElement('span');
+      empty.className = 'media-loading';
+      empty.textContent = 'No stock media found yet.';
+      mediaGrid.append(empty);
+    }
   } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
 }
 
