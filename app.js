@@ -157,7 +157,7 @@ async function loadProjects() {
         currentProjectId = project.id;
         currentPlan = project.plan || null;
         renderButton.disabled = false;
-        renderButton.textContent = '▶ Render video with voice';
+        renderButton.textContent = '▶ Render free video draft';
         draftBlob = null;
         draftPreview.hidden = true;
         downloadLink.hidden = true;
@@ -487,17 +487,11 @@ function createAmbientMusic(audioContext, destination, duration) {
 
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
-  const narration = (plan.scenes || []).map((scene) => scene.narration).join(' ');
-  const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration }) });
-  if (!voiceResponse.ok) { const error = await voiceResponse.json().catch(() => ({})); throw new Error(error.error || 'Voiceover generation failed.'); }
   const audioContext = new AudioContext();
-  const audioBuffer = await audioContext.decodeAudioData(await voiceResponse.arrayBuffer());
   const audioDestination = audioContext.createMediaStreamDestination();
-  const audioSource = audioContext.createBufferSource();
-  audioSource.buffer = audioBuffer;
-  audioSource.connect(audioDestination);
-  audioSource.connect(audioContext.destination);
-  const ambientMusic = createAmbientMusic(audioContext, audioDestination, audioBuffer.duration);
+  const scenes = plan.scenes || [];
+  const totalDuration = Math.max(20, scenes.length * 5);
+  const ambientMusic = createAmbientMusic(audioContext, audioDestination, totalDuration);
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = format.value === 'landscape' ? [1280, 720] : format.value === 'square' ? [1080, 1080] : [720, 1280];
   const ctx = canvas.getContext('2d');
@@ -509,14 +503,12 @@ async function renderVisualDraft(plan) {
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   const finished = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' })); });
   recorder.start();
-  audioSource.start();
-  const scenes = plan.scenes || [];
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((_, index) => {
     const item = media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
-  const sceneLength = (audioBuffer.duration * 1000) / Math.max(scenes.length, 1);
+  const sceneLength = (totalDuration * 1000) / Math.max(scenes.length, 1);
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
     const started = performance.now();
@@ -579,7 +571,7 @@ renderButton.addEventListener('click', async () => {
     draftPreview.hidden = false;
     downloadLink.href = draftUrl;
     downloadLink.hidden = false;
-    uploadButton.hidden = false;
+    uploadButton.hidden = true;
     renderButton.textContent = '✓ Draft rendered';
     showToast('Visual video draft rendered and ready to download.');
   } catch (error) {
