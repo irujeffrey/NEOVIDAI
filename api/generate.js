@@ -20,7 +20,11 @@ function demoPlan(topic, format, voice, mediaSource) {
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
   const { topic, format, voice, mediaSource } = req.body || {};
-  if (!topic || topic.trim().length < 3) return res.status(400).json({ error: 'Enter a video topic first.' });
+  if (typeof topic !== 'string' || topic.trim().length < 3) return res.status(400).json({ error: 'Enter a video topic first.' });
+  if (topic.length > 500) return res.status(400).json({ error: 'Keep the video topic under 500 characters.' });
+  if (typeof format !== 'string' || typeof voice !== 'string' || typeof mediaSource !== 'string') {
+    return res.status(400).json({ error: 'Choose a video format, voice, and media source.' });
+  }
   if (!process.env.GEMINI_API_KEY) return res.status(200).json(demoPlan(topic, format, voice, mediaSource));
 
   try {
@@ -35,7 +39,14 @@ module.exports = async function handler(req, res) {
     if (!response.ok) return res.status(502).json({ error: data.error?.message || 'Gemini generation failed.' });
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) return res.status(502).json({ error: 'Gemini returned an empty response.' });
-    return res.status(200).json(JSON.parse(text));
+    const plan = JSON.parse(text);
+    if (!plan || typeof plan !== 'object' || typeof plan.title !== 'string' ||
+        typeof plan.hook !== 'string' || !Array.isArray(plan.scenes) ||
+        plan.scenes.length < 1 || plan.scenes.length > 8 ||
+        !plan.scenes.every((scene) => scene && typeof scene.visual === 'string' && typeof scene.narration === 'string')) {
+      return res.status(502).json({ error: 'Gemini returned a video plan in an unexpected format. Please try again.' });
+    }
+    return res.status(200).json({ ...plan, status: 'ready' });
   } catch (error) {
     return res.status(500).json({ error: error.message || 'Generation failed.' });
   }
