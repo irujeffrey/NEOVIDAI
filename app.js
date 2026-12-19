@@ -17,9 +17,6 @@ const authDialog = document.querySelector('#authDialog');
 const authForm = document.querySelector('#authForm');
 const authHelp = document.querySelector('#authHelp');
 const authSubmit = document.querySelector('#authSubmit');
-const authTitle = document.querySelector('#authTitle');
-const authDescription = document.querySelector('#authDescription');
-const authModeToggle = document.querySelector('#authModeToggle');
 const closeAuth = document.querySelector('#closeAuth');
 let currentUser = null;
 let currentProjectId = null;
@@ -507,62 +504,33 @@ accountButton.addEventListener('click', async () => {
     authDialog.showModal();
   }
 });
-let authMode = 'login';
-function setAuthMode(mode) {
-  authMode = mode === 'signup' ? 'signup' : 'login';
-  const signingUp = authMode === 'signup';
-  authTitle.textContent = signingUp ? 'Create your NEOVIDAI account' : 'Sign in to NEOVIDAI';
-  authDescription.textContent = signingUp
-    ? 'Create your private creator account to enable cloud projects, protected AI visuals and connected publishing.'
-    : 'Sign in to sync private projects, generate protected AI visuals and connect publishing channels. Local projects work without signing in.';
-  authSubmit.textContent = signingUp ? 'Create account' : 'Sign in';
-  authModeToggle.textContent = signingUp ? 'Already have an account? Sign in' : 'Need an account? Create one';
-  document.querySelector('#authPassword').autocomplete = signingUp ? 'new-password' : 'current-password';
-  document.querySelector('#authPassword').minLength = signingUp ? 8 : 1;
-  authHelp.textContent = signingUp
-    ? 'Use at least 8 characters. Supabase may ask you to confirm your email.'
-    : 'Your creator account is securely managed through Supabase.';
-}
-authModeToggle.addEventListener('click', () => {
-  setAuthMode(authMode === 'login' ? 'signup' : 'login');
-});
 closeAuth.addEventListener('click', () => authDialog.close());
 authForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const signingUp = authMode === 'signup';
   authSubmit.disabled = true;
-  authSubmit.textContent = signingUp ? 'Creating account…' : 'Signing in…';
+  authSubmit.textContent = 'Signing in…';
   authHelp.textContent = '';
   try {
-    const response = await fetch(signingUp ? '/api/auth/signup' : '/api/auth/login', {
+    const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: document.querySelector('#authEmail').value, password: document.querySelector('#authPassword').value })
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || (signingUp ? 'Account creation failed.' : 'Sign-in failed.'));
-    if (signingUp && data.needsEmailConfirmation) {
-      setAuthMode('login');
-      authHelp.textContent = 'Your account was created. Check your email for the Supabase confirmation link, then sign in here.';
-      return;
-    }
-    if (!data.user) throw new Error('The account service did not return a creator profile.');
+    if (!response.ok) throw new Error(data.error || 'Sign-in failed.');
     if (currentPlan) currentProjectId = null;
     updateAccount(data.user);
     authDialog.close();
     authForm.reset();
-    setAuthMode('login');
     await loadProjects();
-    showToast(signingUp
-      ? 'Your NEOVIDAI creator account is ready.'
-      : currentPlan
-        ? 'Welcome back. Cloud projects are loaded. Your open local project remains on this device until you edit and save it to cloud.'
-        : 'Welcome back. Your cloud projects are loaded.');
+    showToast(currentPlan
+      ? 'Welcome back. Cloud projects are loaded. Your open local project remains on this device until you edit and save it to cloud.'
+      : 'Welcome back. Your cloud projects are loaded.');
   } catch (error) {
     authHelp.textContent = error.message;
   } finally {
     authSubmit.disabled = false;
-    authSubmit.textContent = authMode === 'signup' ? 'Create account' : 'Sign in';
+    authSubmit.textContent = 'Sign in';
   }
 });
 
