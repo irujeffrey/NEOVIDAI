@@ -18,6 +18,10 @@ const planDuration = document.querySelector('#planDuration');
 const planVoice = document.querySelector('#planVoice');
 const planMedia = document.querySelector('#planMedia');
 const captionStyle = document.querySelector('#captionStyle');
+const motionStyle = document.querySelector('#motionStyle');
+const transitionStyle = document.querySelector('#transitionStyle');
+const renderQuality = document.querySelector('#renderQuality');
+const quotaNote = document.querySelector('#quotaNote');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
 const renderProgress = document.querySelector('#renderProgress');
@@ -69,7 +73,7 @@ function saveProject(status = 'Plan ready') {
   if (!currentPlan) return;
   const projects = getSavedProjects();
   const existing = projects.find((project) => project.id === currentPlan.id);
-  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.title || topic.value.trim(), sourceText: currentPlan.sourceText || topic.value.trim(), format: format.value, status, updatedAt: new Date().toISOString() };
+  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.title || topic.value.trim(), sourceText: currentPlan.sourceText || topic.value.trim(), format: format.value, captionStyle: captionStyle.value, motionStyle: motionStyle.value, transitionStyle: transitionStyle.value, renderQuality: renderQuality.value, status, updatedAt: new Date().toISOString() };
   const persistedProject = { ...project, media: (project.media || []).filter((item) => !item.local && !item.generated) };
   currentPlan = project;
   inputMode.value = project.sourceMode || 'topic';
@@ -87,10 +91,27 @@ function renderSavedProjects() {
     row.className = 'table-row saved-project-row';
     row.dataset.savedProject = project.id;
     const date = new Date(project.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">${String(index + 1).padStart(2, '0')}</span><strong>${(project.topic || project.title || 'Untitled project').replace(/[<>]/g, '')}</strong></span><span>${formatLabels[project.format] || project.format || 'Short · 9:16'}</span><span>${date}</span><span class="status-pill green">${project.status || 'Plan ready'}</span>`;
+    row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">${String(index + 1).padStart(2, '0')}</span><strong>${(project.topic || project.title || 'Untitled project').replace(/[<>]/g, '')}</strong></span><span>${formatLabels[project.format] || project.format || 'Short · 9:16'}</span><span>${date}</span><span class="project-actions"><span class="status-pill green">${project.status || 'Plan ready'}</span><button type="button" data-project-action="duplicate">Copy</button><button type="button" data-project-action="delete">Delete</button></span>`;
     row.addEventListener('click', () => openSavedProject(project.id));
+    row.querySelector('[data-project-action="duplicate"]').addEventListener('click', (event) => { event.stopPropagation(); duplicateProject(project.id); });
+    row.querySelector('[data-project-action="delete"]').addEventListener('click', (event) => { event.stopPropagation(); deleteProject(project.id); });
     projectList.appendChild(row);
   });
+}
+
+function duplicateProject(id) {
+  const project = getSavedProjects().find((item) => item.id === id);
+  if (!project) return;
+  saveProjects([{ ...project, id: crypto.randomUUID(), topic: `${project.topic || project.title} copy`, status: 'Plan ready', updatedAt: new Date().toISOString() }, ...getSavedProjects()]);
+  renderSavedProjects();
+  showToast('Project duplicated.');
+}
+
+function deleteProject(id) {
+  if (!window.confirm('Delete this saved project?')) return;
+  saveProjects(getSavedProjects().filter((item) => item.id !== id));
+  renderSavedProjects();
+  showToast('Project deleted.');
 }
 
 function openSavedProject(id) {
@@ -104,6 +125,9 @@ function openSavedProject(id) {
   format.value = project.format || 'short';
   if ([...document.querySelector('#voice').options].some((option) => option.value === project.voice)) document.querySelector('#voice').value = project.voice;
   captionStyle.value = project.captionStyle || 'clean';
+  motionStyle.value = project.motionStyle || 'zoom';
+  transitionStyle.value = project.transitionStyle || 'fade';
+  renderQuality.value = project.renderQuality || 'draft';
   updatePreview();
   planTitle.textContent = project.title;
   planHook.textContent = project.hook;
@@ -111,6 +135,7 @@ function openSavedProject(id) {
   planVoice.textContent = project.voice;
   planMedia.textContent = project.mediaSource;
   renderSceneEditor(project.scenes || []);
+  updateQuotaNote();
   planPanel.hidden = false;
   cloudinaryLink.href = project.cloudinaryUrl || '';
   cloudinaryLink.hidden = !project.cloudinaryUrl;
@@ -197,6 +222,19 @@ captionStyle.addEventListener('change', () => {
     markDraftStale();
   }
 });
+[motionStyle, transitionStyle, renderQuality].forEach((control) => control.addEventListener('change', () => {
+  if (currentPlan) {
+    currentPlan[control.id] = control.value;
+    saveProject(currentPlan.status || 'Plan ready');
+    markDraftStale();
+  }
+}));
+
+function updateQuotaNote() {
+  const text = currentPlan?.sourceScript || (currentPlan?.scenes || []).map((scene) => scene.narration).join(' ');
+  quotaNote.textContent = text.length > 2000 ? 'Long narration: ElevenLabs may require more credits than your remaining quota.' : 'Voice quota check ready.';
+  quotaNote.classList.toggle('warning', text.length > 2000);
+}
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -214,12 +252,16 @@ form.addEventListener('submit', (event) => {
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
       currentPlan = { ...plan, id: crypto.randomUUID(), captionStyle: captionStyle.value, sourceText: value, sourceMode: inputMode.value };
+      currentPlan.motionStyle = motionStyle.value;
+      currentPlan.transitionStyle = transitionStyle.value;
+      currentPlan.renderQuality = renderQuality.value;
       planTitle.textContent = plan.title;
       planHook.textContent = plan.hook;
       planDuration.textContent = plan.duration;
       planVoice.textContent = plan.voice;
       planMedia.textContent = plan.mediaSource;
       renderSceneEditor(currentPlan.scenes || []);
+      updateQuotaNote();
       planPanel.hidden = false;
       loadMedia(plan.title || value.slice(0, 120));
       saveProject('Plan ready');
@@ -256,7 +298,7 @@ async function loadMedia(query) {
     saveProject(currentPlan.status || 'Plan ready');
     renderSceneEditor(currentPlan.scenes || []);
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
-    mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.page}" target="_blank" rel="noreferrer"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
+    mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.url || item.page}" target="_blank" rel="noreferrer" download="neovidai-scene-${item.type}.jpg"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.generated ? 'AI image' : item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
   } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
 }
 
@@ -273,6 +315,9 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   updateInputMode();
   localMediaInput.value = '';
   captionStyle.value = 'clean';
+  motionStyle.value = 'zoom';
+  transitionStyle.value = 'fade';
+  renderQuality.value = 'draft';
   planPanel.hidden = true;
   draftPreview.hidden = true;
   downloadLink.hidden = true;
@@ -351,16 +396,18 @@ function loadRenderMedia(item) {
   });
 }
 
-function drawCoverMedia(ctx, media, width, height, offset = 0) {
+function drawCoverMedia(ctx, media, width, height, offset = 0, progress = 0, motion = 'zoom') {
   if (!media?.source) return false;
   const source = media.source;
   const sourceWidth = source.videoWidth || source.naturalWidth || source.width;
   const sourceHeight = source.videoHeight || source.naturalHeight || source.height;
   if (!sourceWidth || !sourceHeight) return false;
-  const scale = Math.max(width / sourceWidth, height / sourceHeight);
+  const motionScale = motion === 'zoom' ? 1 + progress * 0.08 : 1;
+  const scale = Math.max(width / sourceWidth, height / sourceHeight) * motionScale;
   const drawWidth = sourceWidth * scale;
   const drawHeight = sourceHeight * scale;
-  const x = (width - drawWidth) / 2 + offset;
+  const direction = motion === 'pan-left' ? -1 : motion === 'pan-right' ? 1 : 0;
+  const x = (width - drawWidth) / 2 + offset + direction * progress * Math.max(0, drawWidth - width) * 0.45;
   const y = (height - drawHeight) / 2;
   ctx.drawImage(source, x, y, drawWidth, drawHeight);
   return true;
@@ -382,7 +429,7 @@ async function renderVisualDraft(plan) {
   audioSource.connect(audioDestination);
   audioSource.connect(audioContext.destination);
   const canvas = document.createElement('canvas');
-  const dimensions = plan.format === 'landscape' ? [1280, 720] : plan.format === 'square' ? [1080, 1080] : [720, 1280];
+  const dimensions = plan.format === 'landscape' ? (plan.renderQuality === 'high' ? [1920, 1080] : [1280, 720]) : plan.format === 'square' ? (plan.renderQuality === 'high' ? [1440, 1440] : [1080, 1080]) : (plan.renderQuality === 'high' ? [1080, 1920] : [720, 1280]);
   canvas.width = dimensions[0]; canvas.height = dimensions[1];
   const ctx = canvas.getContext('2d');
   const videoStream = canvas.captureStream(30);
@@ -425,7 +472,7 @@ async function renderVisualDraft(plan) {
       if (sceneMedia[index]) {
         ctx.save();
         ctx.globalAlpha = 0.78;
-        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, Math.sin(progress * Math.PI) * -18);
+        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, Math.sin(progress * Math.PI) * -18, progress, plan.motionStyle || 'zoom');
         ctx.restore();
         const imageShade = ctx.createLinearGradient(0, 0, 0, canvas.height);
         imageShade.addColorStop(0, 'rgba(10, 8, 12, .34)');
@@ -433,6 +480,13 @@ async function renderVisualDraft(plan) {
         imageShade.addColorStop(1, 'rgba(10, 8, 12, .82)');
         ctx.fillStyle = imageShade;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      if ((plan.transitionStyle || 'fade') === 'fade' && progress < 0.12) {
+        ctx.fillStyle = `rgba(5, 5, 8, ${Math.max(0, 0.72 - progress * 6)})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      } else if ((plan.transitionStyle || 'fade') === 'slide' && progress < 0.16) {
+        ctx.fillStyle = `rgba(5, 5, 8, ${Math.max(0, 0.45 - progress * 2.8)})`;
+        ctx.fillRect(0, 0, canvas.width * Math.max(0, 1 - progress * 6), canvas.height);
       }
       ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, 180 + progress * 40, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff9a78'; ctx.font = '500 20px monospace'; ctx.fillText(`NEOVIDAI / 00${index + 1}`, 52, 82);
