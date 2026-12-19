@@ -39,7 +39,7 @@
           </div>
           <div class="topbar-actions">
             <button class="icon-button" aria-label="Notifications">♢</button>
-            <button class="secondary-button" id="accountButton">Cloud sign-in</button><button class="secondary-button youtube-button" id="youtubeButton">YouTube · coming soon</button>
+            <button class="secondary-button" id="accountButton">Cloud sign-in</button><button class="secondary-button youtube-button" id="youtubeButton">↗ Connect YouTube</button>
             <button class="secondary-button" id="newProjectButton">+ New project</button>
           </div>
         </header>
@@ -133,6 +133,14 @@
               <input id="publishHashtags" type="text" maxlength="1000" placeholder="#NEOVIDAI #VideoCreator">
             </label>
             <div class="publishing-actions"><button class="secondary-button" id="downloadPublishPack" type="button" disabled>Download publishing package</button><span class="muted small" id="publishStatus">Generate or open a project to prepare its publishing details.</span></div>
+            <div class="publishing-actions youtube-publishing-actions">
+              <span class="muted small" id="youtubeChannelStatus">YouTube is not connected.</span>
+              <label>Visibility
+                <select id="youtubePrivacy"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
+              </label>
+              <button class="secondary-button" id="publishYoutubeButton" type="button" disabled>↗ Publish rendered video to YouTube</button>
+              <a class="download-link" id="youtubeVideoLink" hidden target="_blank" rel="noreferrer">Open published YouTube video →</a>
+            </div>
           </div>
         </section>
 
