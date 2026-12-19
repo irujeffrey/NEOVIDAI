@@ -223,14 +223,16 @@ async function saveProject(plan, title) {
 
 window.neovidaiSaveCurrentPlan = async (plan) => {
   if (!currentUser) return false;
+  const safePlan = { ...plan };
+  delete safePlan.media; // Blob URLs are session-local and must never be persisted.
   if (projectSavePromise) await projectSavePromise;
   if (!currentProjectId) {
-    await saveProject(plan, topic.value.trim() || plan.title || 'Untitled project');
+    await saveProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
     return Boolean(currentProjectId);
   }
   const response = await fetch('/api/projects?id=' + encodeURIComponent(currentProjectId), {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plan, title: (topic.value.trim() || plan.title || 'Untitled project').slice(0,180), format: format.value })
+    body: JSON.stringify({ plan: safePlan, title: (topic.value.trim() || safePlan.title || 'Untitled project').slice(0,180), format: format.value })
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Could not save your scene edits.');
