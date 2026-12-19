@@ -7,12 +7,13 @@ NEOVIDAI is an AI-assisted video creation workspace. This repository contains th
 - `index.html`, `styles.css`, `app.js`, `free-editor.js` — browser-based creator studio, local-first project workspace, and zero-cost scene editor.
 - `api/generate.js` — Gemini-powered script and scene-plan generation, with a clearly labelled demo fallback.
 - `api/media.js` — Pixabay stock image/video search.
-- `api/voice.js` — ElevenLabs narration generation.
+- `api/voice.js` — optional ElevenLabs narration generation for signed-in creator accounts.
+- `api/_youtube.js`, `api/auth/youtube.js`, `api/auth/youtube/callback.js`, `api/youtube/status.js`, `api/youtube/upload.js` — encrypted-cookie YouTube OAuth, channel checks, token refresh, and direct publishing from a Cloudinary-hosted MP4.
 - `api/cloudinary.js` — authenticated, creator-scoped signed Cloudinary uploads.
 - `api/auth/` and `api/_lib/supabase.js` — Supabase email/password authentication, HttpOnly sessions, refresh handling, and shared API helpers.
 - `api/projects.js` — user-scoped project persistence through Supabase Postgres and Row Level Security.
 - `supabase/schema.sql` — database schema and per-creator access policies.
-- `server.js` — local Node.js development server, local `.env` loading, shared API routing, and local YouTube OAuth connection flow.
+- `server.js` — local Node.js development server, local `.env` loading, and shared API routing.
 - `tests/` — Node.js built-in test-runner API contract tests.
 
 The codebase is currently a small, root-level application. It does **not** yet use the `apps/web`, `apps/api`, or `packages/core` monorepo structure described in an earlier draft of this README.
@@ -35,13 +36,7 @@ Run the API contract tests:
 node --test tests/*.test.js
 ```
 
-For local YouTube OAuth, configure:
-
-- `YOUTUBE_CLIENT_ID`
-- `YOUTUBE_CLIENT_SECRET`
-- Optional: `YOUTUBE_REDIRECT_URI` (defaults to the localhost callback)
-
-The local callback is `/api/auth/youtube/callback`. The local server writes the OAuth token response to `storage/youtube-token.json`; do not commit or publish this file. The local OAuth flow currently obtains authorization but does not yet implement video upload/publishing, refresh-token lifecycle management, or a secure multi-user token store.
+For local or hosted YouTube OAuth, configure `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REDIRECT_URI`. The callback must exactly match the URI registered in Google Cloud. For local development use `http://localhost:3000/api/auth/youtube/callback`; for the hosted site use `https://neovidai.vercel.app/api/auth/youtube/callback`. Add the matching URI to the Google OAuth client and set the same value in the hosting environment. OAuth tokens are stored in an encrypted, HttpOnly, Secure, SameSite cookie in the browser session.
 
 ## Environment variables for API deployment
 
@@ -57,6 +52,9 @@ Configure these as server-side environment variables in the hosting provider:
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary | Draft video storage |
 | `CLOUDINARY_API_KEY` | Cloudinary | Signed browser upload |
 | `CLOUDINARY_API_SECRET` | Cloudinary | Signed browser upload |
+| `YOUTUBE_CLIENT_ID` | Google Cloud OAuth | Connect YouTube |
+| `YOUTUBE_CLIENT_SECRET` | Google Cloud OAuth | Secure token exchange and refresh |
+| `YOUTUBE_REDIRECT_URI` | Google Cloud OAuth | OAuth callback URL registered in Google Cloud |
 
 Never place provider secrets in browser code or commit them to Git.
 
@@ -64,7 +62,7 @@ Never place provider secrets in browser code or commit them to Git.
 
 The `api/` directory uses serverless-style Node.js handlers and can be deployed with a compatible platform such as Vercel. The root HTML/CSS/JS files are the static frontend.
 
-Important: the YouTube OAuth routes currently live in `server.js`, not in serverless `api/` routes. Therefore the YouTube connect button is not yet a complete Vercel-hosted integration. The current repository also has no Facebook Pages OAuth or publishing implementation.
+YouTube OAuth and upload now use Vercel serverless routes under `api/`. Publishing requires a connected YouTube account, a rendered video saved to Cloudinary, and the creator's explicit click on Publish. The repository still has no Facebook Pages OAuth or direct Facebook publishing implementation.
 
 A push to `main` only triggers automatic deployment if the repository is connected to a hosting provider and that provider's deployment integration is enabled. Verify the actual deployment in the hosting dashboard.
 
@@ -77,21 +75,21 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 ### Present in the code
 - Gemini plan generation, plus a demo fallback when the API key is absent.
 - Pixabay stock-media search.
-- Optional ElevenLabs endpoint remains in the API but is not called by the zero-cost creator workflow.
+- Optional ElevenLabs voiceover generation is available from the scene editor; it requires sign-in and the user's configured ElevenLabs API key/quota. Free local narration recording and upload remain available.
 - Browser-side WebM draft rendering with generated ambient tones, adjustable soundtrack volume/mute, uploaded or microphone-recorded local narration audio and optional uploaded background music mixed into the export, adjustable audio levels, and optional burned-in estimated-timing captions. Device speech preview remains separate and is not embedded in the video.
 - Local IndexedDB project storage and editor auto-save work without a Supabase account, with editable project names and local workspace backup/restore; cloud project storage is optional and requires the user's own Supabase setup. Local visuals, narration audio and background music must be re-added after reopening a project.
-- Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. This does not publish to social accounts.
+- Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. Direct YouTube connection, channel status, and explicit publishing from a Cloudinary MP4 are restored. Other platforms remain preparation-only.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
-- Local YouTube OAuth authorization flow.
+- YouTube OAuth authorization, encrypted browser token storage, channel-status checks, refresh-token handling, and direct video upload endpoint.
 - Responsive creator-studio layout and API contract tests.
 
 ### Not yet complete
 - Public SaaS registration, onboarding, billing, team workspaces, and account recovery.
 - Full multitrack editing timeline, audio waveform editing, precision voiceover synchronization, reusable brand kits, and frame-accurate caption timing. The current free editor supports scene text edits, scene ordering, scene addition/removal, per-scene video in/out points, cut/cross-dissolve transitions, local image/video uploads, a local narration audio track, ambient soundtrack controls, estimated-timing burned-in captions, and script/subtitle downloads, plus a PNG thumbnail captured from the first rendered frame, render progress feedback, and repeat rendering after edits.
-- AI-generated video/image provider integration.
+- AI-generated video provider integration; FLUX image generation is implemented, subject to Cloudflare credentials and free-tier availability.
 - A searchable, persistent cloud asset library; current user media and narration uploads are local to the browser session.
 - Reliable cross-browser MP4 export; current browser render produces WebM. The current subtitle export uses estimated timing and needs final synchronization against the rendered video.
-- End-to-end YouTube video publishing, scheduling, metadata, thumbnail, and status tracking.
+- YouTube scheduling, custom thumbnail upload, and detailed post-publication status tracking.
 - Facebook Pages connection and publishing.
 - Production monitoring, rate limiting, abuse protection, and complete deployment checks.
 
