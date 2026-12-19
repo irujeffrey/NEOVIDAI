@@ -85,14 +85,14 @@ async function exchangeCode(code) {
 
 async function handleApi(req, res, url) {
   const serverlessRoutes = {
-    '/api/generate': '../api/generate',
-    '/api/media': '../api/media',
-    '/api/voice': '../api/voice',
-    '/api/cloudinary': '../api/cloudinary',
-    '/api/auth/login': '../api/auth/login',
-    '/api/auth/me': '../api/auth/me',
-    '/api/auth/logout': '../api/auth/logout',
-    '/api/projects': '../api/projects'
+    '/api/generate': './api/generate',
+    '/api/media': './api/media',
+    '/api/voice': './api/voice',
+    '/api/cloudinary': './api/cloudinary',
+    '/api/auth/login': './api/auth/login',
+    '/api/auth/me': './api/auth/me',
+    '/api/auth/logout': './api/auth/logout',
+    '/api/projects': './api/projects'
   };
   if (serverlessRoutes[url.pathname]) {
     if (['POST', 'PATCH', 'PUT'].includes(req.method)) {
