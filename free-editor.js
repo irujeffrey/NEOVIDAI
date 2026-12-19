@@ -33,6 +33,7 @@
   const getPlan = () => window.neovidaiPlan || plan;
   function updatePlan(next) {
     plan = next;
+    window.neovidaiPlan = next;
     window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: next } }));
     renderEditor();
     const note = editor.querySelector('#freeVoiceNote');
