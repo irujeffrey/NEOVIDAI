@@ -179,3 +179,7 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .publishing-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px}
 .publishing-actions button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:700px){.publishing-grid{grid-template-columns:1fr}.publishing-panel{padding:16px}}
+
+.project-backup-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.project-backup-actions .secondary-button{padding:9px 11px;font-size:10px}
+@media(max-width:700px){.project-backup-actions{width:100%}.project-backup-actions .secondary-button{flex:1}}
