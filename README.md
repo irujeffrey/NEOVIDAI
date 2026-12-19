@@ -79,7 +79,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Pixabay stock-media search.
 - ElevenLabs narration endpoint.
 - Browser-side WebM draft rendering with narration and generated ambient tones.
-- Cloudinary signed draft upload endpoint.
+- Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
 - Local YouTube OAuth authorization flow.
 - Responsive creator-studio layout and API contract tests.
 
@@ -87,7 +87,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Public SaaS registration, onboarding, billing, team workspaces, and account recovery.
 - Full editing timeline, clip trimming, transitions, and reusable brand kits.
 - AI-generated video/image provider integration.
-- User media uploads and asset library.
+- User media uploads and a searchable asset library.
 - Reliable cross-browser MP4 export; current browser render produces WebM and the Cloudinary MP4 URL is a requested transformation, not yet verified after upload.
 - End-to-end YouTube video publishing, scheduling, metadata, thumbnail, and status tracking.
 - Facebook Pages connection and publishing.
