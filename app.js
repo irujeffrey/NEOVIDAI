@@ -35,6 +35,11 @@ const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
+const voiceProfiles = {
+  'Warm confident narrator': 'JBFqnCBsd6RMkjVDRZzb',
+  'Clear conversational narrator': '21m00Tcm4TlvDq8ikWAM',
+  'Energetic host': 'ErXwobaYiN019PkySvjV'
+};
 let toastTimer;
 let currentPlan = null;
 let draftUrl = null;
@@ -79,13 +84,14 @@ function openSavedProject(id) {
   currentPlan = project;
   topic.value = project.topic || '';
   format.value = project.format || 'short';
+  if ([...document.querySelector('#voice').options].some((option) => option.value === project.voice)) document.querySelector('#voice').value = project.voice;
   updatePreview();
   planTitle.textContent = project.title;
   planHook.textContent = project.hook;
   planDuration.textContent = project.duration;
   planVoice.textContent = project.voice;
   planMedia.textContent = project.mediaSource;
-  sceneList.innerHTML = (project.scenes || []).map((scene, index) => `<article class="scene-item"><span class="scene-number">0${index + 1}</span><div><span class="scene-time">${scene.time}</span><strong>${scene.visual}</strong><p>${scene.narration}</p></div></article>`).join('');
+  renderSceneEditor(project.scenes || []);
   planPanel.hidden = false;
   cloudinaryLink.href = project.cloudinaryUrl || '';
   cloudinaryLink.hidden = !project.cloudinaryUrl;
@@ -94,6 +100,31 @@ function openSavedProject(id) {
   loadMedia(project.topic || project.title);
   showToast('Project reopened from your history.');
   planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function renderSceneEditor(scenes) {
+  sceneList.innerHTML = '';
+  scenes.forEach((scene, index) => {
+    const article = document.createElement('article');
+    article.className = 'scene-item scene-editor';
+    const number = document.createElement('span');
+    number.className = 'scene-number';
+    number.textContent = `0${index + 1}`;
+    const fields = document.createElement('div');
+    fields.className = 'scene-fields';
+    fields.innerHTML = `<span class="scene-time">SCENE ${index + 1}</span><label>Scene text<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>`;
+    fields.querySelector('[data-scene-field="visual"]').value = scene.visual || '';
+    fields.querySelector('[data-scene-field="narration"]').value = scene.narration || '';
+    fields.querySelectorAll('[data-scene-field]').forEach((input) => {
+      input.addEventListener('input', () => {
+        const field = input.dataset.sceneField;
+        currentPlan.scenes[index][field] = field === 'duration' ? Math.max(1, Number(input.value) || 1) : input.value;
+        saveProject(currentPlan.status || 'Plan ready');
+      });
+    });
+    article.append(number, fields);
+    sceneList.appendChild(article);
+  });
 }
 
 function showToast(message) {
@@ -138,7 +169,7 @@ form.addEventListener('submit', (event) => {
       planDuration.textContent = plan.duration;
       planVoice.textContent = plan.voice;
       planMedia.textContent = plan.mediaSource;
-      sceneList.innerHTML = plan.scenes.map((scene, index) => `<article class="scene-item"><span class="scene-number">0${index + 1}</span><div><span class="scene-time">${scene.time}</span><strong>${scene.visual}</strong><p>${scene.narration}</p></div></article>`).join('');
+      renderSceneEditor(currentPlan.scenes || []);
       planPanel.hidden = false;
       loadMedia(value);
       saveProject('Plan ready');
@@ -267,7 +298,7 @@ function createAmbientMusic(audioContext, destination, duration) {
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const narration = (plan.scenes || []).map((scene) => scene.narration).join(' ');
-  const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration }) });
+  const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration, voiceId: voiceProfiles[document.querySelector('#voice').value] }) });
   if (!voiceResponse.ok) { const error = await voiceResponse.json().catch(() => ({})); throw new Error(error.error || 'Voiceover generation failed.'); }
   const audioContext = new AudioContext();
   const audioBuffer = await audioContext.decodeAudioData(await voiceResponse.arrayBuffer());
@@ -295,10 +326,11 @@ async function renderVisualDraft(plan) {
     const item = media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
-  const sceneLength = (audioBuffer.duration * 1000) / Math.max(scenes.length, 1);
+  const totalTiming = scenes.reduce((sum, scene) => sum + (Number(scene.duration) || 1), 0);
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
     const started = performance.now();
+    const sceneLength = (audioBuffer.duration * 1000) * ((Number(scene.duration) || 1) / Math.max(totalTiming, 1));
     while (performance.now() - started < sceneLength) {
       const progress = Math.min((performance.now() - started) / sceneLength, 1);
       const hue = (index * 58 + progress * 25) % 360;
