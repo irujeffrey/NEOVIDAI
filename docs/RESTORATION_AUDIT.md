@@ -5,12 +5,14 @@ This document records the comparison between the original `backup/main-before-ne
 ## Restored from the original workflow
 
 - **YouTube connection and publishing:** OAuth start and callback routes, channel-status lookup, token refresh, and direct video upload are restored under `api/`. OAuth tokens are encrypted before being stored in an HttpOnly cookie. Publishing remains an explicit creator action and accepts a Cloudinary-hosted MP4 only.
-- **Topic or full-script creation:** the creation form again accepts either a topic or a complete supplied script. Script mode keeps the source script with the plan and divides it into scenes; topic mode supports Quick, Standard, Deep Dive, and Full detail levels with variable scene counts.
+- **Topic or full-script creation:** the creation form again accepts either a topic or a complete supplied script. Script mode keeps the source script with the plan and divides it into scenes; topic mode supports Quick, Standard, Deep Dive, and Full detail levels with variable scene counts. Cloud project storage accepts up to 40 scenes so longer plans are not rejected.
 - **ElevenLabs voiceover:** the editor has an optional Generate ElevenLabs voiceover action. It only calls the provider when the creator clicks it. It requires a signed-in account and a configured ElevenLabs key/quota; local recording and audio upload remain available without that provider.
 - **Caption presets:** Clean, Bold, and Minimal caption styles are available again.
 - **Motion presets:** Cinematic zoom, Pan left, Pan right, and Static are available again.
 - **Transition presets:** Cut, Cross dissolve, Fade from black, and Slide are available per scene.
-- **AI scene images:** Cloudflare FLUX image generation remains available through the restored `/api/generate-image` route.
+- **AI scene images:** Cloudflare FLUX image generation remains available through the restored `/api/generate-image` route. The endpoint requires an authenticated creator session so public visitors cannot consume the configured provider quota.
+
+- **Creator registration:** a Supabase-backed sign-up flow is available in the account dialog, including email-confirmation handling. Local-only projects remain available without an account.
 
 ## Preserved from the newer Creator Studio
 
@@ -34,7 +36,7 @@ This document records the comparison between the original `backup/main-before-ne
 - Cloudinary upload requires the existing Cloudinary environment variables and a signed-in NEOVIDAI cloud account. The resulting MP4 link must be playable before publishing.
 - ElevenLabs requires a signed-in account and `ELEVENLABS_API_KEY`; provider quotas or charges are controlled by the provider. It is optional and never called automatically.
 - Pixabay live search requires its server-side API key and the account gate already present in the newer implementation.
-- FLUX generation requires Cloudflare credentials and is subject to the provider's free-tier limits.
+- FLUX generation requires a signed-in creator account plus Cloudflare credentials and is subject to the provider's free-tier limits.
 - The YouTube upload route currently caps the downloaded video at 128 MB. YouTube scheduling, Facebook Pages OAuth/publishing, and custom-thumbnail upload to YouTube are not included in this restoration.
 
 ## Deployment status
