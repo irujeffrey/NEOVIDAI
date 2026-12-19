@@ -41,7 +41,7 @@ function topicDemoPlan(topic, format, voice, mediaSource, detailLevel) {
 
 function scriptDemoPlan(script, format, voice, mediaSource, detailLevel) {
   const sentences = script.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [script];
-  const sceneCount = Math.max(1, Math.min(40, Math.max(Math.ceil(script.length / 260), depthSceneCount(script, detailLevel)));
+  const sceneCount = Math.max(1, Math.min(40, Math.max(Math.ceil(script.length / 260), depthSceneCount(script, detailLevel))));
   const sentencesPerScene = Math.max(1, Math.ceil(sentences.length / sceneCount));
   const scenes = [];
   for (let index = 0; index < sentences.length; index += sentencesPerScene) {
