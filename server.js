@@ -61,10 +61,13 @@ function demoPlan(topic, format, voice, mediaSource) {
 }
 
 async function generatePlan(input) {
-  const { topic, format, voice, mediaSource } = input;
+  const { topic, script, inputMode, format, voice, mediaSource } = input;
+  const source = inputMode === 'script' ? script : topic;
   if (!process.env.GEMINI_API_KEY) return demoPlan(topic, format, voice, mediaSource);
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const prompt = `Create a concise short-form video plan for this topic: ${topic}. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}. Use 4 scenes, clear spoken narration, and captions suitable for a 45–60 second video.`;
+  const prompt = inputMode === 'script'
+    ? `Turn the following creator-supplied script into a concise short-form video plan. Preserve its meaning and wording where practical, divide it into 4 scenes, and do not invent unsupported claims. SCRIPT:\n---\n${source}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}.`
+    : `Create a concise short-form video plan for this topic: ${source}. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}. Use 4 scenes, clear spoken narration, and captions suitable for a 45–60 second video.`;
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.7 } })
   });
@@ -86,7 +89,8 @@ async function exchangeCode(code) {
 async function handleApi(req, res, url) {
   if (url.pathname === '/api/generate' && req.method === 'POST') {
     const input = JSON.parse(await readBody(req));
-    if (!input.topic || input.topic.trim().length < 3) return sendJson(res, 400, { error: 'Enter a video topic first.' });
+    const source = input.inputMode === 'script' ? input.script : input.topic;
+    if (!source || source.trim().length < 3) return sendJson(res, 400, { error: input.inputMode === 'script' ? 'Paste a script first.' : 'Enter a video topic first.' });
     return sendJson(res, 200, await generatePlan(input));
   }
   if (url.pathname === '/api/youtube/status') return sendJson(res, 200, { connected: fs.existsSync(tokenFile) });

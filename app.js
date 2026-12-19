@@ -1,6 +1,11 @@
 const form = document.querySelector('#videoForm');
 const topic = document.querySelector('#topic');
 const format = document.querySelector('#format');
+const inputMode = document.querySelector('#inputMode');
+const scriptInput = document.querySelector('#script');
+const topicInputWrap = document.querySelector('#topicInputWrap');
+const scriptInputWrap = document.querySelector('#scriptInputWrap');
+const topicLabel = document.querySelector('#topicLabel');
 const previewFormat = document.querySelector('#previewFormat');
 const previewTitle = document.querySelector('#previewTitle');
 const toast = document.querySelector('#toast');
@@ -61,9 +66,12 @@ function saveProject(status = 'Plan ready') {
   if (!currentPlan) return;
   const projects = getSavedProjects();
   const existing = projects.find((project) => project.id === currentPlan.id);
-  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: topic.value.trim(), format: format.value, status, updatedAt: new Date().toISOString() };
+  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.sourceText || topic.value.trim(), format: format.value, status, updatedAt: new Date().toISOString() };
   const persistedProject = { ...project, media: (project.media || []).filter((item) => !item.local) };
   currentPlan = project;
+  inputMode.value = project.sourceMode || 'topic';
+  updateInputMode();
+  if (inputMode.value === 'script') scriptInput.value = project.topic || '';
   const next = existing ? projects.map((item) => item.id === project.id ? persistedProject : item) : [persistedProject, ...projects];
   saveProjects(next);
   renderSavedProjects();
@@ -86,7 +94,10 @@ function openSavedProject(id) {
   const project = getSavedProjects().find((item) => item.id === id);
   if (!project) return;
   currentPlan = project;
-  topic.value = project.topic || '';
+  inputMode.value = project.sourceMode || 'topic';
+  updateInputMode();
+  topic.value = inputMode.value === 'topic' ? project.topic || '' : '';
+  scriptInput.value = inputMode.value === 'script' ? project.topic || '' : '';
   format.value = project.format || 'short';
   if ([...document.querySelector('#voice').options].some((option) => option.value === project.voice)) document.querySelector('#voice').value = project.voice;
   captionStyle.value = project.captionStyle || 'clean';
@@ -143,6 +154,13 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
 }
 
+function updateInputMode() {
+  const scriptMode = inputMode.value === 'script';
+  topicInputWrap.hidden = scriptMode;
+  scriptInputWrap.hidden = !scriptMode;
+  topicLabel.textContent = scriptMode ? 'Video script' : 'Video topic';
+}
+
 function markDraftStale() {
   if (!draftBlob) return;
   renderButton.disabled = false;
@@ -178,20 +196,20 @@ captionStyle.addEventListener('change', () => {
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  const value = topic.value.trim();
+  const value = (inputMode.value === 'script' ? scriptInput.value : topic.value).trim();
   if (!value) {
-    topic.focus();
-    showToast('Give your video a topic to get started.');
+    (inputMode.value === 'script' ? scriptInput : topic).focus();
+    showToast(inputMode.value === 'script' ? 'Paste a script to get started.' : 'Give your video a topic to get started.');
     return;
   }
 
   const submitButton = form.querySelector('.primary-button');
   submitButton.disabled = true;
   submitButton.innerHTML = '<span>◌</span> Generating plan…';
-  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
+  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, script: inputMode.value === 'script' ? value : '', inputMode: inputMode.value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
-      currentPlan = { ...plan, id: crypto.randomUUID(), captionStyle: captionStyle.value };
+      currentPlan = { ...plan, id: crypto.randomUUID(), captionStyle: captionStyle.value, sourceText: value, sourceMode: inputMode.value };
       planTitle.textContent = plan.title;
       planHook.textContent = plan.hook;
       planDuration.textContent = plan.duration;
@@ -199,7 +217,7 @@ form.addEventListener('submit', (event) => {
       planMedia.textContent = plan.mediaSource;
       renderSceneEditor(currentPlan.scenes || []);
       planPanel.hidden = false;
-      loadMedia(value);
+      loadMedia(plan.title || value.slice(0, 120));
       saveProject('Plan ready');
       showToast(plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -229,6 +247,9 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   if (draftUrl) URL.revokeObjectURL(draftUrl);
   draftUrl = null;
   topic.value = '';
+  scriptInput.value = '';
+  inputMode.value = 'topic';
+  updateInputMode();
   localMediaInput.value = '';
   captionStyle.value = 'clean';
   planPanel.hidden = true;
@@ -241,6 +262,8 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   topic.focus();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
+
+inputMode.addEventListener('change', updateInputMode);
 
 localMediaInput.addEventListener('change', () => {
   sessionMedia.forEach((item) => URL.revokeObjectURL(item.url));
