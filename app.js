@@ -411,6 +411,27 @@ async function checkAccount() {
   }
 }
 
+async function setCurrentProjectStatus(status) {
+  if (!currentProjectId) return false;
+  if (currentUser) {
+    const response = await fetch('/api/projects?id=' + encodeURIComponent(currentProjectId), {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not update project status.');
+  } else {
+    const project = await getLocalProject(currentProjectId);
+    if (!project) return false;
+    project.status = status;
+    project.updated_at = new Date().toISOString();
+    await putLocalProject(project);
+  }
+  await loadProjects();
+  return true;
+}
+
 async function saveProject(plan, title) {
   if (!currentUser) {
     await saveLocalProject(plan, title);
@@ -1039,6 +1060,7 @@ renderButton.addEventListener('click', async () => {
     uploadButton.hidden = true;
     renderButton.disabled = false;
     renderButton.textContent = '↻ Render again';
+    try { await setCurrentProjectStatus('rendered'); } catch (error) { showToast('Video rendered, but project status could not be updated: ' + error.message); }
     showToast('Video draft and thumbnail are ready to download.');
   } catch (error) {
     renderButton.disabled = false;
@@ -1097,6 +1119,7 @@ window.addEventListener('neovidai:plan-updated', (event) => {
     clearRenderedDraft();
     renderButton.disabled = false;
     renderButton.textContent = '▶ Render free video draft';
+    setCurrentProjectStatus('script_ready').catch((error) => showToast('Edits are active, but project status could not be updated: ' + error.message));
     showToast('Your edits changed. Render again to update the video draft.');
   }
 });
