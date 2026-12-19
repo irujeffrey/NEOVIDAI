@@ -315,12 +315,19 @@
     if (active) updatePlan({ ...active, backgroundMusicMuted: active.backgroundMusicMuted !== true });
   });
   const getPlan = () => window.neovidaiPlan || plan;
+  function savePlanInQueue(next) {
+    const request = autoSaveQueue.catch(() => false).then(() => {
+      return window.neovidaiSaveCurrentPlan ? window.neovidaiSaveCurrentPlan(next) : false;
+    });
+    autoSaveQueue = request.catch(() => false);
+    window.neovidaiPendingEditorSave = request;
+    return request;
+  }
   function scheduleAutoSave(next) {
     if (autoSaveTimer) window.clearTimeout(autoSaveTimer);
     autoSaveTimer = window.setTimeout(() => {
-      autoSaveQueue = autoSaveQueue.catch(() => false).then(() => {
-        return window.neovidaiSaveCurrentPlan ? window.neovidaiSaveCurrentPlan(next) : false;
-      }).then((saved) => {
+      autoSaveTimer = null;
+      savePlanInQueue(next).then((saved) => {
         const note = editor.querySelector('#freeVoiceNote');
         if (saved) note.textContent = 'Your latest edits were auto-saved to your private workspace.';
         else note.textContent = 'Your latest edits are active in this editor. Local saving is unavailable in this browser.';
@@ -329,6 +336,19 @@
       });
     }, 900);
   }
+  window.neovidaiFlushEditorSave = async () => {
+    if (autoSaveTimer) {
+      window.clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+      const active = getPlan();
+      if (active) savePlanInQueue(active);
+    }
+    try {
+      if (window.neovidaiPendingEditorSave) await window.neovidaiPendingEditorSave;
+    } catch (error) {
+      editor.querySelector('#freeVoiceNote').textContent = 'Your latest edits could not be saved: ' + error.message;
+    }
+  };
   function updatePlan(next) {
     if (autoSaveTimer) window.clearTimeout(autoSaveTimer);
     autoSaveTimer = null;
@@ -337,12 +357,10 @@
     window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: next } }));
     renderEditor();
     const note = editor.querySelector('#freeVoiceNote');
-    if (window.neovidaiSaveCurrentPlan) {
-      window.neovidaiSaveCurrentPlan(next).then(saved => {
-        if (saved) note.textContent = 'Scene changes saved to your private project.';
-        else note.textContent = 'Changes are active in this editor. Sign in to save them to your private workspace.';
-      }).catch(error => { note.textContent = 'Changes are active, but saving failed: ' + error.message; });
-    }
+    savePlanInQueue(next).then(saved => {
+      if (saved) note.textContent = 'Scene changes saved to your private project.';
+      else note.textContent = 'Changes are active in this editor. Local saving is unavailable in this browser.';
+    }).catch(error => { note.textContent = 'Changes are active, but saving failed: ' + error.message; });
   }
   function renderEditor() {
     const active = getPlan();
