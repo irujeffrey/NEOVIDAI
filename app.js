@@ -225,6 +225,7 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   if (!currentUser) return false;
   const safePlan = { ...plan };
   delete safePlan.media; // Blob URLs are session-local and must never be persisted.
+  delete safePlan.voiceoverAudio; // Local narration uploads must be re-added after reopening a project.
   if (Array.isArray(safePlan.scenes)) safePlan.scenes = safePlan.scenes.map(scene => { const safeScene = { ...scene }; delete safeScene.mediaIndex; return safeScene; }); // Scene-to-file assignments are also session-local.
   if (projectSavePromise) await projectSavePromise;
   if (!currentProjectId) {
@@ -518,6 +519,18 @@ async function renderVisualDraft(plan) {
   const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(30, Number(scene.durationSeconds) || 5)));
   const totalDuration = Math.max(10, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
   const ambientMusic = createAmbientMusic(audioContext, audioDestination, totalDuration, plan);
+  let voiceoverElement = null;
+  if (plan.voiceoverAudio?.url) {
+    voiceoverElement = document.createElement('audio');
+    voiceoverElement.preload = 'auto';
+    voiceoverElement.src = plan.voiceoverAudio.url;
+    const voiceoverSource = audioContext.createMediaElementSource(voiceoverElement);
+    const voiceoverGain = audioContext.createGain();
+    const voiceoverVolume = Math.max(0, Math.min(100, Number.isFinite(Number(plan.voiceoverVolume)) ? Number(plan.voiceoverVolume) : 100));
+    voiceoverGain.gain.value = voiceoverVolume / 100;
+    voiceoverSource.connect(voiceoverGain);
+    voiceoverGain.connect(audioDestination);
+  }
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = format.value === 'landscape' ? [1280, 720] : format.value === 'square' ? [1080, 1080] : [720, 1280];
   const ctx = canvas.getContext('2d');
@@ -529,6 +542,10 @@ async function renderVisualDraft(plan) {
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   const finished = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' })); });
   recorder.start();
+  if (voiceoverElement) {
+    voiceoverElement.currentTime = 0;
+    voiceoverElement.play().catch(() => {});
+  }
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((scene, index) => {
     const assignedIndex = Number.isInteger(scene.mediaIndex) ? scene.mediaIndex : -1;
@@ -643,6 +660,7 @@ async function renderVisualDraft(plan) {
   recorder.stop();
   const result = await finished;
   ambientMusic.stop();
+  if (voiceoverElement) voiceoverElement.pause();
   audioContext.close();
   return result;
 }
