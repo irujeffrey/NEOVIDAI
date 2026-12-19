@@ -26,6 +26,11 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'Choose a video format, voice, and media source.' });
   }
   if (!process.env.GEMINI_API_KEY) return res.status(200).json(demoPlan(topic, format, voice, mediaSource));
+  const { getUser } = require('./_lib/supabase');
+  let session;
+  try { session = await getUser(req, res); }
+  catch (error) { return res.status(503).json({ error: error.message }); }
+  if (!session) return res.status(401).json({ error: 'Sign in before using live AI generation.' });
 
   try {
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
