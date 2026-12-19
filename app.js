@@ -772,6 +772,7 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const mode = inputMode?.value === 'script' ? 'script' : 'topic';
   const value = (mode === 'script' ? scriptInput?.value : topic.value).trim();
+  if (currentUser && !window.confirm('Live Gemini planning may use your configured API quota. Provider charges may apply if your free allowance is exceeded. NEOVIDAI will not upgrade your plan. Continue only if you approve this provider usage.')) return;
   if (!value) {
     (mode === 'script' ? scriptInput : topic)?.focus();
     showToast(mode === 'script' ? 'Paste your video script first.' : 'Give your video a topic to get started.');
@@ -1421,6 +1422,7 @@ renderButton.addEventListener('click', async () => {
 
 uploadButton.addEventListener('click', async () => {
   if (!draftBlob) return;
+  if (!window.confirm('Saving this render to Cloudinary may use your account storage or transformation quota. Provider charges may apply if your free allowance is exceeded. Continue only if you approve this usage.')) return;
   uploadButton.disabled = true;
   uploadButton.textContent = 'Uploading…';
   try {
