@@ -772,12 +772,12 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const mode = inputMode?.value === 'script' ? 'script' : 'topic';
   const value = (mode === 'script' ? scriptInput?.value : topic.value).trim();
-  if (currentUser && !window.confirm('Live Gemini planning may use your configured API quota. Provider charges may apply if your free allowance is exceeded. NEOVIDAI will not upgrade your plan. Continue only if you approve this provider usage.')) return;
   if (!value) {
     (mode === 'script' ? scriptInput : topic)?.focus();
     showToast(mode === 'script' ? 'Paste your video script first.' : 'Give your video a topic to get started.');
     return;
   }
+  if (currentUser && !window.confirm('Live Gemini planning may use your configured API quota. Provider charges may apply if your free allowance is exceeded. NEOVIDAI will not upgrade your plan. Continue only if you approve this provider usage.')) return;
 
   if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
   currentProjectId = null;
