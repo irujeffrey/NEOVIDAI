@@ -34,7 +34,7 @@
   document.head.append(style);
   const editor = document.createElement('section');
   editor.className = 'free-edit-studio';
-  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set duration in seconds for each scene below. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
+  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set duration in seconds and choose video in/out points for each assigned clip. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
   panel.append(editor);
   const list = editor.querySelector('#freeSceneEditor');
   const voiceSelect = editor.querySelector('#freeVoiceSelect');
@@ -144,6 +144,27 @@
       });
       mediaWrap.append(mediaSelect);
       card.append(mediaWrap);
+      const selectedMedia = mediaSelect.value === '' ? null : mediaItems[Number(mediaSelect.value)];
+      if (selectedMedia?.type === 'video') {
+        const trimRow = document.createElement('div');
+        trimRow.className = 'free-transition-row';
+        const makeTrimField = (labelText, key, hint) => {
+          const label = document.createElement('label'); label.textContent = labelText;
+          const input = document.createElement('input'); input.type = 'number'; input.min = '0'; input.step = '0.1';
+          input.placeholder = hint; input.value = Number.isFinite(Number(scene[key])) && scene[key] > 0 ? String(scene[key]) : '';
+          input.addEventListener('change', () => {
+            const value = Math.max(0, Number(input.value) || 0);
+            const copy = { ...getPlan(), scenes: getPlan().scenes.map((item, i) => i === index ? { ...item, [key]: value } : item) };
+            updatePlan(copy);
+          });
+          label.append(input); return label;
+        };
+        trimRow.append(makeTrimField('Video in-point (sec)', 'mediaTrimStartSeconds', '0'), makeTrimField('Video out-point (sec)', 'mediaTrimEndSeconds', '0 = full clip'));
+        card.append(trimRow);
+        const trimHint = document.createElement('p'); trimHint.className = 'free-edit-note';
+        trimHint.textContent = 'Trim applies to this scene only. Leave out-point at 0 to use the full source video.';
+        card.append(trimHint);
+      }
       if (!mediaItems.length) {
         const mediaHint = document.createElement('p');
         mediaHint.className = 'free-edit-note';
