@@ -45,7 +45,7 @@ function scriptDemoPlan(script, format, voice, mediaSource, detailLevel) {
   const sentencesPerScene = Math.max(1, Math.ceil(sentences.length / sceneCount));
   const scenes = [];
   for (let index = 0; index < sentences.length; index += sentencesPerScene) {
-    const narration = sentences.slice(index, index + sentencesPerScene).join(' ').trim();
+    const narration = sentences.slice(index, index + sentencesPerScene).map((sentence) => sentence.trim()).filter(Boolean).join(' ').trim();
     scenes.push({ time: `Scene ${scenes.length + 1}`, visual: 'Supporting visual matched to this section of the script', narration, durationSeconds: 5 });
   }
   return {
