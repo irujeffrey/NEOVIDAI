@@ -225,6 +225,7 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   if (!currentUser) return false;
   const safePlan = { ...plan };
   delete safePlan.media; // Blob URLs are session-local and must never be persisted.
+  if (Array.isArray(safePlan.scenes)) safePlan.scenes = safePlan.scenes.map(scene => { const safeScene = { ...scene }; delete safeScene.mediaIndex; return safeScene; }); // Scene-to-file assignments are also session-local.
   if (projectSavePromise) await projectSavePromise;
   if (!currentProjectId) {
     await saveProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
