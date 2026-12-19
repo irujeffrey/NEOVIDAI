@@ -35,6 +35,13 @@
     plan = next;
     window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: next } }));
     renderEditor();
+    const note = editor.querySelector('#freeVoiceNote');
+    if (window.neovidaiSaveCurrentPlan) {
+      window.neovidaiSaveCurrentPlan(next).then(saved => {
+        if (saved) note.textContent = 'Scene changes saved to your private project.';
+        else note.textContent = 'Changes are active in this editor. Sign in to save them to your private workspace.';
+      }).catch(error => { note.textContent = 'Changes are active, but saving failed: ' + error.message; });
+    }
   }
   function renderEditor() {
     const active = getPlan();
@@ -69,7 +76,7 @@
     return [p.title||'Untitled video','', 'HOOK',p.hook||'','',...(p.scenes||[]).flatMap((s,i)=>['SCENE '+(i+1)+' · '+(s.time||''),'VISUAL: '+(s.visual||''),'NARRATION: '+(s.narration||''),'']), 'CAPTIONS',...(p.captions||[])].join('\n');
   }
   function srtTime(seconds){const ms=Math.max(0,Math.round(seconds*1000));const h=String(Math.floor(ms/3600000)).padStart(2,'0');const m=String(Math.floor(ms%3600000/60000)).padStart(2,'0');const s=String(Math.floor(ms%60000/1000)).padStart(2,'0');const milli=String(ms%1000).padStart(3,'0');return h+':'+m+':'+s+','+milli}
-  editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.'}]})});
+  editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=8){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 8 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.'}]})});
   editor.querySelector('#freeExportScript').addEventListener('click',()=>{const p=getPlan();if(!p)return;download('neovidai-edited-script.txt',plainScript(),'text/plain;charset=utf-8')});
   editor.querySelector('#freeExportSrt').addEventListener('click',()=>{const p=getPlan();if(!p)return;const scenes=(p.scenes||[]).filter(s=>(s.narration||'').trim());const total=60/Math.max(1,scenes.length);const srt=scenes.map((s,i)=>(i+1)+'\n'+srtTime(i*total)+' --> '+srtTime((i+1)*total)+'\n'+s.narration.trim()).join('\n\n');download('neovidai-subtitles-estimated.srt',srt+'\n','text/plain;charset=utf-8');editor.querySelector('#freeVoiceNote').textContent='Subtitle timings are estimated evenly across 60 seconds. Adjust them in a subtitle editor to match your final video.'});
   function loadVoices(){if(!('speechSynthesis'in window)){editor.querySelector('#freeVoiceNote').textContent='This browser does not support device speech synthesis.';editor.querySelector('#freeSpeak').disabled=true;return}voices=window.speechSynthesis.getVoices();const previous=voiceSelect.value;voiceSelect.replaceChildren(new Option('Default device voice',''));voices.forEach((v,i)=>voiceSelect.add(new Option(v.name+' ('+v.lang+')',String(i))));voiceSelect.value=previous}
