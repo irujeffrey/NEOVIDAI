@@ -190,6 +190,13 @@ function renderSceneEditor(scenes) {
           const thumbnail = fields.querySelector('.scene-thumbnail');
           thumbnail.innerHTML = nextMedia?.preview ? `<img src="${nextMedia.preview}" alt="Scene ${index + 1} visual preview">` : '<span>Visual preview</span>';
         }
+        if (field === 'duration') {
+          const weights = currentPlan.scenes.reduce((sum, item) => sum + (Number(item.duration) || 1), 0);
+          storyboardSummary.textContent = `${currentPlan.scenes.length} scene${currentPlan.scenes.length === 1 ? '' : 's'} · ${weights} timing weight${weights === 1 ? '' : 's'}`;
+          const segment = storyboardStrip.children[index];
+          if (segment) segment.style.flex = String(currentPlan.scenes[index][field]);
+        }
+        if (field === 'narration' || field === 'duration') updateQuotaNote();
         if (field === 'narration') currentPlan.sourceScript = '';
         saveProject(currentPlan.status || 'Plan ready');
         markDraftStale();
@@ -329,16 +336,22 @@ async function loadMedia(query) {
       mediaNote.textContent = 'Generating custom FLUX visuals through Cloudflare…';
       const aspectRatio = format.value === 'landscape' ? '16:9' : format.value === 'square' ? '1:1' : '9:16';
       const generated = [];
+      const failures = [];
       for (const scene of currentPlan.scenes || []) {
-        const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aspectRatio, prompt: `Create a cinematic, realistic background image for a short-form video scene. No text, no captions, no logos. Story topic: ${currentPlan.title}. Scene visual: ${scene.visual}. Scene narration: ${scene.narration}. Match the requested scene exactly and keep the composition clear behind captions.` }) });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Cloudflare image generation failed.');
-        generated.push({ type: 'image', preview: data.dataUrl, url: data.dataUrl, page: '#', author: 'Cloudflare FLUX', generated: true });
+        try {
+          const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aspectRatio, prompt: `Create a cinematic, realistic background image for a short-form video scene. No text, no captions, no logos. Story topic: ${currentPlan.title}. Scene visual: ${scene.visual}. Scene narration: ${scene.narration}. Match the requested scene exactly and keep the composition clear behind captions.` }) });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Cloudflare image generation failed.');
+          generated.push({ type: 'image', preview: data.dataUrl, url: data.dataUrl, page: '#', author: 'Cloudflare FLUX', generated: true });
+        } catch (error) {
+          failures.push(error.message || 'One AI visual failed.');
+        }
       }
+      if (!generated.length) throw new Error(failures[0] || 'No AI visuals could be generated. Check the Cloudflare Workers AI settings.');
       currentPlan.media = [...generated, ...sessionMedia];
       saveProject(currentPlan.status || 'Plan ready');
       renderSceneEditor(currentPlan.scenes || []);
-      mediaNote.textContent = 'FLUX-generated visuals are being used in the rendered scenes.';
+      mediaNote.textContent = failures.length ? `FLUX visuals ready for ${generated.length}/${currentPlan.scenes.length} scenes. ${failures.length} scene${failures.length === 1 ? '' : 's'} will use the fallback background.` : 'FLUX-generated visuals are being used in the rendered scenes.';
       mediaGrid.innerHTML = generated.map((item) => `<a class="media-card" href="#" aria-label="AI-generated visual"><img src="${item.preview}" alt="AI-generated visual"><span>AI image</span></a>`).join('') || '<span class="media-loading">No generated visuals yet.</span>';
       return;
     }
@@ -349,7 +362,11 @@ async function loadMedia(query) {
     renderSceneEditor(currentPlan.scenes || []);
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
     mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.url || item.page}" target="_blank" rel="noreferrer" download="neovidai-scene-${item.type}.jpg"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.generated ? 'AI image' : item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
-  } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
+  } catch (error) {
+    mediaNote.textContent = error.message || 'Visual search is unavailable right now.';
+    mediaGrid.innerHTML = '<span class="media-loading">No visuals loaded. You can still render with the fallback background.</span>';
+    showToast(mediaNote.textContent);
+  }
 }
 
 document.querySelector('#newProjectButton').addEventListener('click', () => {
@@ -466,7 +483,9 @@ function drawCoverMedia(ctx, media, width, height, offset = 0, progress = 0, mot
 
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
+  if (!plan?.scenes?.length) throw new Error('No scenes are available to render. Generate or add at least one scene first.');
   const narration = plan.sourceMode === 'script' && plan.sourceScript ? plan.sourceScript : (plan.scenes || []).map((scene) => scene.narration).join(' ');
+  if (!narration.trim()) throw new Error('Add narration to at least one scene before rendering.');
   const reportProgress = arguments[1] || (() => {});
   reportProgress(5);
   const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration, voiceId: voiceProfiles[document.querySelector('#voice').value] }) });
