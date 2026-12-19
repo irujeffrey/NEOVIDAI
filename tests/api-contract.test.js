@@ -178,6 +178,20 @@ test('AI image generation refuses unauthenticated requests before contacting the
 });
 
 
+
+test('YouTube cookie updates preserve Supabase session refresh cookies', () => {
+  const youtube = require('../api/_youtube');
+  const response = {
+    headers: { 'Set-Cookie': ['neovidai_access=refreshed; HttpOnly'] },
+    getHeader(name) { return this.headers[name]; },
+    setHeader(name, value) { this.headers[name] = value; }
+  };
+  youtube.appendCookies(response, 'neovidai_youtube_state=state; HttpOnly');
+  assert.equal(response.headers['Set-Cookie'].length, 2);
+  assert.match(response.headers['Set-Cookie'][0], /neovidai_access/);
+  assert.match(response.headers['Set-Cookie'][1], /neovidai_youtube_state/);
+});
+
 test('YouTube tokens cannot be used by a different signed-in creator', async () => {
   const previous = {
     url: process.env.SUPABASE_URL,
