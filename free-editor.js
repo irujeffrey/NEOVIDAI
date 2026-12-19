@@ -24,7 +24,7 @@
   document.head.append(style);
   const editor = document.createElement('section');
   editor.className = 'free-edit-studio';
-  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
+  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
   panel.append(editor);
   const list = editor.querySelector('#freeSceneEditor');
   const voiceSelect = editor.querySelector('#freeVoiceSelect');
@@ -79,6 +79,28 @@
   editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=8){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 8 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.'}]})});
   editor.querySelector('#freeExportScript').addEventListener('click',()=>{const p=getPlan();if(!p)return;download('neovidai-edited-script.txt',plainScript(),'text/plain;charset=utf-8')});
   editor.querySelector('#freeExportSrt').addEventListener('click',()=>{const p=getPlan();if(!p)return;const scenes=(p.scenes||[]).filter(s=>(s.narration||'').trim());const total=60/Math.max(1,scenes.length);const srt=scenes.map((s,i)=>(i+1)+'\n'+srtTime(i*total)+' --> '+srtTime((i+1)*total)+'\n'+s.narration.trim()).join('\n\n');download('neovidai-subtitles-estimated.srt',srt+'\n','text/plain;charset=utf-8');editor.querySelector('#freeVoiceNote').textContent='Subtitle timings are estimated evenly across 60 seconds. Adjust them in a subtitle editor to match your final video.'});
+  const localMediaInput = editor.querySelector('#freeLocalMedia');
+  const localMediaUrls = [];
+  localMediaInput.addEventListener('change', () => {
+    const files = Array.from(localMediaInput.files || []);
+    if (files.length > 12) { editor.querySelector('#freeVoiceNote').textContent = 'Choose up to 12 images or videos at a time.'; localMediaInput.value = ''; return; }
+    if (files.some(file => !file.type.startsWith('image/') && !file.type.startsWith('video/'))) { editor.querySelector('#freeVoiceNote').textContent = 'Only image and video files are supported.'; localMediaInput.value = ''; return; }
+    if (files.some(file => file.size > 100 * 1024 * 1024)) { editor.querySelector('#freeVoiceNote').textContent = 'Each local visual must be 100 MB or smaller.'; localMediaInput.value = ''; return; }
+    localMediaUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
+    const uploads = files.map(file => {
+      const url = URL.createObjectURL(file); localMediaUrls.push(url);
+      return { type: file.type.startsWith('video/') ? 'video' : 'image', url, preview: url, author: 'Your device' };
+    });
+    const active = getPlan(); if (!active) return;
+    updatePlan({ ...active, media: uploads });
+    editor.querySelector('#freeVoiceNote').textContent = uploads.length + ' local visual(s) ready for this session. They are not uploaded to a cloud provider.';
+  });
+  editor.querySelector('#freeClearMedia').addEventListener('click', () => {
+    localMediaUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
+    localMediaInput.value = '';
+    const active = getPlan(); if (active) { const copy={...active}; delete copy.media; updatePlan(copy); }
+    editor.querySelector('#freeVoiceNote').textContent = 'Local visuals cleared. Stock visuals can be loaded again from the media search.';
+  });
   function loadVoices(){if(!('speechSynthesis'in window)){editor.querySelector('#freeVoiceNote').textContent='This browser does not support device speech synthesis.';editor.querySelector('#freeSpeak').disabled=true;return}voices=window.speechSynthesis.getVoices();const previous=voiceSelect.value;voiceSelect.replaceChildren(new Option('Default device voice',''));voices.forEach((v,i)=>voiceSelect.add(new Option(v.name+' ('+v.lang+')',String(i))));voiceSelect.value=previous}
   if('speechSynthesis'in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices}
   editor.querySelector('#freeSpeak').addEventListener('click',()=>{const p=getPlan();if(!p||!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const text=(p.scenes||[]).map(s=>s.narration).filter(Boolean).join(' ');if(!text){editor.querySelector('#freeVoiceNote').textContent='Add narration to at least one scene first.';return}const utterance=new SpeechSynthesisUtterance(text);const selected=voiceSelect.value;if(selected!==''&&voices[Number(selected)])utterance.voice=voices[Number(selected)];utterance.rate=1;window.speechSynthesis.speak(utterance);editor.querySelector('#freeVoiceNote').textContent='Playing a device-generated preview. Voice availability and sound quality depend on your browser and operating system.'});
