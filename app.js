@@ -215,6 +215,8 @@ function getPublishingMetadata(plan) {
 function renderPublishingPanel(plan) {
   if (!publishPlatform || !publishTitle || !publishDescription || !publishHashtags || !downloadPublishPack) return;
   if (!plan) {
+    if (publishYoutubeButton) publishYoutubeButton.disabled = true;
+    if (youtubeVideoLink) youtubeVideoLink.hidden = true;
     publishPlatform.value = 'youtube';
     publishTitle.value = '';
     publishDescription.value = '';
@@ -541,7 +543,7 @@ function showToast(message) {
 
 function updatePreview() {
   previewFormat.textContent = formatLabels[format.value];
-  const value = topic.value.trim();
+  const value = (inputMode?.value === 'script' ? scriptInput?.value : topic.value).trim();
   if (value) {
     const shortTitle = value.length > 43 ? `${value.slice(0, 40)}…` : value;
     previewTitle.textContent = shortTitle;
@@ -668,6 +670,7 @@ function updateInputMode() {
   if (topicInputWrap) topicInputWrap.hidden = mode !== 'topic';
   if (scriptInputWrap) scriptInputWrap.hidden = mode !== 'script';
   if (topicLabel) topicLabel.textContent = mode === 'script' ? 'Complete video script' : 'Video topic';
+  updatePreview();
 }
 inputMode?.addEventListener('change', updateInputMode);
 updateInputMode();
