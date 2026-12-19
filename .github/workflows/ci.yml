@@ -29,6 +29,7 @@ jobs:
           node --check free-editor.js
           node --check server.js
           node --check api/generate.js
+          node --check api/generate-image.js
           node --check api/media.js
           node --check api/voice.js
           node --check api/cloudinary.js
