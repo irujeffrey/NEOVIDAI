@@ -461,8 +461,18 @@ async function loadProjects() {
         renderButton.textContent = '▶ Render free video draft';
         clearRenderedDraft();
         if (!currentPlan) return;
-        topic.value = project.title;
+        inputMode.value = currentPlan.sourceMode === 'script' ? 'script' : 'topic';
+        topic.value = currentPlan.sourceMode === 'script' ? '' : (currentPlan.sourceText || project.title);
+        if (scriptInput) scriptInput.value = currentPlan.sourceMode === 'script' ? (currentPlan.sourceScript || currentPlan.sourceText || '') : '';
+        updateInputMode();
         format.value = project.format;
+        if (currentPlan.mediaSource && Array.from(mediaSource.options).some((option) => option.value === currentPlan.mediaSource)) {
+          mediaSource.value = currentPlan.mediaSource;
+        }
+        const voiceInput = document.querySelector('#voice');
+        if (currentPlan.voice && Array.from(voiceInput.options).some((option) => option.value === currentPlan.voice)) {
+          voiceInput.value = currentPlan.voice;
+        }
         renderPlan(currentPlan);
         if (project.render_url) {
           cloudinaryLink.href = project.render_url;
