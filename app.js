@@ -138,7 +138,7 @@ async function putLocalMedia(projectId, items) {
 
 async function cacheProjectMedia(projectId, items) {
   try {
-    await putLocalMedia(projectId, items);
+    await putLocalMedia(projectId, sanitizeBackupMedia(items));
     return true;
   } catch (error) {
     if (mediaNote) mediaNote.textContent = 'Your project was saved, but this browser could not cache its visuals: ' + error.message;
@@ -831,8 +831,9 @@ function renderMediaItems(items) {
   mediaGrid.replaceChildren();
   if (items.length) {
     items.forEach((item) => {
-      const previewUrl = item.generated ? item.preview : safeHttpsUrl(item.preview);
-      const pageUrl = item.generated ? '#' : safeHttpsUrl(item.page);
+      const isLocalUpload = typeof item.preview === 'string' && item.preview.startsWith('blob:');
+      const previewUrl = item.generated || isLocalUpload ? item.preview : safeHttpsUrl(item.preview);
+      const pageUrl = item.generated || isLocalUpload ? '#' : safeHttpsUrl(item.page);
       if (!previewUrl || (!item.generated && !pageUrl)) return;
       const card = document.createElement(item.generated ? 'div' : 'a');
       card.className = 'media-card';
@@ -862,8 +863,9 @@ async function loadMedia(query) {
   const requestId = ++mediaRequestId;
   const planId = currentPlan?.id;
   const wantsAI = mediaSource.value.startsWith('AI-generated');
+  const wantsUploads = mediaSource.value.startsWith('User uploads');
   const cachedMedia = Array.isArray(currentPlan?.media) ? currentPlan.media : [];
-  const matchingCache = cachedMedia.filter((item) => wantsAI ? item.generated === true : item.generated !== true);
+  const matchingCache = cachedMedia.filter((item) => wantsAI ? item.generated === true : wantsUploads ? typeof item.preview === 'string' && item.preview.startsWith('blob:') : item.generated !== true && !(typeof item.preview === 'string' && item.preview.startsWith('blob:')));
   if (matchingCache.length) {
     currentPlan.media = matchingCache;
     window.neovidaiPlan = currentPlan;
@@ -872,6 +874,14 @@ async function loadMedia(query) {
       : 'Restored stock visuals saved in this browser.';
     renderMediaItems(matchingCache);
     window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
+    return;
+  }
+  if (wantsUploads) {
+    mediaGrid.replaceChildren();
+    mediaNote.textContent = matchingCache.length
+      ? 'Your local uploads are ready for this editing session. They are not uploaded to a cloud provider.'
+      : 'Add your own images or videos in the Scene Editor. Local uploads must be re-added after reopening a project.';
+    renderMediaItems(matchingCache);
     return;
   }
   if (mediaSource.value.startsWith('AI-generated')) {
@@ -1481,6 +1491,12 @@ checkAccount();
 window.addEventListener('neovidai:plan-updated', (event) => {
   if (!event.detail?.plan) return;
   currentPlan = event.detail.plan;
+  if (mediaSource.value.startsWith('User uploads') && Array.isArray(currentPlan.media)) {
+    mediaNote.textContent = currentPlan.media.length
+      ? 'Your local uploads are ready for this editing session. They are not uploaded to a cloud provider.'
+      : 'Add your own images or videos in the Scene Editor.';
+    renderMediaItems(currentPlan.media);
+  }
   if (event.detail.source !== 'publishing' && draftBlob) {
     clearRenderedDraft();
     renderButton.disabled = false;
