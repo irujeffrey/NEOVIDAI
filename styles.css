@@ -166,3 +166,16 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .project-delete{justify-self:end;border:1px solid rgba(255,112,70,.25);border-radius:6px;padding:6px 8px;background:transparent;color:#ff9a78;font-size:10px;cursor:pointer}
 .project-delete:hover{background:rgba(255,112,70,.1)}
 @media(max-width:680px){.settings-panel{grid-template-columns:1fr}.project-delete{margin-left:auto}}
+
+
+/* Publishing preparation workspace */
+.publishing-panel{padding:22px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.publishing-note{max-width:760px;margin-bottom:18px;font-size:11px;line-height:1.6}
+.publishing-grid{display:grid;grid-template-columns:minmax(180px,.55fr) minmax(0,1.45fr);gap:14px}
+.publishing-panel label{display:grid;gap:7px;margin-bottom:14px;color:#cfccd0;font-size:11px;font-weight:700}
+.publishing-panel input,.publishing-panel textarea,.publishing-panel select{width:100%;border:1px solid #302f35;border-radius:8px;outline:0;background:#101014;color:var(--text);padding:11px 12px;font:inherit;font-size:12px}
+.publishing-panel textarea{min-height:100px;resize:vertical;line-height:1.5}
+.publishing-panel input:focus,.publishing-panel textarea:focus,.publishing-panel select:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,112,70,.1)}
+.publishing-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:4px}
+.publishing-actions button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:700px){.publishing-grid{grid-template-columns:1fr}.publishing-panel{padding:16px}}
