@@ -63,6 +63,11 @@ const localMediaInput = document.querySelector('#localMedia');
 const exportProjectsButton = document.querySelector('#exportProjectsButton');
 const importProjectsButton = document.querySelector('#importProjectsButton');
 const projectImportInput = document.querySelector('#projectImportInput');
+const narrationSource = document.querySelector('#narrationSource');
+const narrationAudio = document.querySelector('#narrationAudio');
+const narrationUploadWrap = document.querySelector('#narrationUploadWrap');
+const narrationAudioNote = document.querySelector('#narrationAudioNote');
+const narrationPreview = document.querySelector('#narrationPreview');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 const voiceProfiles = {
@@ -77,6 +82,8 @@ let draftBlob = null;
 let sessionMedia = [];
 let mediaRequestId = 0;
 let isRendering = false;
+let uploadedNarrationFile = null;
+let uploadedNarrationUrl = null;
 const projectStorageKey = 'neovidai-projects';
 
 function escapeHtml(value) {
@@ -111,7 +118,7 @@ function saveProject(status = 'Plan ready') {
   if (!currentPlan) return;
   const projects = getSavedProjects();
   const existing = projects.find((project) => project.id === currentPlan.id);
-  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.title || topic.value.trim(), sourceText: currentPlan.sourceText || topic.value.trim(), format: format.value, detailLevel: detailLevel.value, captionStyle: captionStyle.value, motionStyle: motionStyle.value, transitionStyle: transitionStyle.value, renderQuality: renderQuality.value, status, updatedAt: new Date().toISOString() };
+  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.title || topic.value.trim(), sourceText: currentPlan.sourceText || topic.value.trim(), format: format.value, detailLevel: detailLevel.value, captionStyle: captionStyle.value, motionStyle: motionStyle.value, transitionStyle: transitionStyle.value, renderQuality: renderQuality.value, narrationSource: narrationSource.value, status, updatedAt: new Date().toISOString() };
   const persistedProject = { ...project, media: (project.media || []).filter((item) => !item.local && !item.generated) };
   currentPlan = project;
   inputMode.value = project.sourceMode || 'topic';
@@ -192,6 +199,11 @@ function openSavedProject(id) {
   format.value = project.format || 'short';
   detailLevel.value = project.detailLevel || 'standard';
   if ([...mediaSource.options].some((option) => option.value === project.mediaSource)) mediaSource.value = project.mediaSource;
+  narrationSource.value = project.narrationSource === 'upload' ? 'upload' : 'elevenlabs';
+  narrationUploadWrap.hidden = narrationSource.value !== 'upload';
+  narrationPreview.hidden = true;
+  narrationPreview.removeAttribute('src');
+  narrationAudioNote.textContent = narrationSource.value === 'upload' ? 'Choose the narration file again to render this project.' : 'Choose an MP3, WAV, M4A, or browser-supported audio file.';
   if ([...document.querySelector('#voice').options].some((option) => option.value === project.voice)) document.querySelector('#voice').value = project.voice;
   captionStyle.value = project.captionStyle || 'clean';
   motionStyle.value = project.motionStyle || 'zoom';
@@ -201,7 +213,7 @@ function openSavedProject(id) {
   planTitle.textContent = project.title;
   planHook.textContent = project.hook;
   planDuration.textContent = project.duration;
-  planVoice.textContent = project.voice;
+  planVoice.textContent = project.narrationSource === 'upload' ? 'Uploaded audio' : project.voice;
   planMedia.textContent = project.mediaSource;
   renderSceneEditor(project.scenes || []);
   updateQuotaNote();
@@ -342,6 +354,48 @@ mediaSource.addEventListener('change', () => {
   loadMedia(currentPlan.title || topic.value.trim());
 });
 
+narrationSource.addEventListener('change', () => {
+  const usingUpload = narrationSource.value === 'upload';
+  narrationUploadWrap.hidden = !usingUpload;
+  if (usingUpload) {
+    narrationAudioNote.textContent = uploadedNarrationFile ? `${uploadedNarrationFile.name} ready for rendering.` : 'Choose the narration file before rendering.';
+  } else {
+    narrationAudioNote.textContent = 'Choose an MP3, WAV, M4A, or browser-supported audio file.';
+  }
+  if (currentPlan) {
+    currentPlan.narrationSource = narrationSource.value;
+    saveProject(currentPlan.status || 'Plan ready');
+    markDraftStale();
+    updateQuotaNote();
+  }
+});
+
+narrationAudio.addEventListener('change', () => {
+  const file = narrationAudio.files?.[0];
+  if (!file) return;
+  if (file.size > 100 * 1024 * 1024) {
+    narrationAudio.value = '';
+    uploadedNarrationFile = null;
+    narrationAudioNote.textContent = 'That audio file is larger than 100 MB.';
+    showToast('Choose an audio file smaller than 100 MB.');
+    return;
+  }
+  uploadedNarrationFile = file;
+  if (uploadedNarrationUrl) URL.revokeObjectURL(uploadedNarrationUrl);
+  uploadedNarrationUrl = URL.createObjectURL(file);
+  narrationPreview.src = uploadedNarrationUrl;
+  narrationPreview.hidden = false;
+  narrationSource.value = 'upload';
+  narrationUploadWrap.hidden = false;
+  narrationAudioNote.textContent = `${file.name} ready · ${(file.size / 1024 / 1024).toFixed(1)} MB`;
+  if (currentPlan) {
+    currentPlan.narrationSource = 'upload';
+    saveProject(currentPlan.status || 'Plan ready');
+    markDraftStale();
+  }
+  showToast('Uploaded narration is ready to use.');
+});
+
 detailLevel.addEventListener('change', () => {
   if (currentPlan) {
     currentPlan.detailLevel = detailLevel.value;
@@ -352,8 +406,9 @@ detailLevel.addEventListener('change', () => {
 
 function updateQuotaNote() {
   const text = currentPlan?.sourceScript || (currentPlan?.scenes || []).map((scene) => scene.narration).join(' ');
-  quotaNote.textContent = text.length > 2000 ? 'Long narration: ElevenLabs may require more credits than your remaining quota.' : 'Voice quota check ready.';
-  quotaNote.classList.toggle('warning', text.length > 2000);
+  const usingUpload = narrationSource.value === 'upload';
+  quotaNote.textContent = usingUpload ? (uploadedNarrationFile ? 'Uploaded narration will be used locally · ElevenLabs credits will not be used.' : 'Upload an audio file to use custom narration.') : (text.length > 2000 ? 'Long narration: ElevenLabs may require more credits than your remaining quota.' : 'Voice quota check ready.');
+  quotaNote.classList.toggle('warning', !usingUpload && text.length > 2000);
 }
 
 form.addEventListener('submit', (event) => {
@@ -371,7 +426,7 @@ form.addEventListener('submit', (event) => {
   fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, script: inputMode.value === 'script' ? value : '', inputMode: inputMode.value, detailLevel: detailLevel.value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: mediaSource.value }) })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
-      currentPlan = { ...plan, id: crypto.randomUUID(), captionStyle: captionStyle.value, sourceText: value, sourceMode: inputMode.value };
+      currentPlan = { ...plan, id: crypto.randomUUID(), captionStyle: captionStyle.value, sourceText: value, sourceMode: inputMode.value, narrationSource: narrationSource.value };
       currentPlan.motionStyle = motionStyle.value;
       currentPlan.transitionStyle = transitionStyle.value;
       currentPlan.renderQuality = renderQuality.value;
@@ -379,7 +434,7 @@ form.addEventListener('submit', (event) => {
       planTitle.textContent = plan.title;
       planHook.textContent = plan.hook;
       planDuration.textContent = plan.duration;
-      planVoice.textContent = plan.voice;
+      planVoice.textContent = narrationSource.value === 'upload' ? 'Uploaded audio' : plan.voice;
       planMedia.textContent = plan.mediaSource;
       renderSceneEditor(currentPlan.scenes || []);
       updateQuotaNote();
@@ -441,6 +496,9 @@ async function loadMedia(query) {
 document.querySelector('#newProjectButton').addEventListener('click', () => {
   sessionMedia.forEach((item) => URL.revokeObjectURL(item.url));
   sessionMedia = [];
+  uploadedNarrationFile = null;
+  if (uploadedNarrationUrl) URL.revokeObjectURL(uploadedNarrationUrl);
+  uploadedNarrationUrl = null;
   currentPlan = null;
   draftBlob = null;
   if (draftUrl) URL.revokeObjectURL(draftUrl);
@@ -450,6 +508,12 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   inputMode.value = 'topic';
   updateInputMode();
   localMediaInput.value = '';
+  narrationAudio.value = '';
+  narrationPreview.hidden = true;
+  narrationPreview.removeAttribute('src');
+  narrationSource.value = 'elevenlabs';
+  narrationUploadWrap.hidden = true;
+  narrationAudioNote.textContent = 'Choose an MP3, WAV, M4A, or browser-supported audio file.';
   captionStyle.value = 'clean';
   motionStyle.value = 'zoom';
   transitionStyle.value = 'fade';
@@ -557,10 +621,17 @@ async function renderVisualDraft(plan) {
   if (!narration.trim()) throw new Error('Add narration to at least one scene before rendering.');
   const reportProgress = arguments[1] || (() => {});
   reportProgress(5);
-  const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration, voiceId: voiceProfiles[document.querySelector('#voice').value] }) });
-  if (!voiceResponse.ok) { const error = await voiceResponse.json().catch(() => ({})); throw new Error(error.error || 'Voiceover generation failed.'); }
+  let audioBytes;
+  if ((plan.narrationSource || narrationSource.value) === 'upload') {
+    if (!uploadedNarrationFile) throw new Error('Upload a narration audio file before rendering.');
+    audioBytes = await uploadedNarrationFile.arrayBuffer();
+  } else {
+    const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration, voiceId: voiceProfiles[document.querySelector('#voice').value] }) });
+    if (!voiceResponse.ok) { const error = await voiceResponse.json().catch(() => ({})); throw new Error(error.error || 'Voiceover generation failed.'); }
+    audioBytes = await voiceResponse.arrayBuffer();
+  }
   const audioContext = new AudioContext();
-  const audioBuffer = await audioContext.decodeAudioData(await voiceResponse.arrayBuffer());
+  const audioBuffer = await audioContext.decodeAudioData(audioBytes);
   reportProgress(15);
   const audioDestination = audioContext.createMediaStreamDestination();
   const audioSource = audioContext.createBufferSource();

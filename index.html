@@ -86,6 +86,17 @@
                     <option>Energetic host</option>
                   </select>
                 </label>
+                <label class="select-label">Narration source
+                  <select id="narrationSource">
+                    <option value="elevenlabs">ElevenLabs voice</option>
+                    <option value="upload">Uploaded audio</option>
+                  </select>
+                </label>
+                <label class="select-label upload-control" id="narrationUploadWrap" hidden>Upload narration
+                  <input id="narrationAudio" type="file" accept="audio/*" />
+                  <small id="narrationAudioNote">Choose an MP3, WAV, M4A, or browser-supported audio file.</small>
+                  <audio id="narrationPreview" controls preload="metadata" hidden></audio>
+                </label>
                 <label class="select-label">Media source
                   <select id="mediaSource">
                     <option>Stock + uploads · Free default</option>
