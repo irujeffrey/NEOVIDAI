@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const { getUser } = require('./_lib/supabase');
 
 const tokenCookie = 'neovidai_youtube_tokens';
 const stateCookie = 'neovidai_youtube_state';
@@ -59,11 +60,13 @@ async function exchangeCode(code) {
   return { ...data, expires_at: Date.now() + ((data.expires_in || 3600) * 1000) };
 }
 
-async function getAccessToken(req) {
+async function getAccessToken(req, res) {
+  const session = await getUser(req, res);
+  if (!session) return { accessToken: null, setCookie: null };
   const tokens = decodeTokens(parseCookies(req)[tokenCookie]);
-  if (!tokens?.access_token) return { accessToken: null, setCookie: null };
+  if (!tokens?.access_token || tokens.owner_id !== session.user.id) return { accessToken: null, setCookie: null };
   if (tokens.expires_at && tokens.expires_at > Date.now() + 60000) return { accessToken: tokens.access_token, setCookie: null };
-  if (!tokens.refresh_token) return { accessToken: tokens.access_token, setCookie: null };
+  if (!tokens.refresh_token) return { accessToken: null, setCookie: null };
   const { clientId, clientSecret } = config();
   const body = new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: tokens.refresh_token, grant_type: 'refresh_token' });
   const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
