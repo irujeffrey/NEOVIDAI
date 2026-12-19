@@ -603,7 +603,16 @@ importLocalBackupFile?.addEventListener('change', async () => {
   }
 });
 topic.addEventListener('input', updatePreview);
-format.addEventListener('change', updatePreview);
+format.addEventListener('change', () => {
+  updatePreview();
+  if (!currentPlan) return;
+  currentPlan = { ...currentPlan, format: format.value };
+  window.neovidaiPlan = currentPlan;
+  window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: currentPlan, source: 'editor' } }));
+  if (window.neovidaiSaveCurrentPlan) {
+    window.neovidaiSaveCurrentPlan(currentPlan).catch((error) => showToast('Format changed, but saving failed: ' + error.message));
+  }
+});
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
