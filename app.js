@@ -39,6 +39,62 @@ let toastTimer;
 let currentPlan = null;
 let draftUrl = null;
 let draftBlob = null;
+const projectStorageKey = 'neovidai-projects';
+
+function getSavedProjects() {
+  try { return JSON.parse(localStorage.getItem(projectStorageKey) || '[]'); } catch { return []; }
+}
+
+function saveProjects(projects) {
+  localStorage.setItem(projectStorageKey, JSON.stringify(projects.slice(0, 20)));
+}
+
+function saveProject(status = 'Plan ready') {
+  if (!currentPlan) return;
+  const projects = getSavedProjects();
+  const existing = projects.find((project) => project.id === currentPlan.id);
+  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: topic.value.trim(), format: format.value, status, updatedAt: new Date().toISOString() };
+  currentPlan = project;
+  const next = existing ? projects.map((item) => item.id === project.id ? project : item) : [project, ...projects];
+  saveProjects(next);
+  renderSavedProjects();
+}
+
+function renderSavedProjects() {
+  projectList.querySelectorAll('[data-saved-project]').forEach((row) => row.remove());
+  getSavedProjects().forEach((project, index) => {
+    const row = document.createElement('div');
+    row.className = 'table-row saved-project-row';
+    row.dataset.savedProject = project.id;
+    const date = new Date(project.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">${String(index + 1).padStart(2, '0')}</span><strong>${(project.topic || project.title || 'Untitled project').replace(/[<>]/g, '')}</strong></span><span>${formatLabels[project.format] || project.format || 'Short · 9:16'}</span><span>${date}</span><span class="status-pill green">${project.status || 'Plan ready'}</span>`;
+    row.addEventListener('click', () => openSavedProject(project.id));
+    projectList.appendChild(row);
+  });
+}
+
+function openSavedProject(id) {
+  const project = getSavedProjects().find((item) => item.id === id);
+  if (!project) return;
+  currentPlan = project;
+  topic.value = project.topic || '';
+  format.value = project.format || 'short';
+  updatePreview();
+  planTitle.textContent = project.title;
+  planHook.textContent = project.hook;
+  planDuration.textContent = project.duration;
+  planVoice.textContent = project.voice;
+  planMedia.textContent = project.mediaSource;
+  sceneList.innerHTML = (project.scenes || []).map((scene, index) => `<article class="scene-item"><span class="scene-number">0${index + 1}</span><div><span class="scene-time">${scene.time}</span><strong>${scene.visual}</strong><p>${scene.narration}</p></div></article>`).join('');
+  planPanel.hidden = false;
+  cloudinaryLink.href = project.cloudinaryUrl || '';
+  cloudinaryLink.hidden = !project.cloudinaryUrl;
+  mp4Link.href = project.mp4Url || '';
+  mp4Link.hidden = !project.mp4Url;
+  loadMedia(project.topic || project.title);
+  showToast('Project reopened from your history.');
+  planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
 
 function showToast(message) {
   toast.textContent = message;
@@ -76,7 +132,7 @@ form.addEventListener('submit', (event) => {
   fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
-      currentPlan = plan;
+      currentPlan = { ...plan, id: crypto.randomUUID() };
       planTitle.textContent = plan.title;
       planHook.textContent = plan.hook;
       planDuration.textContent = plan.duration;
@@ -85,10 +141,7 @@ form.addEventListener('submit', (event) => {
       sceneList.innerHTML = plan.scenes.map((scene, index) => `<article class="scene-item"><span class="scene-number">0${index + 1}</span><div><span class="scene-time">${scene.time}</span><strong>${scene.visual}</strong><p>${scene.narration}</p></div></article>`).join('');
       planPanel.hidden = false;
       loadMedia(value);
-      const row = document.createElement('div');
-      row.className = 'table-row';
-      row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">04</span><strong>${value.replace(/[<>]/g, '')}</strong></span><span>${format.options[format.selectedIndex].text}</span><span>Just now</span><span class="status-pill green">Plan ready</span>`;
-      projectList.appendChild(row);
+      saveProject('Plan ready');
       showToast(plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })
@@ -102,6 +155,7 @@ async function loadMedia(query) {
     const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
     const data = await response.json();
     currentPlan.media = data.items || [];
+    saveProject(currentPlan.status || 'Plan ready');
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
     mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.page}" target="_blank" rel="noreferrer"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
   } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
@@ -297,6 +351,7 @@ renderButton.addEventListener('click', async () => {
     downloadLink.href = draftUrl;
     downloadLink.hidden = false;
     uploadButton.hidden = false;
+    saveProject('Rendered');
     renderButton.textContent = '✓ Draft rendered';
     showToast('Visual video draft rendered and ready to download.');
   } catch (error) {
@@ -327,7 +382,10 @@ uploadButton.addEventListener('click', async () => {
     cloudinaryLink.hidden = false;
     mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
     mp4Link.hidden = false;
+    currentPlan.cloudinaryUrl = data.secure_url;
+    currentPlan.mp4Url = mp4Link.href;
     uploadButton.textContent = '✓ Saved to Cloudinary';
+    saveProject('Saved to Cloudinary');
     showToast('Video saved. Your MP4 version is ready from the link below.');
   } catch (error) {
     uploadButton.disabled = false;
@@ -337,3 +395,4 @@ uploadButton.addEventListener('click', async () => {
 });
 
 updatePreview();
+renderSavedProjects();
