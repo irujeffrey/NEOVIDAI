@@ -79,7 +79,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Pixabay stock-media search.
 - Optional ElevenLabs endpoint remains in the API but is not called by the zero-cost creator workflow.
 - Browser-side WebM draft rendering with generated ambient tones, adjustable soundtrack volume/mute, uploaded local narration audio and optional uploaded background music mixed into the export, adjustable audio levels, and optional burned-in estimated-timing captions. Device speech preview remains separate and is not embedded in the video.
-- Local IndexedDB project storage works without a Supabase account, with local workspace backup/restore; cloud project storage is optional and requires the user's own Supabase setup. Local visuals, narration audio and background music must be re-added after reopening a project.
+- Local IndexedDB project storage and editor auto-save work without a Supabase account, with editable project names and local workspace backup/restore; cloud project storage is optional and requires the user's own Supabase setup. Local visuals, narration audio and background music must be re-added after reopening a project.
 - Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. This does not publish to social accounts.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
 - Local YouTube OAuth authorization flow.
@@ -87,7 +87,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 
 ### Not yet complete
 - Public SaaS registration, onboarding, billing, team workspaces, and account recovery.
-- Full multitrack editing timeline, audio waveform editing, precision voiceover synchronization, reusable brand kits, and frame-accurate caption timing. The current free editor supports scene text edits, scene ordering, scene addition/removal, per-scene video in/out points, cut/cross-dissolve transitions, local image/video uploads, a local narration audio track, ambient soundtrack controls, estimated-timing burned-in captions, and script/subtitle downloads, plus a PNG thumbnail captured from the first rendered frame.
+- Full multitrack editing timeline, audio waveform editing, precision voiceover synchronization, reusable brand kits, and frame-accurate caption timing. The current free editor supports scene text edits, scene ordering, scene addition/removal, per-scene video in/out points, cut/cross-dissolve transitions, local image/video uploads, a local narration audio track, ambient soundtrack controls, estimated-timing burned-in captions, and script/subtitle downloads, plus a PNG thumbnail captured from the first rendered frame, render progress feedback, and repeat rendering after edits.
 - AI-generated video/image provider integration.
 - A searchable, persistent cloud asset library; current user media and narration uploads are local to the browser session.
 - Reliable cross-browser MP4 export; current browser render produces WebM. The current subtitle export uses estimated timing and needs final synchronization against the rendered video.
