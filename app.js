@@ -174,7 +174,9 @@ function renderSceneEditor(scenes) {
     const fields = document.createElement('div');
     fields.className = 'scene-fields';
     const mediaOptions = (currentPlan?.media || []).map((item, mediaIndex) => `<option value="${mediaIndex}">${item.type === 'video' ? 'Video' : 'Image'} ${mediaIndex + 1}${item.author ? ` · ${item.author}` : ''}</option>`).join('');
-    fields.innerHTML = `<div class="scene-field-head"><span class="scene-time">SCENE ${index + 1}</span><span class="scene-actions"><button type="button" data-scene-action="up" ${index === 0 ? 'disabled' : ''}>↑</button><button type="button" data-scene-action="down" ${index === scenes.length - 1 ? 'disabled' : ''}>↓</button><button type="button" data-scene-action="delete" ${scenes.length === 1 ? 'disabled' : ''}>×</button></span></div><label>Visual reference<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>${mediaOptions ? `<label>Scene media<select data-scene-field="media">${mediaOptions}</select></label>` : ''}`;
+    const selectedMediaIndex = Number.isInteger(scene.mediaIndex) ? scene.mediaIndex : index % Math.max((currentPlan?.media || []).length, 1);
+    const selectedMedia = currentPlan?.media?.[selectedMediaIndex];
+    fields.innerHTML = `<div class="scene-thumbnail">${selectedMedia?.preview ? `<img src="${selectedMedia.preview}" alt="Scene ${index + 1} visual preview">` : '<span>Visual preview</span>'}</div><div class="scene-field-head"><span class="scene-time">SCENE ${index + 1}</span><span class="scene-actions"><button type="button" data-scene-action="up" ${index === 0 ? 'disabled' : ''}>↑</button><button type="button" data-scene-action="down" ${index === scenes.length - 1 ? 'disabled' : ''}>↓</button><button type="button" data-scene-action="delete" ${scenes.length === 1 ? 'disabled' : ''}>×</button></span></div><label>Visual reference<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>${mediaOptions ? `<label>Scene media<select data-scene-field="media">${mediaOptions}</select></label>` : ''}`;
     fields.querySelector('[data-scene-field="visual"]').value = scene.visual || '';
     fields.querySelector('[data-scene-field="narration"]').value = scene.narration || '';
     const mediaSelect = fields.querySelector('[data-scene-field="media"]');
@@ -183,6 +185,11 @@ function renderSceneEditor(scenes) {
       input.addEventListener('input', () => {
         const field = input.dataset.sceneField;
         currentPlan.scenes[index][field] = field === 'duration' ? Math.max(1, Number(input.value) || 1) : field === 'media' ? Number(input.value) : input.value;
+        if (field === 'media') {
+          const nextMedia = currentPlan.media?.[Number(input.value)];
+          const thumbnail = fields.querySelector('.scene-thumbnail');
+          thumbnail.innerHTML = nextMedia?.preview ? `<img src="${nextMedia.preview}" alt="Scene ${index + 1} visual preview">` : '<span>Visual preview</span>';
+        }
         if (field === 'narration') currentPlan.sourceScript = '';
         saveProject(currentPlan.status || 'Plan ready');
         markDraftStale();
