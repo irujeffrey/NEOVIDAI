@@ -124,17 +124,30 @@ function wrapCanvasText(ctx, text, maxWidth) {
 
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
+  const narration = (plan.scenes || []).map((scene) => scene.narration).join(' ');
+  const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration }) });
+  if (!voiceResponse.ok) { const error = await voiceResponse.json().catch(() => ({})); throw new Error(error.error || 'Voiceover generation failed.'); }
+  const audioContext = new AudioContext();
+  const audioBuffer = await audioContext.decodeAudioData(await voiceResponse.arrayBuffer());
+  const audioDestination = audioContext.createMediaStreamDestination();
+  const audioSource = audioContext.createBufferSource();
+  audioSource.buffer = audioBuffer;
+  audioSource.connect(audioDestination);
+  audioSource.connect(audioContext.destination);
   const canvas = document.createElement('canvas');
   canvas.width = 720; canvas.height = 1280;
   const ctx = canvas.getContext('2d');
-  const stream = canvas.captureStream(30);
-  const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9' });
+  const videoStream = canvas.captureStream(30);
+  const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()]);
+  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm';
+  const recorder = new MediaRecorder(combinedStream, { mimeType });
   const chunks = [];
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   const finished = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' })); });
   recorder.start();
+  audioSource.start();
   const scenes = plan.scenes || [];
-  const sceneLength = 5000;
+  const sceneLength = (audioBuffer.duration * 1000) / Math.max(scenes.length, 1);
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
     const started = performance.now();
@@ -158,7 +171,9 @@ async function renderVisualDraft(plan) {
     }
   }
   recorder.stop();
-  return finished;
+  const result = await finished;
+  audioContext.close();
+  return result;
 }
 
 renderButton.addEventListener('click', async () => {
@@ -175,7 +190,7 @@ renderButton.addEventListener('click', async () => {
     showToast('Visual video draft rendered and ready to download.');
   } catch (error) {
     renderButton.disabled = false;
-    renderButton.textContent = '▶ Render visual draft';
+    renderButton.textContent = '▶ Render video with voice';
     showToast(error.message);
   }
 });
