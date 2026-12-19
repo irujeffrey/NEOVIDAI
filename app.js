@@ -242,7 +242,7 @@ function savePublishingMetadata() {
       .then((saved) => {
         publishStatus.textContent = saved
           ? 'Publishing details saved to your private project.'
-          : 'Publishing details are active here. Sign in to save them to your private workspace.';
+          : 'Publishing details are active here, but local saving is unavailable in this browser.';
       })
       .catch((error) => {
         publishStatus.textContent = 'Details updated, but saving failed: ' + error.message;
@@ -666,7 +666,9 @@ form.addEventListener('submit', async (event) => {
       planPanel.hidden = false;
       loadMedia(value);
       projectSavePromise = saveProject(plan, value).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
-      showToast(!currentUser ? 'Plan created. Sign in to save it to your personal workspace.' : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
+      showToast(!currentUser
+        ? (plan.status === 'demo' ? 'Demo plan created and saved on this device. Add GEMINI_API_KEY for live AI generation.' : 'Your plan was created and saved on this device.')
+        : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })
     .catch((error) => showToast(error.message))
