@@ -324,25 +324,37 @@ function drawCoverMedia(ctx, media, width, height, offset = 0) {
 
 function createAmbientMusic(audioContext, destination, duration) {
   const musicGain = audioContext.createGain();
+  const lowPass = audioContext.createBiquadFilter();
+  lowPass.type = 'lowpass';
+  lowPass.frequency.setValueAtTime(900, audioContext.currentTime);
+  lowPass.Q.setValueAtTime(0.35, audioContext.currentTime);
   musicGain.gain.setValueAtTime(0.0001, audioContext.currentTime);
-  musicGain.gain.exponentialRampToValueAtTime(0.035, audioContext.currentTime + 1.2);
-  musicGain.gain.setValueAtTime(0.035, audioContext.currentTime + Math.max(1.2, duration - 1.5));
+  musicGain.gain.exponentialRampToValueAtTime(0.012, audioContext.currentTime + 2);
+  musicGain.gain.setValueAtTime(0.012, audioContext.currentTime + Math.max(2, duration - 2));
   musicGain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
-  musicGain.connect(destination);
+  musicGain.connect(lowPass);
+  lowPass.connect(destination);
 
-  const oscillators = [
-    [110, 'sine'],
-    [164.81, 'sine'],
-    [220, 'triangle']
-  ].map(([frequency, type], index) => {
+  const chordProgression = [
+    [146.83, 220, 277.18],
+    [130.81, 196, 261.63],
+    [164.81, 246.94, 329.63],
+    [146.83, 220, 293.66]
+  ];
+  const sectionLength = Math.max(duration / chordProgression.length, 1);
+  const oscillators = chordProgression[0].map((frequency, index) => {
     const oscillator = audioContext.createOscillator();
-    oscillator.type = type;
+    oscillator.type = 'sine';
     oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
-    oscillator.detune.setValueAtTime(index * 4, audioContext.currentTime);
+    oscillator.detune.setValueAtTime(index === 1 ? 2 : -2, audioContext.currentTime);
     oscillator.connect(musicGain);
     oscillator.start();
     oscillator.stop(audioContext.currentTime + duration);
     return oscillator;
+  });
+  chordProgression.slice(1).forEach((chord, chordIndex) => {
+    const when = audioContext.currentTime + sectionLength * (chordIndex + 1);
+    chord.forEach((frequency, index) => oscillators[index].frequency.setTargetAtTime(frequency, when, Math.min(1.4, sectionLength / 3)));
   });
   return { stop: () => oscillators.forEach((oscillator) => { try { oscillator.stop(); } catch {} }) };
 }
