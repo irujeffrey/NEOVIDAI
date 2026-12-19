@@ -34,6 +34,7 @@ jobs:
           node --check api/cloudinary.js
           node --check api/_lib/supabase.js
           node --check api/auth/login.js
+          node --check api/auth/signup.js
           node --check api/auth/me.js
           node --check api/auth/logout.js
           node --check api/projects.js
