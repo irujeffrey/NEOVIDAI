@@ -838,7 +838,13 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     trackGain.connect(audioDestination);
   }
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = format.value === 'landscape' ? [1280, 720] : format.value === 'square' ? [1080, 1080] : [720, 1280];
+  const highQuality = plan.renderQuality === 'high';
+  const dimensions = format.value === 'landscape'
+    ? (highQuality ? [1920, 1080] : [1280, 720])
+    : format.value === 'square'
+      ? (highQuality ? [1080, 1080] : [720, 720])
+      : (highQuality ? [1080, 1920] : [720, 1280]);
+  [canvas.width, canvas.height] = dimensions;
   const ctx = canvas.getContext('2d');
   const videoStream = canvas.captureStream(30);
   const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()]);
