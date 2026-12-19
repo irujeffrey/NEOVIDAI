@@ -193,6 +193,37 @@ test('auth endpoints reject unsupported methods', async () => {
   assert.equal((await invoke(projects, { method: 'PUT' })).statusCode, 405);
 });
 
+
+test('creator signup validates input and creates a secure session when Supabase returns one', async () => {
+  const previous = {
+    url: process.env.SUPABASE_URL,
+    key: process.env.SUPABASE_ANON_KEY,
+    fetch: global.fetch
+  };
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+  global.fetch = async () => new Response(JSON.stringify({
+    access_token: 'test-access-token',
+    refresh_token: 'test-refresh-token',
+    expires_in: 3600,
+    user: { id: '33333333-3333-4333-8333-333333333333', email: 'creator@example.com' }
+  }), { status: 200 });
+  try {
+    const handler = require('../api/auth/signup');
+    const invalid = await invoke(handler, { method: 'POST', body: { email: 'not-an-email', password: 'short' } });
+    assert.equal(invalid.statusCode, 400);
+    const created = await invoke(handler, { method: 'POST', body: { email: 'creator@example.com', password: 'secure-pass-123' } });
+    assert.equal(created.statusCode, 201);
+    assert.equal(created.body.authenticated, true);
+    assert.equal(created.body.user.email, 'creator@example.com');
+    assert.ok(created.headers['Set-Cookie'].every((cookie) => cookie.includes('HttpOnly')));
+  } finally {
+    global.fetch = previous.fetch;
+    if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
+    if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+  }
+});
+
 test('logout clears both HttpOnly session cookies', async () => {
   const logout = require('../api/auth/logout');
   const res = await invoke(logout, { method: 'POST', headers: {} });
