@@ -218,7 +218,7 @@ function savePublishingMetadata() {
   };
   currentPlan = next;
   window.neovidaiPlan = next;
-  window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: next } }));
+  window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: next, source: 'publishing' } }));
   publishStatus.textContent = 'Publishing details updated in this editor…';
   if (window.neovidaiSaveCurrentPlan) {
     publishingSaveQueue = publishingSaveQueue
@@ -1011,8 +1011,9 @@ renderButton.addEventListener('click', async () => {
       thumbnailDownloadLink.hidden = false;
     }
     uploadButton.hidden = true;
-    renderButton.textContent = '✓ Draft rendered';
-    showToast('Visual video draft rendered and ready to download.');
+    renderButton.disabled = false;
+    renderButton.textContent = '↻ Render again';
+    showToast('Video draft and thumbnail are ready to download.');
   } catch (error) {
     renderButton.disabled = false;
     renderButton.textContent = '▶ Render free video draft';
@@ -1063,4 +1064,22 @@ uploadButton.addEventListener('click', async () => {
 updatePreview();
 checkAccount();
 
-window.addEventListener('neovidai:plan-updated', (event) => { if (event.detail?.plan) currentPlan = event.detail.plan; });
+window.addEventListener('neovidai:plan-updated', (event) => {
+  if (!event.detail?.plan) return;
+  currentPlan = event.detail.plan;
+  if (event.detail.source !== 'publishing' && draftBlob) {
+    draftBlob = null;
+    if (draftUrl) URL.revokeObjectURL(draftUrl);
+    draftUrl = null;
+    draftPreview.pause();
+    draftPreview.hidden = true;
+    downloadLink.hidden = true;
+    clearThumbnail();
+    uploadButton.hidden = true;
+    cloudinaryLink.hidden = true;
+    mp4Link.hidden = true;
+    renderButton.disabled = false;
+    renderButton.textContent = '▶ Render free video draft';
+    showToast('Your edits changed. Render again to update the video draft.');
+  }
+});
