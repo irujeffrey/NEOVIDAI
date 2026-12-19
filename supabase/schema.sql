@@ -40,3 +40,9 @@ create policy "Creators can delete their own projects"
   using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.projects to authenticated;
+
+-- Render asset metadata is stored separately from the editable scene plan.
+alter table public.projects add column if not exists render_url text;
+alter table public.projects add column if not exists render_public_id text;
+alter table public.projects add column if not exists render_format text;
+alter table public.projects add column if not exists render_duration numeric;
