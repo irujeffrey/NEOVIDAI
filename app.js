@@ -400,6 +400,7 @@ async function loadProjects() {
           } else {
             await deleteLocalProject(project.id);
           }
+          if (currentUser) await deleteLocalMedia(project.id);
           if (currentProjectId === project.id) { currentProjectId = null; currentPlan = null; planPanel.hidden = true; renderPublishingPanel(null); }
           showToast('Project deleted.');
           await loadProjects();
@@ -420,6 +421,10 @@ async function loadProjects() {
         if (window.neovidaiPendingPublishingSave) await window.neovidaiPendingPublishingSave;
         currentProjectId = project.id;
         currentPlan = project.plan || null;
+        if (currentPlan) {
+          const savedMedia = await getLocalMedia(project.id);
+          if (savedMedia.length) currentPlan.media = savedMedia;
+        }
         renderButton.disabled = false;
         renderButton.textContent = '▶ Render free video draft';
         clearRenderedDraft();
@@ -510,11 +515,12 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   const safePlan = makeSafeProjectPlan(plan);
   if (projectSavePromise) await projectSavePromise;
   if (!currentUser) {
-    await saveLocalProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
+    await saveLocalProject(plan, topic.value.trim() || safePlan.title || 'Untitled project');
     return true;
   }
   if (!currentProjectId) {
     await saveProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
+    if (currentProjectId && Array.isArray(plan.media)) await putLocalMedia(currentProjectId, plan.media);
     return Boolean(currentProjectId);
   }
   const response = await fetch('/api/projects?id=' + encodeURIComponent(currentProjectId), {
@@ -523,6 +529,7 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Could not save your scene edits.');
+  if (Array.isArray(plan.media)) await putLocalMedia(currentProjectId, plan.media);
   return true;
 };
 
