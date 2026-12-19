@@ -1,0 +1,57 @@
+const crypto = require('node:crypto');
+
+const tokenCookie = 'neovidai_youtube_tokens';
+const stateCookie = 'neovidai_youtube_state';
+
+function parseCookies(req) {
+  return Object.fromEntries((req.headers.cookie || '').split(';').filter(Boolean).map((entry) => {
+    const [key, ...value] = entry.trim().split('=');
+    return [key, decodeURIComponent(value.join('='))];
+  }));
+}
+
+function cookie(name, value, options = {}) {
+  const parts = [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax'];
+  if (options.maxAge !== undefined) parts.push(`Max-Age=${options.maxAge}`);
+  if (options.secure !== false) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function config() {
+  const { YOUTUBE_CLIENT_ID: clientId, YOUTUBE_CLIENT_SECRET: clientSecret, YOUTUBE_REDIRECT_URI: redirectUri } = process.env;
+  if (!clientId || !clientSecret || !redirectUri) throw new Error('YouTube OAuth is not configured. Add YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, and YOUTUBE_REDIRECT_URI in Vercel.');
+  return { clientId, clientSecret, redirectUri };
+}
+
+function encodeTokens(tokens) {
+  return Buffer.from(JSON.stringify(tokens)).toString('base64url');
+}
+
+function decodeTokens(value) {
+  try { return JSON.parse(Buffer.from(value, 'base64url').toString('utf8')); } catch { return null; }
+}
+
+async function exchangeCode(code) {
+  const { clientId, clientSecret, redirectUri } = config();
+  const body = new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' });
+  const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error_description || 'YouTube authorization failed.');
+  return { ...data, expires_at: Date.now() + ((data.expires_in || 3600) * 1000) };
+}
+
+async function getAccessToken(req) {
+  const tokens = decodeTokens(parseCookies(req)[tokenCookie]);
+  if (!tokens?.access_token) return { accessToken: null, setCookie: null };
+  if (tokens.expires_at && tokens.expires_at > Date.now() + 60000) return { accessToken: tokens.access_token, setCookie: null };
+  if (!tokens.refresh_token) return { accessToken: tokens.access_token, setCookie: null };
+  const { clientId, clientSecret } = config();
+  const body = new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: tokens.refresh_token, grant_type: 'refresh_token' });
+  const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error_description || 'YouTube authorization expired. Reconnect YouTube.');
+  const next = { ...tokens, ...data, refresh_token: tokens.refresh_token, expires_at: Date.now() + ((data.expires_in || 3600) * 1000) };
+  return { accessToken: next.access_token, setCookie: cookie(tokenCookie, encodeTokens(next), { maxAge: 60 * 60 * 24 * 30 }) };
+}
+
+module.exports = { config, cookie, decodeTokens, encodeTokens, exchangeCode, getAccessToken, parseCookies, stateCookie, tokenCookie, crypto };

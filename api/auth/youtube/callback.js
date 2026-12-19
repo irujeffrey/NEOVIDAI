@@ -1,0 +1,17 @@
+const { config, cookie, exchangeCode, encodeTokens, parseCookies, stateCookie, tokenCookie } = require('../../_youtube');
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+  try {
+    const { redirectUri } = config();
+    const { code, state, error } = req.query || {};
+    const cookies = parseCookies(req);
+    if (error) return res.redirect(`/?youtube=error&message=${encodeURIComponent(error)}`);
+    if (!code || !state || cookies[stateCookie] !== state) return res.status(400).json({ error: 'Invalid or expired YouTube authorization state.' });
+    const tokens = await exchangeCode(code);
+    res.setHeader('Set-Cookie', [cookie(tokenCookie, encodeTokens(tokens), { maxAge: 60 * 60 * 24 * 30 }), cookie(stateCookie, '', { maxAge: 0 })]);
+    return res.redirect('/?youtube=connected');
+  } catch (error) {
+    return res.redirect(`/?youtube=error&message=${encodeURIComponent(error.message || 'YouTube authorization failed.')}`);
+  }
+};

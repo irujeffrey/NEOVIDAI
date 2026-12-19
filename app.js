@@ -50,6 +50,13 @@ draftPreview.hidden = true;
 downloadLink.insertAdjacentElement('beforebegin', draftPreview);
 const uploadButton = document.querySelector('#uploadButton');
 const cloudinaryLink = document.querySelector('#cloudinaryLink');
+const youtubePublishPanel = document.querySelector('#youtubePublishPanel');
+const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
+const youtubeTitle = document.querySelector('#youtubeTitle');
+const youtubeDescription = document.querySelector('#youtubeDescription');
+const youtubePrivacy = document.querySelector('#youtubePrivacy');
+const publishYoutubeButton = document.querySelector('#publishYoutubeButton');
+const youtubeVideoLink = document.querySelector('#youtubeVideoLink');
 const mp4Link = document.createElement('a');
 mp4Link.className = 'download-link';
 mp4Link.target = '_blank';
@@ -222,6 +229,11 @@ function openSavedProject(id) {
   cloudinaryLink.hidden = !project.cloudinaryUrl;
   mp4Link.href = project.mp4Url || '';
   mp4Link.hidden = !project.mp4Url;
+  youtubePublishPanel.hidden = !project.mp4Url;
+  youtubeTitle.value = project.title || '';
+  youtubeDescription.value = project.hook ? `${project.hook}\n\nCreated with NEOVIDAI.` : 'Created with NEOVIDAI.';
+  youtubeVideoLink.href = project.youtubeUrl || '';
+  youtubeVideoLink.hidden = !project.youtubeUrl;
   loadMedia(project.topic || project.title);
   showToast('Project reopened from your history.');
   planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -313,6 +325,8 @@ function markDraftStale() {
   uploadButton.hidden = true;
   cloudinaryLink.hidden = true;
   mp4Link.hidden = true;
+  youtubePublishPanel.hidden = true;
+  youtubeVideoLink.hidden = true;
 }
 
 function updatePreview() {
@@ -552,7 +566,45 @@ youtubeButton.addEventListener('click', async () => {
   }
 });
 
+async function refreshYouTubeStatus() {
+  try {
+    const response = await fetch('/api/youtube/status');
+    const status = await response.json();
+    if (status.connected) {
+      youtubeChannelStatus.textContent = `Connected: ${status.channel?.title || 'YouTube channel'}`;
+      youtubeButton.textContent = '✓ YouTube connected';
+      if (currentPlan?.mp4Url) youtubePublishPanel.hidden = false;
+    } else {
+      youtubeChannelStatus.textContent = 'Connect a channel to publish';
+    }
+  } catch {
+    youtubeChannelStatus.textContent = 'YouTube connection unavailable';
+  }
+}
+
+publishYoutubeButton.addEventListener('click', async () => {
+  if (!currentPlan?.mp4Url) return showToast('Save the rendered video to Cloudinary first.');
+  publishYoutubeButton.disabled = true;
+  publishYoutubeButton.textContent = 'Publishing…';
+  try {
+    const response = await fetch('/api/youtube/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ videoUrl: currentPlan.mp4Url, title: youtubeTitle.value.trim() || currentPlan.title || 'NEOVIDAI video', description: youtubeDescription.value.trim(), privacyStatus: youtubePrivacy.value }) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
+    currentPlan.youtubeUrl = data.url;
+    saveProject('Published to YouTube');
+    youtubeVideoLink.href = data.url;
+    youtubeVideoLink.hidden = false;
+    showToast('Video published to YouTube.');
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    publishYoutubeButton.disabled = false;
+    publishYoutubeButton.textContent = '↗ Publish to YouTube';
+  }
+});
+
 if (new URLSearchParams(window.location.search).get('youtube') === 'connected') showToast('YouTube connected successfully.');
+refreshYouTubeStatus();
 
 function wrapCanvasText(ctx, text, maxWidth) {
   const words = text.split(' ');
@@ -795,6 +847,9 @@ uploadButton.addEventListener('click', async () => {
     mp4Link.hidden = false;
     currentPlan.cloudinaryUrl = data.secure_url;
     currentPlan.mp4Url = mp4Link.href;
+    youtubeTitle.value = currentPlan.title || '';
+    youtubeDescription.value = currentPlan.hook ? `${currentPlan.hook}\n\nCreated with NEOVIDAI.` : 'Created with NEOVIDAI.';
+    youtubePublishPanel.hidden = false;
     uploadButton.textContent = '✓ Saved to Cloudinary';
     uploadButton.disabled = false;
     saveProject('Saved to Cloudinary');

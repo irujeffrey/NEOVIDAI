@@ -1,0 +1,14 @@
+const { config, cookie, crypto, stateCookie } = require('../_youtube');
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+  try {
+    const { clientId, redirectUri } = config();
+    const state = crypto.randomBytes(24).toString('hex');
+    const params = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', access_type: 'offline', prompt: 'consent', scope: 'https://www.googleapis.com/auth/youtube.upload', state });
+    res.setHeader('Set-Cookie', cookie(stateCookie, state, { maxAge: 600 }));
+    return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+  } catch (error) {
+    return res.status(503).json({ error: error.message });
+  }
+};
