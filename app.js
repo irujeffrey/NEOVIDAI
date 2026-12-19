@@ -1067,8 +1067,10 @@ renderButton.addEventListener('click', async () => {
     uploadButton.hidden = true;
     renderButton.disabled = false;
     renderButton.textContent = '↻ Render again';
-    try { await setCurrentProjectStatus('rendered'); } catch (error) { showToast('Video rendered, but project status could not be updated: ' + error.message); }
-    showToast('Video draft and thumbnail are ready to download.');
+    let renderMessage = 'Video draft and thumbnail are ready to download.';
+    try { await setCurrentProjectStatus('rendered'); }
+    catch (error) { renderMessage = 'Video rendered, but project status could not be updated: ' + error.message; }
+    showToast(renderMessage);
   } catch (error) {
     renderButton.disabled = false;
     renderButton.textContent = '▶ Render free video draft';
