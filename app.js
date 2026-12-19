@@ -126,6 +126,24 @@ async function loadProjects() {
       const title = document.createElement('strong');
       title.textContent = project.title;
       name.append(thumb, title);
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.className = 'project-delete';
+      removeButton.textContent = 'Delete';
+      removeButton.setAttribute('aria-label', 'Delete ' + project.title);
+      removeButton.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        if (!window.confirm('Delete "' + project.title + '" permanently from your private workspace?')) return;
+        removeButton.disabled = true;
+        try {
+          const response = await fetch('/api/projects?id=' + encodeURIComponent(project.id), { method: 'DELETE' });
+          if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Could not delete project.'); }
+          if (currentProjectId === project.id) { currentProjectId = null; currentPlan = null; planPanel.hidden = true; }
+          showToast('Project deleted.');
+          await loadProjects();
+        } catch (error) { showToast(error.message); removeButton.disabled = false; }
+      });
+      name.append(removeButton);
       const projectFormat = document.createElement('span');
       projectFormat.textContent = project.format === 'short' ? 'Short · 9:16' : project.format === 'landscape' ? 'Landscape · 16:9' : 'Square · 1:1';
       const updated = document.createElement('span');
@@ -272,6 +290,16 @@ function updatePreview() {
   }
 }
 
+const projectSearch = document.querySelector('#projectSearch');
+projectSearch?.addEventListener('input', () => {
+  const query = projectSearch.value.trim().toLowerCase();
+  projectList.querySelectorAll('.table-row:not(.table-head)').forEach((row) => {
+    row.hidden = query !== '' && !row.textContent.toLowerCase().includes(query);
+  });
+});
+document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventListener('click', () => {
+  showToast('You are up to date. Publishing alerts will appear here when channel connections are available.');
+});
 topic.addEventListener('input', updatePreview);
 format.addEventListener('change', updatePreview);
 
