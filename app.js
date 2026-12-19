@@ -24,6 +24,17 @@ const planMedia = document.querySelector('#planMedia');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
 const downloadLink = document.querySelector('#downloadLink');
+const thumbnailPreview = document.createElement('img');
+thumbnailPreview.className = 'thumbnail-preview';
+thumbnailPreview.alt = 'Video thumbnail preview';
+thumbnailPreview.hidden = true;
+const thumbnailDownloadLink = document.createElement('a');
+thumbnailDownloadLink.className = 'download-link';
+thumbnailDownloadLink.download = 'neovidai-thumbnail.png';
+thumbnailDownloadLink.textContent = 'Download video thumbnail (PNG)';
+thumbnailDownloadLink.hidden = true;
+downloadLink.insertAdjacentElement('afterend', thumbnailPreview);
+thumbnailPreview.insertAdjacentElement('afterend', thumbnailDownloadLink);
 const draftPreview = document.createElement('video');
 draftPreview.className = 'draft-preview';
 draftPreview.controls = true;
@@ -151,7 +162,17 @@ let toastTimer;
 let currentPlan = null;
 let publishingSaveQueue = Promise.resolve();
 let draftUrl = null;
+let thumbnailUrl = null;
 let draftBlob = null;
+
+function clearThumbnail() {
+  if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
+  thumbnailUrl = null;
+  thumbnailPreview.hidden = true;
+  thumbnailDownloadLink.hidden = true;
+  thumbnailPreview.removeAttribute('src');
+  thumbnailDownloadLink.removeAttribute('href');
+}
 
 function getPublishingMetadata(plan) {
   const saved = plan?.publishing || {};
@@ -331,6 +352,7 @@ async function loadProjects() {
         draftBlob = null;
         draftPreview.hidden = true;
         downloadLink.hidden = true;
+        clearThumbnail();
         uploadButton.hidden = true;
         if (!currentPlan) return;
         topic.value = project.title;
@@ -652,6 +674,7 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   draftBlob = null;
   draftPreview.hidden = true;
   downloadLink.hidden = true;
+  clearThumbnail();
   cloudinaryLink.hidden = true;
   mp4Link.hidden = true;
   uploadButton.hidden = true;
@@ -835,6 +858,7 @@ async function renderVisualDraft(plan) {
     return loadRenderMedia(item);
   }));
   let elapsedBeforeScene = 0;
+  let thumbnailPromise = null;
   const previousFrame = document.createElement('canvas');
   previousFrame.width = canvas.width; previousFrame.height = canvas.height;
   const previousFrameContext = previousFrame.getContext('2d');
@@ -931,6 +955,11 @@ async function renderVisualDraft(plan) {
           ctx.restore();
         }
       }
+      if (!thumbnailPromise) {
+        thumbnailPromise = new Promise((resolve) => {
+          try { canvas.toBlob(resolve, 'image/png'); } catch { resolve(null); }
+        });
+      }
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
     previousFrameContext.clearRect(0, 0, canvas.width, canvas.height);
@@ -939,11 +968,12 @@ async function renderVisualDraft(plan) {
   }
   recorder.stop();
   const result = await finished;
+  const thumbnail = thumbnailPromise ? await thumbnailPromise : null;
   ambientMusic.stop();
   if (voiceoverElement) voiceoverElement.pause();
   if (backgroundMusicElement) backgroundMusicElement.pause();
   audioContext.close();
-  return result;
+  return { video: result, thumbnail };
 }
 
 renderButton.addEventListener('click', async () => {
@@ -952,7 +982,9 @@ renderButton.addEventListener('click', async () => {
   renderButton.textContent = '◌ Rendering draft…';
   try {
     if (projectSavePromise) await projectSavePromise;
-    const blob = await renderVisualDraft(currentPlan);
+    clearThumbnail();
+    const renderResult = await renderVisualDraft(currentPlan);
+    const blob = renderResult.video;
     draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
     draftUrl = URL.createObjectURL(blob);
@@ -960,6 +992,13 @@ renderButton.addEventListener('click', async () => {
     draftPreview.hidden = false;
     downloadLink.href = draftUrl;
     downloadLink.hidden = false;
+    if (renderResult.thumbnail) {
+      thumbnailUrl = URL.createObjectURL(renderResult.thumbnail);
+      thumbnailPreview.src = thumbnailUrl;
+      thumbnailPreview.hidden = false;
+      thumbnailDownloadLink.href = thumbnailUrl;
+      thumbnailDownloadLink.hidden = false;
+    }
     uploadButton.hidden = true;
     renderButton.textContent = '✓ Draft rendered';
     showToast('Visual video draft rendered and ready to download.');
