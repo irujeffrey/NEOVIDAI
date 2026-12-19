@@ -13,9 +13,13 @@ const planDuration = document.querySelector('#planDuration');
 const planVoice = document.querySelector('#planVoice');
 const planMedia = document.querySelector('#planMedia');
 const sceneList = document.querySelector('#sceneList');
+const renderButton = document.querySelector('#renderButton');
+const downloadLink = document.querySelector('#downloadLink');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 let toastTimer;
+let currentPlan = null;
+let draftUrl = null;
 
 function showToast(message) {
   toast.textContent = message;
@@ -53,6 +57,7 @@ form.addEventListener('submit', (event) => {
   fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
+      currentPlan = plan;
       planTitle.textContent = plan.title;
       planHook.textContent = plan.hook;
       planDuration.textContent = plan.duration;
@@ -90,5 +95,75 @@ youtubeButton.addEventListener('click', async () => {
 });
 
 if (new URLSearchParams(window.location.search).get('youtube') === 'connected') showToast('YouTube connected successfully.');
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const words = text.split(' ');
+  const lines = [];
+  let line = '';
+  words.forEach((word) => {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > maxWidth && line) { lines.push(line); line = word; } else line = next;
+  });
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function renderVisualDraft(plan) {
+  if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
+  const canvas = document.createElement('canvas');
+  canvas.width = 720; canvas.height = 1280;
+  const ctx = canvas.getContext('2d');
+  const stream = canvas.captureStream(30);
+  const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9' });
+  const chunks = [];
+  recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+  const finished = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' })); });
+  recorder.start();
+  const scenes = plan.scenes || [];
+  const sceneLength = 5000;
+  for (let index = 0; index < scenes.length; index += 1) {
+    const scene = scenes[index];
+    const started = performance.now();
+    while (performance.now() - started < sceneLength) {
+      const progress = Math.min((performance.now() - started) / sceneLength, 1);
+      const hue = (index * 58 + progress * 25) % 360;
+      const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      gradient.addColorStop(0, `hsl(${hue}, 35%, 13%)`);
+      gradient.addColorStop(1, `hsl(${(hue + 45) % 360}, 42%, 24%)`);
+      ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, 180 + progress * 40, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff9a78'; ctx.font = '500 20px monospace'; ctx.fillText(`NEOVIDAI / 00${index + 1}`, 52, 82);
+      ctx.fillStyle = '#f5f3ef'; ctx.font = '800 47px Arial';
+      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, 610);
+      titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, 52, 460 + lineIndex * 58));
+      ctx.fillStyle = '#d6c1bc'; ctx.font = '400 24px Arial';
+      wrapCanvasText(ctx, scene.narration, 610).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, 52, 730 + lineIndex * 34));
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(52, 1115, 616, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(52, 1115, 616 * ((index + progress) / scenes.length), 3);
+      ctx.fillStyle = '#aaa5aa'; ctx.font = '400 16px monospace'; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, 52, 1170);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  }
+  recorder.stop();
+  return finished;
+}
+
+renderButton.addEventListener('click', async () => {
+  if (!currentPlan) return;
+  renderButton.disabled = true;
+  renderButton.textContent = '◌ Rendering draft…';
+  try {
+    const blob = await renderVisualDraft(currentPlan);
+    if (draftUrl) URL.revokeObjectURL(draftUrl);
+    draftUrl = URL.createObjectURL(blob);
+    downloadLink.href = draftUrl;
+    downloadLink.hidden = false;
+    renderButton.textContent = '✓ Draft rendered';
+    showToast('Visual video draft rendered and ready to download.');
+  } catch (error) {
+    renderButton.disabled = false;
+    renderButton.textContent = '▶ Render visual draft';
+    showToast(error.message);
+  }
+});
 
 updatePreview();
