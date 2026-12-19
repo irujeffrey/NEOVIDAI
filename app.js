@@ -842,13 +842,19 @@ function renderMediaItems(items) {
         card.target = '_blank';
         card.rel = 'noopener noreferrer';
       }
-      const image = document.createElement('img');
-      image.src = previewUrl;
-      image.alt = item.generated ? 'AI-generated scene visual' : item.author ? `Stock visual by ${item.author}` : 'Stock visual';
-      image.loading = 'lazy';
+      const mediaPreview = document.createElement(item.type === 'video' && isLocalUpload ? 'video' : 'img');
+      mediaPreview.src = previewUrl;
+      if (mediaPreview.tagName === 'VIDEO') {
+        mediaPreview.muted = true;
+        mediaPreview.playsInline = true;
+        mediaPreview.preload = 'metadata';
+      } else {
+        mediaPreview.alt = item.generated ? 'AI-generated scene visual' : item.author ? `Stock visual by ${item.author}` : 'Stock visual';
+        mediaPreview.loading = 'lazy';
+      }
       const type = document.createElement('span');
       type.textContent = item.generated ? 'AI generated' : item.type || 'media';
-      card.append(image, type);
+      card.append(mediaPreview, type);
       mediaGrid.append(card);
     });
   } else {
