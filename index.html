@@ -51,10 +51,17 @@
             <p class="muted">Start with a topic. NEOVIDAI will shape the story, scene plan, narration script and captions for you.</p>
 
             <form id="videoForm">
-              <label for="topic">Video topic</label>
-              <div class="topic-input-wrap">
+              <label class="select-label" for="inputMode">Starting point
+                <select id="inputMode"><option value="topic">Write a topic</option><option value="script">Paste a complete script</option></select>
+              </label>
+              <label for="topic" id="topicLabel">Video topic</label>
+              <div class="topic-input-wrap" id="topicInputWrap">
                 <textarea id="topic" rows="3" placeholder="e.g. 5 surprising facts about the ocean"></textarea>
                 <span class="input-hint">⌘ ↵</span>
+              </div>
+              <div class="topic-input-wrap" id="scriptInputWrap" hidden>
+                <textarea id="script" rows="7" placeholder="Paste your complete script. NEOVIDAI will preserve the wording and divide it into scenes."></textarea>
+                <span class="input-hint">Script input</span>
               </div>
               <div class="form-row">
                 <label class="select-label">Format
@@ -63,6 +70,9 @@
                     <option value="landscape">Landscape · 16:9</option>
                     <option value="square">Square · 1:1</option>
                   </select>
+                </label>
+                <label class="select-label">Detail level
+                  <select id="detailLevel"><option value="quick">Quick · 45–60 sec</option><option value="standard" selected>Standard · 1–2 min</option><option value="deep">Deep dive · 3–5 min</option><option value="full">Full explanation</option></select>
                 </label>
                 <label class="select-label">Voice
                   <select id="voice">
