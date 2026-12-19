@@ -116,9 +116,11 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     const requested = url.pathname === '/' ? '/index.html' : url.pathname;
-    const file = path.resolve(root, `.${requested}`);
-    if (!file.startsWith(root) || !fs.existsSync(file)) return sendJson(res, 404, { error: 'Not found.' });
-    res.writeHead(200, { 'Content-Type': mimeTypes[path.extname(file)] || 'application/octet-stream' });
+    const publicFiles = new Set(['/index.html', '/app.js', '/styles.css']);
+    if (!publicFiles.has(requested)) return sendJson(res, 404, { error: 'Not found.' });
+    const file = path.join(root, requested.slice(1));
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return sendJson(res, 404, { error: 'Not found.' });
+    res.writeHead(200, { 'Content-Type': mimeTypes[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
     fs.createReadStream(file).pipe(res);
   } catch (error) {
     sendJson(res, 500, { error: error.message });
