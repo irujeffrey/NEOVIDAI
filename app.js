@@ -88,7 +88,7 @@ async function loadMedia(query) {
     const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
     const data = await response.json();
     currentPlan.media = data.items || [];
-    mediaNote.textContent = data.source === 'pixabay' ? 'Free suggestions from Pixabay · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
+    mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
     mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.page}" target="_blank" rel="noreferrer"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
   } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
 }
@@ -125,6 +125,28 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return lines;
 }
 
+function loadRenderImage(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve(null);
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = url;
+  });
+}
+
+function drawCoverImage(ctx, image, width, height, offset = 0) {
+  if (!image) return false;
+  const scale = Math.max(width / image.width, height / image.height);
+  const drawWidth = image.width * scale;
+  const drawHeight = image.height * scale;
+  const x = (width - drawWidth) / 2 + offset;
+  const y = (height - drawHeight) / 2;
+  ctx.drawImage(image, x, y, drawWidth, drawHeight);
+  return true;
+}
+
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const narration = (plan.scenes || []).map((scene) => scene.narration).join(' ');
@@ -150,6 +172,11 @@ async function renderVisualDraft(plan) {
   recorder.start();
   audioSource.start();
   const scenes = plan.scenes || [];
+  const media = (plan.media || []).filter((item) => item.preview || item.url);
+  const sceneMedia = await Promise.all(scenes.map((_, index) => {
+    const item = media.length ? media[index % media.length] : null;
+    return loadRenderImage(item?.preview || item?.url);
+  }));
   const sceneLength = (audioBuffer.duration * 1000) / Math.max(scenes.length, 1);
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
@@ -161,6 +188,18 @@ async function renderVisualDraft(plan) {
       gradient.addColorStop(0, `hsl(${hue}, 35%, 13%)`);
       gradient.addColorStop(1, `hsl(${(hue + 45) % 360}, 42%, 24%)`);
       ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (sceneMedia[index]) {
+        ctx.save();
+        ctx.globalAlpha = 0.78;
+        drawCoverImage(ctx, sceneMedia[index], canvas.width, canvas.height, Math.sin(progress * Math.PI) * -18);
+        ctx.restore();
+        const imageShade = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        imageShade.addColorStop(0, 'rgba(10, 8, 12, .34)');
+        imageShade.addColorStop(.48, 'rgba(10, 8, 12, .56)');
+        imageShade.addColorStop(1, 'rgba(10, 8, 12, .82)');
+        ctx.fillStyle = imageShade;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
       ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, 180 + progress * 40, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff9a78'; ctx.font = '500 20px monospace'; ctx.fillText(`NEOVIDAI / 00${index + 1}`, 52, 82);
       ctx.fillStyle = '#f5f3ef'; ctx.font = '800 47px Arial';
