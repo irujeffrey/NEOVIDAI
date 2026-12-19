@@ -835,9 +835,9 @@ function renderMediaItems(items) {
       const previewUrl = item.generated || isLocalUpload ? item.preview : safeHttpsUrl(item.preview);
       const pageUrl = item.generated || isLocalUpload ? '#' : safeHttpsUrl(item.page);
       if (!previewUrl || (!item.generated && !pageUrl)) return;
-      const card = document.createElement(item.generated ? 'div' : 'a');
+      const card = document.createElement(item.generated || isLocalUpload ? 'div' : 'a');
       card.className = 'media-card';
-      if (!item.generated) {
+      if (!item.generated && !isLocalUpload) {
         card.href = pageUrl;
         card.target = '_blank';
         card.rel = 'noopener noreferrer';
