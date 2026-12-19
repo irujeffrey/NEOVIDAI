@@ -183,3 +183,6 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .project-backup-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .project-backup-actions .secondary-button{padding:9px 11px;font-size:10px}
 @media(max-width:700px){.project-backup-actions{width:100%}.project-backup-actions .secondary-button{flex:1}}
+
+.thumbnail-preview{display:block;width:min(100%,320px);max-height:320px;object-fit:contain;margin:18px auto 0;border:1px solid var(--line);border-radius:9px;background:#101014}
+.thumbnail-preview[hidden]{display:none}
