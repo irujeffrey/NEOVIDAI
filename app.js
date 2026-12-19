@@ -13,6 +13,7 @@ const authHelp = document.querySelector('#authHelp');
 const authSubmit = document.querySelector('#authSubmit');
 const closeAuth = document.querySelector('#closeAuth');
 let currentUser = null;
+let currentProjectId = null;
 const planPanel = document.querySelector('#planPanel');
 const planTitle = document.querySelector('#planTitle');
 const planHook = document.querySelector('#planHook');
@@ -132,11 +133,18 @@ async function loadProjects() {
       row.append(name, projectFormat, updated, status);
       row.tabIndex = 0;
       row.addEventListener('click', () => {
+        currentProjectId = project.id;
         currentPlan = project.plan || null;
         if (!currentPlan) return;
         topic.value = project.title;
         format.value = project.format;
         renderPlan(currentPlan);
+        if (project.render_url) {
+          cloudinaryLink.href = project.render_url;
+          cloudinaryLink.hidden = false;
+        } else {
+          cloudinaryLink.hidden = true;
+        }
         loadMedia(project.title);
         planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
@@ -181,6 +189,7 @@ async function saveProject(plan, title) {
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || 'Project could not be saved.');
+  currentProjectId = data.project?.id || null;
   await loadProjects();
 }
 
@@ -523,6 +532,16 @@ uploadButton.addEventListener('click', async () => {
     if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed.');
     cloudinaryLink.href = data.secure_url;
     cloudinaryLink.hidden = false;
+    if (currentProjectId) {
+      const saved = await fetch(`/api/projects?id=${encodeURIComponent(currentProjectId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ render_asset: { secure_url: data.secure_url, public_id: data.public_id, format: data.format, duration: data.duration } })
+      });
+      const savedData = await saved.json();
+      if (!saved.ok) throw new Error(savedData.error || 'Video uploaded, but its project record could not be updated.');
+      await loadProjects();
+    }
     mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
     mp4Link.hidden = false;
     uploadButton.textContent = '✓ Saved to Cloudinary';
