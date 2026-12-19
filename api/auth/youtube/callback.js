@@ -1,4 +1,4 @@
-const { config, cookie, exchangeCode, encodeTokens, parseCookies, stateCookie, tokenCookie } = require('../../_youtube');
+const { config, cookie, appendCookies, exchangeCode, encodeTokens, parseCookies, stateCookie, tokenCookie } = require('../../_youtube');
 const { getUser } = require('../../_lib/supabase');
 
 module.exports = async function handler(req, res) {
@@ -12,7 +12,7 @@ module.exports = async function handler(req, res) {
     if (error) return res.redirect(`/?youtube=error&message=${encodeURIComponent(error)}`);
     if (!code || !state || cookies[stateCookie] !== state) return res.status(400).json({ error: 'Invalid or expired YouTube authorization state.' });
     const tokens = { ...(await exchangeCode(code)), owner_id: session.user.id };
-    res.setHeader('Set-Cookie', [cookie(tokenCookie, encodeTokens(tokens), { maxAge: 60 * 60 * 24 * 30 }), cookie(stateCookie, '', { maxAge: 0 })]);
+    appendCookies(res, [cookie(tokenCookie, encodeTokens(tokens), { maxAge: 60 * 60 * 24 * 30 }), cookie(stateCookie, '', { maxAge: 0 })]);
     return res.redirect('/?youtube=connected');
   } catch (error) {
     return res.redirect(`/?youtube=error&message=${encodeURIComponent(error.message || 'YouTube authorization failed.')}`);
