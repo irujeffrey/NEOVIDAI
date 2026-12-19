@@ -89,6 +89,11 @@ function updateAccount(user) {
     const detail = profile.querySelector('small');
     if (name) name.textContent = currentUser.email || 'Creator';
     if (detail) detail.textContent = 'Personal creator account';
+  } else if (profile) {
+    const name = profile.querySelector('strong');
+    const detail = profile.querySelector('small');
+    if (name) name.textContent = 'Creator';
+    if (detail) detail.textContent = 'Personal account';
   }
 }
 
@@ -268,7 +273,11 @@ form.addEventListener('submit', (event) => {
 });
 
 async function loadMedia(query) {
-  mediaGrid.innerHTML = '<span class="media-loading">Finding visuals…</span>';
+  mediaGrid.replaceChildren();
+  const loading = document.createElement('span');
+  loading.className = 'media-loading';
+  loading.textContent = 'Finding visuals…';
+  mediaGrid.append(loading);
   try {
     const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
     const data = await response.json();
@@ -300,7 +309,7 @@ async function loadMedia(query) {
       empty.textContent = 'No stock media found yet.';
       mediaGrid.append(empty);
     }
-  } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
+  } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.replaceChildren(); }
 }
 
 document.querySelector('#newProjectButton').addEventListener('click', () => {
