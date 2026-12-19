@@ -112,13 +112,16 @@ function renderSceneEditor(scenes) {
     number.textContent = `0${index + 1}`;
     const fields = document.createElement('div');
     fields.className = 'scene-fields';
-    fields.innerHTML = `<span class="scene-time">SCENE ${index + 1}</span><label>Scene text<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>`;
+    const mediaOptions = (currentPlan?.media || []).map((item, mediaIndex) => `<option value="${mediaIndex}">${item.type === 'video' ? 'Video' : 'Image'} ${mediaIndex + 1}${item.author ? ` · ${item.author}` : ''}</option>`).join('');
+    fields.innerHTML = `<span class="scene-time">SCENE ${index + 1}</span><label>Scene text<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>${mediaOptions ? `<label>Scene media<select data-scene-field="media">${mediaOptions}</select></label>` : ''}`;
     fields.querySelector('[data-scene-field="visual"]').value = scene.visual || '';
     fields.querySelector('[data-scene-field="narration"]').value = scene.narration || '';
+    const mediaSelect = fields.querySelector('[data-scene-field="media"]');
+    if (mediaSelect) mediaSelect.value = scene.mediaIndex ?? (index % (currentPlan.media.length || 1));
     fields.querySelectorAll('[data-scene-field]').forEach((input) => {
       input.addEventListener('input', () => {
         const field = input.dataset.sceneField;
-        currentPlan.scenes[index][field] = field === 'duration' ? Math.max(1, Number(input.value) || 1) : input.value;
+        currentPlan.scenes[index][field] = field === 'duration' ? Math.max(1, Number(input.value) || 1) : field === 'media' ? Number(input.value) : input.value;
         saveProject(currentPlan.status || 'Plan ready');
       });
     });
@@ -187,6 +190,7 @@ async function loadMedia(query) {
     const data = await response.json();
     currentPlan.media = data.items || [];
     saveProject(currentPlan.status || 'Plan ready');
+    renderSceneEditor(currentPlan.scenes || []);
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
     mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.page}" target="_blank" rel="noreferrer"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
   } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
@@ -323,7 +327,8 @@ async function renderVisualDraft(plan) {
   const scenes = plan.scenes || [];
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((_, index) => {
-    const item = media.length ? media[index % media.length] : null;
+    const selectedIndex = Number.isInteger(scenes[index].mediaIndex) ? scenes[index].mediaIndex : index % Math.max(media.length, 1);
+    const item = media.length ? media[selectedIndex % media.length] : null;
     return loadRenderMedia(item);
   }));
   const totalTiming = scenes.reduce((sum, scene) => sum + (Number(scene.duration) || 1), 0);
