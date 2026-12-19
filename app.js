@@ -83,10 +83,11 @@ function openLocalProjectDb() {
   if (!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support local project storage.'));
   if (!localProjectDbPromise) {
     localProjectDbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open('neovidai-personal-workspace', 1);
+      const request = indexedDB.open('neovidai-personal-workspace', 2);
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'projectId' });
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error('Could not open local project storage.'));
@@ -113,6 +114,38 @@ async function getLocalProject(id) {
   });
 }
 
+async function getLocalMedia(projectId) {
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('media', 'readonly').objectStore('media').get(projectId);
+    request.onsuccess = () => resolve(request.result?.items || []);
+    request.onerror = () => reject(request.error || new Error('Could not load saved project visuals.'));
+  });
+}
+
+async function putLocalMedia(projectId, items) {
+  if (!projectId || !Array.isArray(items)) return;
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('media', 'readwrite');
+    transaction.objectStore('media').put({ projectId, items, updated_at: new Date().toISOString() });
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not save project visuals in this browser.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Project visual save was cancelled.'));
+  });
+}
+
+async function deleteLocalMedia(projectId) {
+  if (!projectId) return;
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('media', 'readwrite');
+    transaction.objectStore('media').delete(projectId);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not remove saved project visuals.'));
+  });
+}
+
 async function putLocalProject(project) {
   const db = await openLocalProjectDb();
   return new Promise((resolve, reject) => {
@@ -127,8 +160,9 @@ async function putLocalProject(project) {
 async function deleteLocalProject(id) {
   const db = await openLocalProjectDb();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction('projects', 'readwrite');
+    const transaction = db.transaction(['projects', 'media'], 'readwrite');
     transaction.objectStore('projects').delete(id);
+    transaction.objectStore('media').delete(id);
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error || new Error('Could not delete the local project.'));
   });
@@ -162,6 +196,7 @@ async function saveLocalProject(plan, title) {
     updated_at: now
   };
   await putLocalProject(project);
+  if (Array.isArray(plan.media)) await putLocalMedia(project.id, plan.media);
   currentProjectId = project.id;
   await loadProjects();
   return project;
