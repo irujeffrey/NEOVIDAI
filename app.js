@@ -1,5 +1,11 @@
 const form = document.querySelector('#videoForm');
 const topic = document.querySelector('#topic');
+const inputMode = document.querySelector('#inputMode');
+const scriptInput = document.querySelector('#script');
+const scriptInputWrap = document.querySelector('#scriptInputWrap');
+const topicInputWrap = document.querySelector('#topicInputWrap');
+const topicLabel = document.querySelector('#topicLabel');
+const detailLevel = document.querySelector('#detailLevel');
 const format = document.querySelector('#format');
 const previewFormat = document.querySelector('#previewFormat');
 const previewTitle = document.querySelector('#previewTitle');
@@ -657,12 +663,22 @@ format.addEventListener('change', () => {
   }
 });
 
+function updateInputMode() {
+  const mode = inputMode?.value || 'topic';
+  if (topicInputWrap) topicInputWrap.hidden = mode !== 'topic';
+  if (scriptInputWrap) scriptInputWrap.hidden = mode !== 'script';
+  if (topicLabel) topicLabel.textContent = mode === 'script' ? 'Complete video script' : 'Video topic';
+}
+inputMode?.addEventListener('change', updateInputMode);
+updateInputMode();
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const value = topic.value.trim();
+  const mode = inputMode?.value === 'script' ? 'script' : 'topic';
+  const value = (mode === 'script' ? scriptInput?.value : topic.value).trim();
   if (!value) {
-    topic.focus();
-    showToast('Give your video a topic to get started.');
+    (mode === 'script' ? scriptInput : topic)?.focus();
+    showToast(mode === 'script' ? 'Paste your video script first.' : 'Give your video a topic to get started.');
     return;
   }
 
@@ -672,9 +688,24 @@ form.addEventListener('submit', async (event) => {
   const submitButton = form.querySelector('.primary-button');
   submitButton.disabled = true;
   submitButton.innerHTML = '<span>◌</span> Generating plan…';
-  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
+  fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      inputMode: mode,
+      topic: mode === 'topic' ? value : '',
+      script: mode === 'script' ? value : '',
+      detailLevel: detailLevel?.value || 'standard',
+      format: format.options[format.selectedIndex].text,
+      voice: document.querySelector('#voice').value,
+      mediaSource: document.querySelector('#mediaSource').value
+    })
+  })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
+      plan.sourceMode = mode;
+      plan.sourceText = value;
+      if (mode === 'script') plan.sourceScript = value;
       currentPlan = plan;
       planTitle.textContent = plan.title;
       planHook.textContent = plan.hook;
@@ -683,8 +714,8 @@ form.addEventListener('submit', async (event) => {
       planMedia.textContent = plan.mediaSource;
       renderPlan(plan);
       planPanel.hidden = false;
-      loadMedia(value);
-      projectSavePromise = saveProject(plan, value).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
+      loadMedia(plan.title || value.slice(0, 100));
+      projectSavePromise = saveLocalProject(plan, plan.title || value.slice(0, 180)).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
       showToast(!currentUser
         ? (plan.status === 'demo' ? 'Demo plan created and saved on this device. Add GEMINI_API_KEY for live AI generation.' : 'Your plan was created and saved on this device.')
         : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
