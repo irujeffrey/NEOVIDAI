@@ -497,6 +497,7 @@ accountButton.addEventListener('click', async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
     updateAccount(null);
     await checkAccount();
+    await refreshYouTubeStatus();
     showToast('You have signed out.');
   } else {
     if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
@@ -523,6 +524,7 @@ authForm.addEventListener('submit', async (event) => {
     authDialog.close();
     authForm.reset();
     await loadProjects();
+    await refreshYouTubeStatus();
     showToast(currentPlan
       ? 'Welcome back. Cloud projects are loaded. Your open local project remains on this device until you edit and save it to cloud.'
       : 'Welcome back. Your cloud projects are loaded.');
@@ -876,6 +878,11 @@ async function refreshYouTubeStatus() {
 }
 
 youtubeButton.addEventListener('click', async () => {
+  if (!currentUser) {
+    authDialog.showModal();
+    showToast('Sign in before connecting your YouTube channel.');
+    return;
+  }
   try {
     const response = await fetch('/api/youtube/status');
     const status = await response.json();
