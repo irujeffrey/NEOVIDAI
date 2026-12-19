@@ -391,7 +391,7 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   mp4Link.hidden = true;
   uploadButton.hidden = true;
   renderButton.disabled = false;
-  renderButton.textContent = '▶ Render video with voice';
+  renderButton.textContent = '▶ Render free video draft';
   topic.value = '';
   updatePreview();
   topic.focus();
@@ -492,7 +492,8 @@ async function renderVisualDraft(plan) {
   const audioContext = new AudioContext();
   const audioDestination = audioContext.createMediaStreamDestination();
   const scenes = plan.scenes || [];
-  const totalDuration = Math.max(20, scenes.length * 5);
+  const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(30, Number(scene.durationSeconds) || 5)));
+  const totalDuration = Math.max(10, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
   const ambientMusic = createAmbientMusic(audioContext, audioDestination, totalDuration);
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = format.value === 'landscape' ? [1280, 720] : format.value === 'square' ? [1080, 1080] : [720, 1280];
@@ -510,9 +511,10 @@ async function renderVisualDraft(plan) {
     const item = media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
-  const sceneLength = (totalDuration * 1000) / Math.max(scenes.length, 1);
+  let elapsedBeforeScene = 0;
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
+    const sceneLength = sceneDurations[index] * 1000;
     const started = performance.now();
     while (performance.now() - started < sceneLength) {
       const progress = Math.min((performance.now() - started) / sceneLength, 1);
@@ -547,10 +549,11 @@ async function renderVisualDraft(plan) {
       const narrationLineHeight = canvas.width * .047;
       wrapCanvasText(ctx, scene.narration, maxTextWidth).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, margin, narrationY + lineIndex * narrationLineHeight));
       const progressY = canvas.height * .87;
-      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((index + progress) / scenes.length), 3);
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((elapsedBeforeScene + progress * sceneDurations[index]) / totalDuration), 3);
       ctx.fillStyle = '#aaa5aa'; ctx.font = `400 ${Math.round(canvas.width * .022)}px monospace`; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, margin, canvas.height * .915);
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
+    elapsedBeforeScene += sceneDurations[index];
   }
   recorder.stop();
   const result = await finished;
