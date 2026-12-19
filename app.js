@@ -247,6 +247,7 @@ function savePublishingMetadata() {
       .catch((error) => {
         publishStatus.textContent = 'Details updated, but saving failed: ' + error.message;
       });
+    window.neovidaiPendingPublishingSave = publishingSaveQueue;
   }
 }
 
@@ -361,6 +362,7 @@ async function loadProjects() {
       row.tabIndex = 0;
       row.addEventListener('click', async () => {
         if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
+        if (window.neovidaiPendingPublishingSave) await window.neovidaiPendingPublishingSave;
         currentProjectId = project.id;
         currentPlan = project.plan || null;
         renderButton.disabled = false;
