@@ -1497,11 +1497,12 @@ checkAccount();
 window.addEventListener('neovidai:plan-updated', (event) => {
   if (!event.detail?.plan) return;
   currentPlan = event.detail.plan;
-  if (mediaSource.value.startsWith('User uploads') && Array.isArray(currentPlan.media)) {
-    mediaNote.textContent = currentPlan.media.length
+  if (mediaSource.value.startsWith('User uploads')) {
+    const localItems = Array.isArray(currentPlan.media) ? currentPlan.media : [];
+    mediaNote.textContent = localItems.length
       ? 'Your local uploads are ready for this editing session. They are not uploaded to a cloud provider.'
       : 'Add your own images or videos in the Scene Editor.';
-    renderMediaItems(currentPlan.media);
+    renderMediaItems(localItems);
   }
   if (event.detail.source !== 'publishing' && draftBlob) {
     clearRenderedDraft();
