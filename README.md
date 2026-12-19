@@ -31,7 +31,7 @@ node server.js
 
 Open `http://localhost:3000`. The YouTube callback is `/api/auth/youtube/callback`.
 
-Vercel also needs `PIXABAY_API_KEY`, `ELEVENLABS_API_KEY`, and optionally `ELEVENLABS_VOICE_ID`. The default voice is ElevenLabs' George voice.
+Vercel also needs `PIXABAY_API_KEY`, `ELEVENLABS_API_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. `ELEVENLABS_VOICE_ID` is optional; the default voice is ElevenLabs' George voice.
 
 ## Vercel deployment
 

@@ -15,6 +15,8 @@ const planMedia = document.querySelector('#planMedia');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
 const downloadLink = document.querySelector('#downloadLink');
+const uploadButton = document.querySelector('#uploadButton');
+const cloudinaryLink = document.querySelector('#cloudinaryLink');
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
 
@@ -22,6 +24,7 @@ const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 let toastTimer;
 let currentPlan = null;
 let draftUrl = null;
+let draftBlob = null;
 
 function showToast(message) {
   toast.textContent = message;
@@ -182,15 +185,45 @@ renderButton.addEventListener('click', async () => {
   renderButton.textContent = '◌ Rendering draft…';
   try {
     const blob = await renderVisualDraft(currentPlan);
+    draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
     draftUrl = URL.createObjectURL(blob);
     downloadLink.href = draftUrl;
     downloadLink.hidden = false;
+    uploadButton.hidden = false;
     renderButton.textContent = '✓ Draft rendered';
     showToast('Visual video draft rendered and ready to download.');
   } catch (error) {
     renderButton.disabled = false;
     renderButton.textContent = '▶ Render video with voice';
+    showToast(error.message);
+  }
+});
+
+uploadButton.addEventListener('click', async () => {
+  if (!draftBlob) return;
+  uploadButton.disabled = true;
+  uploadButton.textContent = 'Uploading…';
+  try {
+    const signatureResponse = await fetch('/api/cloudinary');
+    const signature = await signatureResponse.json();
+    if (!signatureResponse.ok) throw new Error(signature.error || 'Cloudinary is not configured.');
+    const body = new FormData();
+    body.append('file', draftBlob, 'neovidai-video-draft.webm');
+    body.append('api_key', signature.apiKey);
+    body.append('timestamp', signature.timestamp);
+    body.append('folder', signature.folder);
+    body.append('signature', signature.signature);
+    const response = await fetch(`https://api.cloudinary.com/v1_1/${signature.cloudName}/video/upload`, { method: 'POST', body });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed.');
+    cloudinaryLink.href = data.secure_url;
+    cloudinaryLink.hidden = false;
+    uploadButton.textContent = '✓ Saved to Cloudinary';
+    showToast('Video draft saved to Cloudinary.');
+  } catch (error) {
+    uploadButton.disabled = false;
+    uploadButton.textContent = '☁ Save to Cloudinary';
     showToast(error.message);
   }
 });
