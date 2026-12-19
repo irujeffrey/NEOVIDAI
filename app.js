@@ -493,6 +493,23 @@ function createAmbientMusic(audioContext, destination, duration, plan = {}) {
   return { stop: () => oscillators.forEach((oscillator) => { try { oscillator.stop(); } catch {} }) };
 }
 
+function buildCaptionSegments(text, durationSeconds) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const chunks = [];
+  for (let index = 0; index < words.length; index += 6) chunks.push(words.slice(index, index + 6));
+  const totalWords = words.length;
+  let cursor = 0;
+  return chunks.map((chunk, index) => {
+    const start = cursor;
+    const span = index === chunks.length - 1
+      ? durationSeconds - cursor
+      : durationSeconds * (chunk.length / totalWords);
+    cursor += span;
+    return { start, end: cursor, text: chunk.join(' ') };
+  });
+}
+
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const audioContext = new AudioContext();
@@ -550,9 +567,11 @@ async function renderVisualDraft(plan) {
       video.play().catch(() => {});
     }
     const sceneLength = sceneDurations[index] * 1000;
+    const captionSegments = buildCaptionSegments(scene.narration, sceneDurations[index]);
     const started = performance.now();
     while (performance.now() - started < sceneLength) {
-      const progress = Math.min((performance.now() - started) / sceneLength, 1);
+      const elapsedSceneSeconds = (performance.now() - started) / 1000;
+      const progress = Math.min(elapsedSceneSeconds / sceneDurations[index], 1);
       const hue = (index * 58 + progress * 25) % 360;
       const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
       gradient.addColorStop(0, `hsl(${hue}, 35%, 13%)`);
@@ -583,9 +602,26 @@ async function renderVisualDraft(plan) {
       const titleLineHeight = canvas.width * .08;
       titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, margin, titleY + lineIndex * titleLineHeight));
       ctx.fillStyle = '#d6c1bc'; ctx.font = `400 ${Math.round(canvas.width * .033)}px Arial`;
-      const narrationY = canvas.height * .59;
-      const narrationLineHeight = canvas.width * .047;
-      wrapCanvasText(ctx, scene.narration, maxTextWidth).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, margin, narrationY + lineIndex * narrationLineHeight));
+      if (plan.captionEnabled !== false && captionSegments.length) {
+        const activeCaption = captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end)
+          || captionSegments[captionSegments.length - 1];
+        const captionFontSize = Math.max(18, Math.round(canvas.width * 0.029));
+        ctx.save();
+        ctx.font = `700 ${captionFontSize}px Arial`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const captionLines = wrapCanvasText(ctx, activeCaption.text, canvas.width * 0.82).slice(0, 2);
+        const lineHeight = captionFontSize * 1.25;
+        const boxWidth = Math.min(canvas.width * 0.9, Math.max(...captionLines.map((line) => ctx.measureText(line).width), 0) + canvas.width * 0.06);
+        const boxHeight = captionLines.length * lineHeight + captionFontSize * 0.8;
+        const boxX = (canvas.width - boxWidth) / 2;
+        const boxY = canvas.height * 0.75;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.76)';
+        ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+        ctx.fillStyle = '#ffffff';
+        captionLines.forEach((line, lineIndex) => ctx.fillText(line, canvas.width / 2, boxY + captionFontSize * 0.4 + lineHeight * (lineIndex + 0.5)));
+        ctx.restore();
+      }
       const progressY = canvas.height * .87;
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((elapsedBeforeScene + progress * sceneDurations[index]) / totalDuration), 3);
       ctx.fillStyle = '#aaa5aa'; ctx.font = `400 ${Math.round(canvas.width * .022)}px monospace`; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, margin, canvas.height * .915);
