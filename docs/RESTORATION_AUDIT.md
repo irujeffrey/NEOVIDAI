@@ -18,6 +18,7 @@ This document records the comparison between the original `backup/main-before-ne
 - Responsive Creator Studio layout and the newer scene editor.
 - IndexedDB local project workspace, autosave, project search, backup export/import, and optional Supabase-backed private projects.
 - Per-scene timeline, scene reordering, duration editing, visual assignment, media trim points, and per-scene transition duration.
+- Browser-local IndexedDB media caching for generated and stock visuals, with local workspace backups that include cached visuals (up to 50 MB). Visual caches are not cloud-synced across devices.
 - Local image/video uploads, microphone-recorded narration, uploaded narration, uploaded background music, generated ambient tones, volume/mute controls, caption burn-in, and SRT/script export.
 - Browser-side WebM rendering, render progress, PNG thumbnail export, and Cloudinary upload.
 - Creator-scoped Cloudinary folders and Supabase Row Level Security.
