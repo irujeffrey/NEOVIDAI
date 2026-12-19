@@ -17,6 +17,13 @@ const renderButton = document.querySelector('#renderButton');
 const downloadLink = document.querySelector('#downloadLink');
 const uploadButton = document.querySelector('#uploadButton');
 const cloudinaryLink = document.querySelector('#cloudinaryLink');
+const mp4Link = document.createElement('a');
+mp4Link.className = 'download-link';
+mp4Link.target = '_blank';
+mp4Link.rel = 'noreferrer';
+mp4Link.textContent = 'Open MP4 version →';
+mp4Link.hidden = true;
+cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
 
@@ -309,8 +316,10 @@ uploadButton.addEventListener('click', async () => {
     if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed.');
     cloudinaryLink.href = data.secure_url;
     cloudinaryLink.hidden = false;
+    mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
+    mp4Link.hidden = false;
     uploadButton.textContent = '✓ Saved to Cloudinary';
-    showToast('Video draft saved to Cloudinary.');
+    showToast('Video saved. Your MP4 version is ready from the link below.');
   } catch (error) {
     uploadButton.disabled = false;
     uploadButton.textContent = '☁ Save to Cloudinary';
