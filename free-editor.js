@@ -85,6 +85,9 @@
   let autoSaveQueue = Promise.resolve();
   let plan = null;
   let voices = [];
+  function isSupportedAudioFile(file) {
+    return file.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|aac|flac|webm)$/i.test(file.name || '');
+  }
   function renderMusicControls(active) {
     const volume = Math.max(0, Math.min(100, Number.isFinite(Number(active.musicVolume)) ? Number(active.musicVolume) : 100));
     const muted = active.musicMuted === true;
@@ -160,7 +163,7 @@
     const active = getPlan();
     const file = narrationAudioInput.files?.[0];
     if (!active || !file) return;
-    if (!file.type.startsWith('audio/')) {
+    if (!isSupportedAudioFile(file)) {
       narrationStatus.textContent = 'Choose a supported audio file.';
       narrationAudioInput.value = '';
       return;
