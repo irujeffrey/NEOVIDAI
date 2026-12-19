@@ -1038,10 +1038,17 @@ renderButton.addEventListener('click', async () => {
   renderButton.textContent = '◌ Rendering draft…';
   try {
     if (projectSavePromise) await projectSavePromise;
+    const planToRender = currentPlan;
     clearRenderedDraft();
-    const renderResult = await renderVisualDraft(currentPlan, (progress, scene, totalScenes) => {
+    const renderResult = await renderVisualDraft(planToRender, (progress, scene, totalScenes) => {
       renderButton.textContent = '◌ Rendering scene ' + scene + ' of ' + totalScenes + ' · ' + Math.round(progress * 100) + '%';
     });
+    if (currentPlan !== planToRender) {
+      renderButton.disabled = false;
+      renderButton.textContent = '▶ Render free video draft';
+      showToast('Your project changed during rendering. The outdated draft was discarded; render again.');
+      return;
+    }
     const blob = renderResult.video;
     draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
