@@ -72,6 +72,8 @@
   const backgroundMusicMuteButton = editor.querySelector('#freeBackgroundMusicMute');
   let localNarrationUrl = null;
   let localBackgroundMusicUrl = null;
+  let autoSaveTimer = null;
+  let autoSaveQueue = Promise.resolve();
   let plan = null;
   let voices = [];
   function renderMusicControls(active) {
@@ -109,6 +111,7 @@
     plan = { ...active, musicVolume: volume };
     window.neovidaiPlan = plan;
     musicVolumeValue.textContent = volume + '%';
+    scheduleAutoSave(plan);
   });
   musicVolumeInput.addEventListener('change', () => {
     const active = getPlan();
@@ -125,6 +128,7 @@
     plan = { ...active, voiceoverVolume: volume };
     window.neovidaiPlan = plan;
     voiceoverVolumeValue.textContent = volume + '%';
+    scheduleAutoSave(plan);
   });
   voiceoverVolumeInput.addEventListener('change', () => {
     const active = getPlan();
@@ -191,6 +195,7 @@
     plan = { ...active, backgroundMusicVolume: volume };
     window.neovidaiPlan = plan;
     backgroundMusicVolumeValue.textContent = volume + '%';
+    scheduleAutoSave(plan);
   });
   backgroundMusicVolumeInput.addEventListener('change', () => {
     const active = getPlan();
@@ -201,7 +206,23 @@
     if (active) updatePlan({ ...active, backgroundMusicMuted: active.backgroundMusicMuted !== true });
   });
   const getPlan = () => window.neovidaiPlan || plan;
+  function scheduleAutoSave(next) {
+    if (autoSaveTimer) window.clearTimeout(autoSaveTimer);
+    autoSaveTimer = window.setTimeout(() => {
+      autoSaveQueue = autoSaveQueue.catch(() => false).then(() => {
+        return window.neovidaiSaveCurrentPlan ? window.neovidaiSaveCurrentPlan(next) : false;
+      }).then((saved) => {
+        const note = editor.querySelector('#freeVoiceNote');
+        if (saved) note.textContent = 'Your latest edits were auto-saved to your private workspace.';
+        else note.textContent = 'Your latest edits are active in this editor. Local saving is unavailable in this browser.';
+      }).catch((error) => {
+        editor.querySelector('#freeVoiceNote').textContent = 'Auto-save failed: ' + error.message;
+      });
+    }, 900);
+  }
   function updatePlan(next) {
+    if (autoSaveTimer) window.clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
     plan = next;
     window.neovidaiPlan = next;
     window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: next } }));
@@ -247,7 +268,7 @@
       [['time','Timing','text'],['visual','Visual direction','text'],['narration','Narration','textarea']].forEach(([key,label,type])=>{
         const wrap=document.createElement('label');wrap.textContent=label;
         const field=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')field.type='text';field.value=scene[key]||'';
-        field.addEventListener('input',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,[key]:field.value}:item)};plan=copy;window.neovidaiPlan=copy;});
+        field.addEventListener('input',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,[key]:field.value}:item)};plan=copy;window.neovidaiPlan=copy;scheduleAutoSave(copy);});
         field.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,[key]:field.value}:item)};updatePlan(copy)});
         wrap.append(field);card.append(wrap);
       });
@@ -396,7 +417,7 @@
   if('speechSynthesis'in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices}
   editor.querySelector('#freeSpeak').addEventListener('click',()=>{const p=getPlan();if(!p||!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const text=(p.scenes||[]).map(s=>s.narration).filter(Boolean).join(' ');if(!text){editor.querySelector('#freeVoiceNote').textContent='Add narration to at least one scene first.';return}const utterance=new SpeechSynthesisUtterance(text);const selected=voiceSelect.value;if(selected!==''&&voices[Number(selected)])utterance.voice=voices[Number(selected)];utterance.rate=1;window.speechSynthesis.speak(utterance);editor.querySelector('#freeVoiceNote').textContent='Playing a device-generated preview. Voice availability and sound quality depend on your browser and operating system.'});
   editor.querySelector('#freeStopSpeak').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel()});
-  window.addEventListener('neovidai:plan-ready',()=>{plan=getPlan();if(localNarrationUrl&&plan.voiceoverAudio?.url!==localNarrationUrl){URL.revokeObjectURL(localNarrationUrl);localNarrationUrl=null;narrationAudioInput.value=''}if(localBackgroundMusicUrl&&plan.backgroundMusicAudio?.url!==localBackgroundMusicUrl){URL.revokeObjectURL(localBackgroundMusicUrl);localBackgroundMusicUrl=null;backgroundMusicInput.value=''}renderEditor()});
+  window.addEventListener('neovidai:plan-ready',()=>{if(autoSaveTimer)window.clearTimeout(autoSaveTimer);autoSaveTimer=null;plan=getPlan();if(localNarrationUrl&&plan.voiceoverAudio?.url!==localNarrationUrl){URL.revokeObjectURL(localNarrationUrl);localNarrationUrl=null;narrationAudioInput.value=''}if(localBackgroundMusicUrl&&plan.backgroundMusicAudio?.url!==localBackgroundMusicUrl){URL.revokeObjectURL(localBackgroundMusicUrl);localBackgroundMusicUrl=null;backgroundMusicInput.value=''}renderEditor()});
   window.addEventListener('neovidai:plan-updated',()=>{plan=getPlan()});
   window.addEventListener('neovidai:media-ready',()=>{plan=getPlan();renderEditor()});
   const observer=new MutationObserver(()=>{if(!panel.hidden&&window.neovidaiPlan){plan=window.neovidaiPlan;renderEditor()}});
