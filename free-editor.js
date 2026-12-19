@@ -16,6 +16,15 @@
     .free-scene label{display:grid;gap:5px;margin-top:8px;color:var(--muted);font-size:10px}
     .free-scene input,.free-scene textarea,.free-edit-studio select{width:100%;padding:9px;border:1px solid #383740;border-radius:7px;background:#101014;color:var(--text);font:inherit;font-size:11px}
     .free-scene textarea{min-height:58px;resize:vertical}
+    .free-template-panel,.free-timeline{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+    .free-template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:10px}
+    .free-template{padding:12px;border:1px solid var(--line);border-radius:8px;background:#1b1b22;color:var(--text);text-align:left;cursor:pointer}
+    .free-template strong{display:block;font-size:11px;margin-bottom:5px}.free-template span{display:block;color:var(--muted);font-size:10px;line-height:1.4}
+    .free-timeline-track{display:flex;gap:5px;align-items:stretch;overflow-x:auto;padding:10px 0}
+    .free-timeline-clip{min-width:105px;flex:1;border:1px solid var(--orange);border-radius:7px;padding:8px;background:#29201e;cursor:pointer}
+    .free-timeline-clip strong{display:block;font-size:10px}.free-timeline-clip span{display:block;margin-top:5px;color:var(--muted);font-size:9px}
+    .free-timeline-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:10px}
+    .free-duration{display:flex;align-items:center;gap:8px}.free-duration input{max-width:90px}
     .scene-edit-actions{display:flex;gap:5px}.scene-edit-actions button{padding:6px 8px}
     .free-voice-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:15px}
     .free-voice-row select{max-width:280px}.free-voice-row button{border:0;border-radius:7px;padding:9px 12px;background:var(--orange);color:#17100e;font-weight:700;cursor:pointer}
@@ -24,10 +33,13 @@
   document.head.append(style);
   const editor = document.createElement('section');
   editor.className = 'free-edit-studio';
-  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
+  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set each scene's duration in seconds below. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
   panel.append(editor);
   const list = editor.querySelector('#freeSceneEditor');
   const voiceSelect = editor.querySelector('#freeVoiceSelect');
+  const timelineTrack = editor.querySelector('#freeTimelineTrack');
+  const timelineTotal = editor.querySelector('#freeTimelineTotal');
+  const templateGrid = editor.querySelector('#freeTemplateGrid');
   let plan = null;
   let voices = [];
   const getPlan = () => window.neovidaiPlan || plan;
@@ -48,7 +60,17 @@
     const active = getPlan();
     list.replaceChildren();
     if (!active || !Array.isArray(active.scenes)) return;
+    timelineTrack.replaceChildren();
+    const totalSeconds = active.scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 5), 0);
+    timelineTotal.textContent = active.scenes.length + ' scenes · ' + totalSeconds + ' seconds';
     active.scenes.forEach((scene, index) => {
+      const clip = document.createElement('button'); clip.type='button'; clip.className='free-timeline-clip';
+      clip.style.flexGrow = String(Math.max(1, Number(scene.durationSeconds) || 5));
+      const clipTitle=document.createElement('strong');clipTitle.textContent='Scene '+(index+1);
+      const clipDuration=document.createElement('span');clipDuration.textContent=(Number(scene.durationSeconds)||5)+' sec';
+      clip.append(clipTitle,clipDuration);
+      clip.addEventListener('click',()=>list.children[index]?.scrollIntoView({behavior:'smooth',block:'center'}));
+      timelineTrack.append(clip);
       const card = document.createElement('article'); card.className = 'free-scene';
       const top = document.createElement('div'); top.className = 'free-scene-top';
       const heading = document.createElement('strong'); heading.textContent = 'SCENE ' + String(index + 1).padStart(2,'0');
@@ -59,6 +81,10 @@
         actions.append(button);
       });
       top.append(heading,actions); card.append(top);
+      const durationWrap=document.createElement('label');durationWrap.className='free-duration';durationWrap.textContent='Scene duration (seconds)';
+      const durationInput=document.createElement('input');durationInput.type='number';durationInput.min='2';durationInput.max='30';durationInput.step='1';durationInput.value=String(Math.max(2,Math.min(30,Number(scene.durationSeconds)||5)));
+      durationInput.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,durationSeconds:Math.max(2,Math.min(30,Number(durationInput.value)||5))}:item)};updatePlan(copy)});
+      durationWrap.append(durationInput);card.append(durationWrap);
       [['time','Timing','text'],['visual','Visual direction','text'],['narration','Narration','textarea']].forEach(([key,label,type])=>{
         const wrap=document.createElement('label');wrap.textContent=label;
         const field=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')field.type='text';field.value=scene[key]||'';
@@ -69,6 +95,20 @@
       list.append(card);
     });
   }
+  const freeTemplates = [{"title":"YouTube Short","desc":"Fast hook, three beats and a clear payoff.","duration":"45–60 sec","scenes":[["0–3 sec","Bold opening visual that stops the scroll.","You won't believe what happens next.",4],["3–18 sec","Introduce the subject with a strong visual.","First, here's what you need to know.",12],["18–40 sec","Show the key reveal or demonstration.","Now comes the surprising part.",18],["40–55 sec","Deliver the payoff and takeaway.","And that's the detail most people miss.",14],["55–60 sec","End card with a simple follow prompt.","Follow for more stories like this.",5]]},{"title":"Cinematic story","desc":"Establishing shot, conflict, reveal and ending.","duration":"60–90 sec","scenes":[["Opening","Wide atmospheric establishing shot.","In a world where everything was about to change…",8],["The setup","Introduce the hero and their ordinary world.","Everything seemed peaceful, until the warning arrived.",12],["The conflict","Build tension with close-ups and movement.","There was no turning back.",18],["The reveal","Show the unexpected discovery.","But the truth was far more dangerous.",18],["The ending","Resolve the moment with a cinematic final frame.","And so, a new chapter began.",12]]},{"title":"Food & recipe","desc":"Show the finished dish, ingredients and method.","duration":"45–60 sec","scenes":[["The food hook","Extreme close-up of the finished dish.","This is the recipe you'll want to make again.",6],["Ingredients","Overhead ingredient layout.","Here is everything you'll need.",8],["Preparation","Fast clean preparation shots.","Prepare each ingredient and season to taste.",12],["Cooking","Sizzle, stirring and texture close-ups.","Cook until golden, rich and beautifully fragrant.",15],["Final reveal","Serve and show the finished dish.","Save this recipe and enjoy.",8]]},{"title":"Documentary","desc":"Question, context, evidence and conclusion.","duration":"60–90 sec","scenes":[["The question","A striking image that frames the mystery.","What really happened, and why does it matter?",8],["Background","Show relevant places, people or objects.","To understand it, we need to look at the context.",14],["Evidence","Present the strongest verified facts.","The available evidence reveals an important pattern.",20],["Analysis","Connect the facts with clear visuals.","Together, these details help explain the bigger picture.",18],["Conclusion","End on a memorable visual.","The question now is what we learn from it.",10]]},{"title":"Product promo","desc":"Problem, product, benefits and call to action.","duration":"30–45 sec","scenes":[["The problem","Show the everyday frustration.","Still dealing with this the hard way?",5],["The product","Hero product reveal.","Meet a simpler way to get it done.",7],["Benefits","Demonstrate the key features.","Designed to make your day easier, step by step.",12],["Proof","Show it in use and the result.","See the difference for yourself.",8],["Call to action","Clean branded end card.","Learn more and get started today.",5]]}];
+  freeTemplates.forEach((template, templateIndex) => {
+    const button=document.createElement('button');button.type='button';button.className='free-template';
+    const title=document.createElement('strong');title.textContent=template.title;
+    const desc=document.createElement('span');desc.textContent=template.desc;
+    button.append(title,desc);
+    button.addEventListener('click',()=>{
+      const active=getPlan();if(!active){editor.querySelector('#freeVoiceNote').textContent='Generate a video plan first, then apply a template.';return}
+      const scenes=template.scenes.map(([time,visual,narration,durationSeconds])=>({time,visual,narration,durationSeconds}));
+      updatePlan({...active,title:active.title||template.title,duration:template.duration,scenes});
+      editor.querySelector('#freeVoiceNote').textContent=template.title+' template applied. Customize the scenes and timing before rendering.';
+    });
+    templateGrid.append(button);
+  });
   function download(name, content, mime) {
     const blob=new Blob([content],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -77,7 +117,7 @@
     return [p.title||'Untitled video','', 'HOOK',p.hook||'','',...(p.scenes||[]).flatMap((s,i)=>['SCENE '+(i+1)+' · '+(s.time||''),'VISUAL: '+(s.visual||''),'NARRATION: '+(s.narration||''),'']), 'CAPTIONS',...(p.captions||[])].join('\n');
   }
   function srtTime(seconds){const ms=Math.max(0,Math.round(seconds*1000));const h=String(Math.floor(ms/3600000)).padStart(2,'0');const m=String(Math.floor(ms%3600000/60000)).padStart(2,'0');const s=String(Math.floor(ms%60000/1000)).padStart(2,'0');const milli=String(ms%1000).padStart(3,'0');return h+':'+m+':'+s+','+milli}
-  editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=8){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 8 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.'}]})});
+  editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=8){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 8 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.',durationSeconds:5}]})});
   editor.querySelector('#freeExportScript').addEventListener('click',()=>{const p=getPlan();if(!p)return;download('neovidai-edited-script.txt',plainScript(),'text/plain;charset=utf-8')});
   editor.querySelector('#freeExportSrt').addEventListener('click',()=>{const p=getPlan();if(!p)return;const scenes=(p.scenes||[]).filter(s=>(s.narration||'').trim());const total=60/Math.max(1,scenes.length);const srt=scenes.map((s,i)=>(i+1)+'\n'+srtTime(i*total)+' --> '+srtTime((i+1)*total)+'\n'+s.narration.trim()).join('\n\n');download('neovidai-subtitles-estimated.srt',srt+'\n','text/plain;charset=utf-8');editor.querySelector('#freeVoiceNote').textContent='Subtitle timings are estimated evenly across 60 seconds. Adjust them in a subtitle editor to match your final video.'});
   const localMediaInput = editor.querySelector('#freeLocalMedia');
