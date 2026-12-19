@@ -35,7 +35,7 @@ const mp4Link = document.createElement('a');
 mp4Link.className = 'download-link';
 mp4Link.target = '_blank';
 mp4Link.rel = 'noreferrer';
-mp4Link.textContent = 'Open MP4 version →';
+mp4Link.textContent = 'Try Cloudinary MP4 conversion →';
 mp4Link.hidden = true;
 cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
@@ -265,7 +265,7 @@ form.addEventListener('submit', (event) => {
       planPanel.hidden = false;
       loadMedia(value);
       saveProject(plan, value).catch((error) => showToast(`Plan created, but saving failed: ${error.message}`));
-      showToast(plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
+      showToast(!currentUser ? 'Plan created. Sign in to save it to your personal workspace.' : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })
     .catch((error) => showToast(error.message))
@@ -319,15 +319,8 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-youtubeButton.addEventListener('click', async () => {
-  try {
-    const response = await fetch('/api/youtube/status');
-    const status = await response.json();
-    if (status.connected) return showToast('YouTube is already connected.');
-    window.location.href = '/api/auth/youtube';
-  } catch {
-    showToast('Start the NEOVIDAI server before connecting YouTube.');
-  }
+youtubeButton.addEventListener('click', () => {
+  showToast('YouTube publishing is not ready yet. Secure channel connection and video upload are the next publishing milestone.');
 });
 
 if (new URLSearchParams(window.location.search).get('youtube') === 'connected') showToast('YouTube connected successfully.');
@@ -533,7 +526,7 @@ uploadButton.addEventListener('click', async () => {
     mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
     mp4Link.hidden = false;
     uploadButton.textContent = '✓ Saved to Cloudinary';
-    showToast('Video saved. Your MP4 version is ready from the link below.');
+    showToast('Video uploaded. An MP4 conversion link was created; verify playback before publishing.');
   } catch (error) {
     uploadButton.disabled = false;
     uploadButton.textContent = '☁ Save to Cloudinary';
