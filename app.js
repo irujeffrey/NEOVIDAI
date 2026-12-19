@@ -1063,6 +1063,7 @@ if (new URLSearchParams(window.location.search).get('youtube') === 'connected') 
 refreshYouTubeStatus();
 
 mediaSource.addEventListener('change', () => {
+  if (!mediaSource.value.startsWith('AI-generated')) pendingAiMediaGeneration = false;
   if (currentPlan) loadMedia(currentPlan.title || '');
 });
 
