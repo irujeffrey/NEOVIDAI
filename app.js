@@ -132,7 +132,7 @@ function renderSceneEditor(scenes) {
     const fields = document.createElement('div');
     fields.className = 'scene-fields';
     const mediaOptions = (currentPlan?.media || []).map((item, mediaIndex) => `<option value="${mediaIndex}">${item.type === 'video' ? 'Video' : 'Image'} ${mediaIndex + 1}${item.author ? ` · ${item.author}` : ''}</option>`).join('');
-    fields.innerHTML = `<span class="scene-time">SCENE ${index + 1}</span><label>Scene text<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>${mediaOptions ? `<label>Scene media<select data-scene-field="media">${mediaOptions}</select></label>` : ''}`;
+    fields.innerHTML = `<span class="scene-time">SCENE ${index + 1}</span><label>Visual reference<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>${mediaOptions ? `<label>Scene media<select data-scene-field="media">${mediaOptions}</select></label>` : ''}`;
     fields.querySelector('[data-scene-field="visual"]').value = scene.visual || '';
     fields.querySelector('[data-scene-field="narration"]').value = scene.narration || '';
     const mediaSelect = fields.querySelector('[data-scene-field="media"]');
@@ -439,7 +439,7 @@ async function renderVisualDraft(plan) {
       ctx.fillStyle = '#f5f3ef'; ctx.font = '800 47px Arial';
       const titleY = Math.round(canvas.height * .38);
       const contentWidth = canvas.width - 104;
-      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, contentWidth);
+      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : '', contentWidth);
       titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, 52, titleY + lineIndex * 58));
       ctx.fillStyle = captions.color; ctx.font = captions.font; ctx.shadowColor = captions.shadow; ctx.shadowBlur = plan.captionStyle === 'bold' ? 8 : 4;
       const captionY = Math.min(canvas.height - 180, titleY + 270);
