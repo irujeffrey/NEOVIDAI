@@ -48,6 +48,9 @@ const publishDescription = document.querySelector('#publishDescription');
 const publishHashtags = document.querySelector('#publishHashtags');
 const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
+const exportLocalBackupButton = document.querySelector('#exportLocalBackup');
+const importLocalBackupButton = document.querySelector('#importLocalBackupButton');
+const importLocalBackupFile = document.querySelector('#importLocalBackupFile');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 
@@ -505,6 +508,62 @@ downloadPublishPack?.addEventListener('click', () => {
   anchor.download = slug + '-publishing.txt';
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+exportLocalBackupButton?.addEventListener('click', async () => {
+  try {
+    const projects = await getLocalProjects();
+    if (!projects.length) { showToast('There are no local projects to back up yet.'); return; }
+    const backup = {
+      format: 'neovidai-local-workspace',
+      version: 1,
+      exported_at: new Date().toISOString(),
+      projects: projects.map((project) => ({ ...project, plan: makeSafeProjectPlan(project.plan) }))
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'neovidai-local-workspace-backup.json';
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Local workspace backup downloaded.');
+  } catch (error) { showToast('Backup failed: ' + error.message); }
+});
+importLocalBackupButton?.addEventListener('click', () => importLocalBackupFile?.click());
+importLocalBackupFile?.addEventListener('change', async () => {
+  const file = importLocalBackupFile.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > 10 * 1024 * 1024) throw new Error('Backup files must be 10 MB or smaller.');
+    const backup = JSON.parse(await file.text());
+    if (backup?.format !== 'neovidai-local-workspace' || backup.version !== 1 || !Array.isArray(backup.projects) || backup.projects.length > 100) {
+      throw new Error('This is not a supported NEOVIDAI workspace backup.');
+    }
+    let imported = 0;
+    for (const item of backup.projects) {
+      if (!item || typeof item.title !== 'string' || !item.title.trim() || !item.plan || typeof item.plan !== 'object' ||
+          !Array.isArray(item.plan.scenes) || item.plan.scenes.length < 1 || item.plan.scenes.length > 8) continue;
+      const now = new Date().toISOString();
+      const record = {
+        id: typeof item.id === 'string' && item.id.length <= 100 ? item.id : (crypto.randomUUID ? crypto.randomUUID() : 'local-' + Date.now() + '-' + Math.random().toString(16).slice(2)),
+        title: item.title.trim().slice(0, 180),
+        format: ['short', 'landscape', 'square'].includes(item.format) ? item.format : 'short',
+        status: 'script_ready',
+        plan: makeSafeProjectPlan(item.plan),
+        created_at: typeof item.created_at === 'string' ? item.created_at : now,
+        updated_at: now
+      };
+      await putLocalProject(record);
+      imported += 1;
+    }
+    if (!imported) throw new Error('No valid projects were found in that backup.');
+    if (!currentUser) await loadProjects();
+    showToast(imported + ' local project' + (imported === 1 ? '' : 's') + ' imported. Local uploads and narration files must be re-added.');
+  } catch (error) {
+    showToast('Import failed: ' + error.message);
+  } finally {
+    importLocalBackupFile.value = '';
+  }
 });
 topic.addEventListener('input', updatePreview);
 format.addEventListener('change', updatePreview);
