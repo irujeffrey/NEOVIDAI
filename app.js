@@ -731,6 +731,20 @@ form.addEventListener('submit', async (event) => {
 async function loadMedia(query) {
   const requestId = ++mediaRequestId;
   const planId = currentPlan?.id;
+  if (mediaSource.value.startsWith('AI-generated')) {
+    if (!currentUser) {
+      mediaGrid.replaceChildren();
+      mediaNote.textContent = 'Sign in with your private creator account before generating AI scene images.';
+      showToast('Sign in is required for protected AI image generation.');
+      return;
+    }
+    const approved = window.confirm('Generate one image for each scene using Cloudflare Workers AI? Free quota limits apply. Provider charges may apply if your account exceeds its free allowance. NEOVIDAI will not upgrade your plan. Continue only if you approve this provider usage.');
+    if (!approved) {
+      mediaGrid.replaceChildren();
+      mediaNote.textContent = 'AI image generation was cancelled. Choose stock media or upload your own visuals instead.';
+      return;
+    }
+  }
   mediaGrid.replaceChildren();
   const loading = document.createElement('span');
   loading.className = 'media-loading';
@@ -919,6 +933,10 @@ if (new URLSearchParams(window.location.search).get('youtube') === 'connected') 
   window.history.replaceState({}, document.title, window.location.pathname);
 }
 refreshYouTubeStatus();
+
+mediaSource.addEventListener('change', () => {
+  if (currentPlan) loadMedia(currentPlan.title || '');
+});
 
 function wrapCanvasText(ctx, text, maxWidth) {
   const words = text.split(' ');
