@@ -33,6 +33,20 @@ function setSessionCookies(res, session) {
   ]);
 }
 
+async function revokeSession(req) {
+  try {
+    const { url, key } = config();
+    const accessToken = parseCookies(req)[COOKIE_ACCESS];
+    if (!accessToken) return;
+    await fetch(`${url}/auth/v1/logout`, {
+      method: 'POST',
+      headers: { apikey: key, Authorization: `Bearer ${accessToken}` }
+    });
+  } catch {
+    // Always clear the browser session, even if the auth service is unavailable.
+  }
+}
+
 function clearSessionCookies(res) {
   appendCookies(res, [
     cookie(COOKIE_ACCESS, '', 0),
@@ -95,4 +109,4 @@ async function databaseRequest(session, path, options = {}) {
   return data;
 }
 
-module.exports = { config, authRequest, getUser, setSessionCookies, clearSessionCookies, databaseRequest };
+module.exports = { config, authRequest, getUser, setSessionCookies, clearSessionCookies, revokeSession, databaseRequest };
