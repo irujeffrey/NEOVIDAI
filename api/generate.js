@@ -1,4 +1,21 @@
+function topicSceneCount(topic) {
+  return Math.max(5, Math.min(10, 4 + Math.ceil(topic.length / 90)));
+}
+
 function demoPlan(topic, format, voice, mediaSource) {
+  const blueprints = [
+    ['Opening context and hook', `Most people miss the real story behind ${topic.toLowerCase()}.`],
+    ['Core definition and background', `First, understand what ${topic.toLowerCase()} really means and why it matters.`],
+    ['Key detail one', 'The first important detail gives us the foundation for the bigger picture.'],
+    ['Key detail two', 'A second detail adds context and shows what most explanations leave out.'],
+    ['Real-world example', 'Here is a practical example that makes the idea easy to understand.'],
+    ['Common mistake or misconception', 'The most common mistake is missing how these details connect.'],
+    ['Useful takeaway', 'Use this insight to make a better decision or understand the subject more clearly.'],
+    ['Summary and conclusion', 'Now you have the complete picture and the key points to remember.'],
+    ['Final audience takeaway', 'Keep this framework in mind the next time you encounter this topic.'],
+    ['Closing', 'Follow for more clear, useful stories.']
+  ];
+  const scenes = blueprints.slice(0, topicSceneCount(topic)).map(([visual, narration], index) => ({ time: `Scene ${index + 1}`, visual, narration }));
   return {
     title: topic,
     hook: `What if the way you think about ${topic.toLowerCase()} is completely wrong?`,
@@ -6,13 +23,8 @@ function demoPlan(topic, format, voice, mediaSource) {
     voice,
     format,
     mediaSource,
-    scenes: [
-      { time: '0–5s', visual: 'Bold opening visual with kinetic title', narration: `Most people miss the real story behind ${topic.toLowerCase()}.` },
-      { time: '5–20s', visual: 'Supporting footage with animated callouts', narration: 'Here is the key idea your audience needs to understand.' },
-      { time: '20–42s', visual: 'Two to three quick visual examples', narration: 'Break the idea into a simple example, a surprising detail, and a useful takeaway.' },
-      { time: '42–60s', visual: 'Clean summary card with brand mark', narration: 'Now you know what matters. Follow for the next story.' }
-    ],
-    captions: ['The real story is different.', 'Here is what matters.', 'Make the idea simple.', 'Follow for the next story.'],
+    scenes,
+    captions: scenes.map((scene) => scene.narration),
     status: 'demo'
   };
 }
@@ -38,10 +50,10 @@ module.exports = async function handler(req, res) {
 
   try {
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-    const targetScenes = Math.max(1, Math.ceil(source.length / 260));
+    const targetScenes = inputMode === 'script' ? Math.max(1, Math.ceil(source.length / 260)) : topicSceneCount(source);
     const prompt = inputMode === 'script'
       ? `Turn the following creator-supplied script into a video plan with exactly ${targetScenes} scenes. Preserve every part of the script: do not summarize, omit, reorder, or invent narration. Split the original wording across scenes as needed; the combined scene narration must contain the complete script. Use a variable scene count based on script length, not a fixed four-scene template. Create visuals and captions that match each section. SCRIPT:\n---\n${source}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}.`
-      : `Create a concise short-form video plan for this topic: ${source}. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}. Use 4 scenes, clear spoken narration, and captions suitable for a 45–60 second video.`;
+      : `Create a comprehensive short-form video plan for this topic: ${source}. Use exactly ${targetScenes} scenes; do not force the topic into four scenes. Cover the context, important details, examples, misconceptions, practical takeaway, and conclusion as appropriate. Do not omit useful details or invent unsupported claims. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}.`;
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
