@@ -507,8 +507,11 @@ async function renderVisualDraft(plan) {
   const finished = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' })); });
   recorder.start();
   const media = (plan.media || []).filter((item) => item.preview || item.url);
-  const sceneMedia = await Promise.all(scenes.map((_, index) => {
-    const item = media.length ? media[index % media.length] : null;
+  const sceneMedia = await Promise.all(scenes.map((scene, index) => {
+    const assignedIndex = Number.isInteger(scene.mediaIndex) ? scene.mediaIndex : -1;
+    const item = assignedIndex >= 0 && assignedIndex < media.length
+      ? media[assignedIndex]
+      : media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
   let elapsedBeforeScene = 0;
