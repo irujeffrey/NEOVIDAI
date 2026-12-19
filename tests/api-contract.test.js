@@ -99,7 +99,7 @@ test('YouTube OAuth tokens are encrypted before being stored in a cookie', () =>
   process.env.YOUTUBE_REDIRECT_URI = 'http://localhost:3000/api/auth/youtube/callback';
   try {
     const youtube = require('../api/_youtube');
-    const tokens = { access_token: 'private-access-token', refresh_token: 'private-refresh-token' };
+    const tokens = { access_token: 'private-access-token', refresh_token: 'private-refresh-token', owner_id: 'creator-123' };
     const encoded = youtube.encodeTokens(tokens);
     assert.equal(encoded.includes('private-access-token'), false);
     assert.deepEqual(youtube.decodeTokens(encoded), tokens);
@@ -174,6 +174,33 @@ test('AI image generation refuses unauthenticated requests before contacting the
     global.fetch = previous.fetch;
     if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
     if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+  }
+});
+
+
+test('YouTube tokens cannot be used by a different signed-in creator', async () => {
+  const previous = {
+    url: process.env.SUPABASE_URL,
+    key: process.env.SUPABASE_ANON_KEY,
+    secret: process.env.YOUTUBE_CLIENT_SECRET,
+    fetch: global.fetch
+  };
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+  process.env.YOUTUBE_CLIENT_SECRET = 'test-client-secret';
+  const youtube = require('../api/_youtube');
+  const encoded = youtube.encodeTokens({ access_token: 'private-access-token', refresh_token: 'private-refresh-token', owner_id: 'creator-one' });
+  global.fetch = async () => new Response(JSON.stringify({ id: 'creator-two', email: 'other@example.com' }), { status: 200 });
+  try {
+    const result = await youtube.getAccessToken({
+      headers: { cookie: 'neovidai_access=test-access; neovidai_youtube_tokens=' + encoded }
+    }, { setHeader() {} });
+    assert.equal(result.accessToken, null);
+  } finally {
+    global.fetch = previous.fetch;
+    if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
+    if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+    if (previous.secret === undefined) delete process.env.YOUTUBE_CLIENT_SECRET; else process.env.YOUTUBE_CLIENT_SECRET = previous.secret;
   }
 });
 
