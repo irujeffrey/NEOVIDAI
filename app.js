@@ -136,6 +136,12 @@ async function loadProjects() {
       row.addEventListener('click', () => {
         currentProjectId = project.id;
         currentPlan = project.plan || null;
+        renderButton.disabled = false;
+        renderButton.textContent = '▶ Render video with voice';
+        draftBlob = null;
+        draftPreview.hidden = true;
+        downloadLink.hidden = true;
+        uploadButton.hidden = true;
         if (!currentPlan) return;
         topic.value = project.title;
         format.value = project.format;
