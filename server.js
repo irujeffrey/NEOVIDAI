@@ -45,7 +45,16 @@ function topicSceneCount(topic) {
   return Math.max(5, Math.min(10, 4 + Math.ceil(topic.length / 90)));
 }
 
-function demoPlan(topic, format, voice, mediaSource) {
+function depthSceneCount(topic, detailLevel) {
+  const minimum = { quick: 5, standard: 6, deep: 8, full: 10 }[detailLevel] || 6;
+  return Math.max(minimum, topicSceneCount(topic));
+}
+
+function depthDuration(detailLevel) {
+  return { quick: '45–60 seconds', standard: '1–2 minutes', deep: '3–5 minutes', full: 'As long as needed for the topic' }[detailLevel] || '1–2 minutes';
+}
+
+function demoPlan(topic, format, voice, mediaSource, detailLevel) {
   const blueprints = [
     ['Opening context and hook', `Most people miss the real story behind ${topic.toLowerCase()}.`],
     ['Core definition and background', `First, understand what ${topic.toLowerCase()} really means and why it matters.`],
@@ -58,11 +67,11 @@ function demoPlan(topic, format, voice, mediaSource) {
     ['Final audience takeaway', 'Keep this framework in mind the next time you encounter this topic.'],
     ['Closing', 'Follow for more clear, useful stories.']
   ];
-  const scenes = blueprints.slice(0, topicSceneCount(topic)).map(([visual, narration], index) => ({ time: `Scene ${index + 1}`, visual, narration }));
+  const scenes = blueprints.slice(0, depthSceneCount(topic, detailLevel)).map(([visual, narration], index) => ({ time: `Scene ${index + 1}`, visual, narration }));
   return {
     title: topic,
     hook: `What if the way you think about ${topic.toLowerCase()} is completely wrong?`,
-    duration: '45–60 seconds',
+    duration: depthDuration(detailLevel),
     voice,
     format,
     mediaSource,
@@ -85,14 +94,14 @@ function scriptDemoPlan(script, format, voice, mediaSource) {
 }
 
 async function generatePlan(input) {
-  const { topic, script, inputMode, format, voice, mediaSource } = input;
+  const { topic, script, inputMode, detailLevel, format, voice, mediaSource } = input;
   const source = inputMode === 'script' ? script : topic;
-  if (!process.env.GEMINI_API_KEY) return inputMode === 'script' ? scriptDemoPlan(source, format, voice, mediaSource) : demoPlan(topic, format, voice, mediaSource);
+  if (!process.env.GEMINI_API_KEY) return inputMode === 'script' ? scriptDemoPlan(source, format, voice, mediaSource) : demoPlan(topic, format, voice, mediaSource, detailLevel);
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-  const targetScenes = inputMode === 'script' ? Math.max(1, Math.ceil(source.length / 260)) : topicSceneCount(source);
+  const targetScenes = inputMode === 'script' ? Math.max(1, Math.ceil(source.length / 260), depthSceneCount(source, detailLevel)) : depthSceneCount(source, detailLevel);
   const prompt = inputMode === 'script'
     ? `Turn the following creator-supplied script into a video plan with exactly ${targetScenes} scenes. Preserve every part of the script: do not summarize, omit, reorder, or invent narration. Split the original wording across scenes as needed; the combined scene narration must contain the complete script. Use a variable scene count based on script length, not a fixed four-scene template. Create visuals and captions that match each section. SCRIPT:\n---\n${source}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}.`
-    : `Create a comprehensive short-form video plan for this topic: ${source}. Use exactly ${targetScenes} scenes; do not force the topic into four scenes. Cover the context, important details, examples, misconceptions, practical takeaway, and conclusion as appropriate. Do not omit useful details or invent unsupported claims. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}.`;
+    : `Create a comprehensive video plan for this topic: ${source}. The requested detail level is ${detailLevel || 'standard'} and the target duration is ${depthDuration(detailLevel)}. Use exactly ${targetScenes} scenes; do not force the topic into four scenes. Cover the context, important details, examples, misconceptions, practical takeaway, and conclusion as appropriate. Do not omit useful details or invent unsupported claims. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}.`;
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.7 } })
   });

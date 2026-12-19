@@ -1,6 +1,7 @@
 const form = document.querySelector('#videoForm');
 const topic = document.querySelector('#topic');
 const format = document.querySelector('#format');
+const detailLevel = document.querySelector('#detailLevel');
 const inputMode = document.querySelector('#inputMode');
 const scriptInput = document.querySelector('#script');
 const topicInputWrap = document.querySelector('#topicInputWrap');
@@ -73,7 +74,7 @@ function saveProject(status = 'Plan ready') {
   if (!currentPlan) return;
   const projects = getSavedProjects();
   const existing = projects.find((project) => project.id === currentPlan.id);
-  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.title || topic.value.trim(), sourceText: currentPlan.sourceText || topic.value.trim(), format: format.value, captionStyle: captionStyle.value, motionStyle: motionStyle.value, transitionStyle: transitionStyle.value, renderQuality: renderQuality.value, status, updatedAt: new Date().toISOString() };
+  const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.title || topic.value.trim(), sourceText: currentPlan.sourceText || topic.value.trim(), format: format.value, detailLevel: detailLevel.value, captionStyle: captionStyle.value, motionStyle: motionStyle.value, transitionStyle: transitionStyle.value, renderQuality: renderQuality.value, status, updatedAt: new Date().toISOString() };
   const persistedProject = { ...project, media: (project.media || []).filter((item) => !item.local && !item.generated) };
   currentPlan = project;
   inputMode.value = project.sourceMode || 'topic';
@@ -123,6 +124,7 @@ function openSavedProject(id) {
   topic.value = inputMode.value === 'topic' ? project.sourceText || project.topic || '' : '';
   scriptInput.value = inputMode.value === 'script' ? project.sourceText || project.topic || '' : '';
   format.value = project.format || 'short';
+  detailLevel.value = project.detailLevel || 'standard';
   if ([...document.querySelector('#voice').options].some((option) => option.value === project.voice)) document.querySelector('#voice').value = project.voice;
   captionStyle.value = project.captionStyle || 'clean';
   motionStyle.value = project.motionStyle || 'zoom';
@@ -230,6 +232,14 @@ captionStyle.addEventListener('change', () => {
   }
 }));
 
+detailLevel.addEventListener('change', () => {
+  if (currentPlan) {
+    currentPlan.detailLevel = detailLevel.value;
+    saveProject(currentPlan.status || 'Plan ready');
+    markDraftStale();
+  }
+});
+
 function updateQuotaNote() {
   const text = currentPlan?.sourceScript || (currentPlan?.scenes || []).map((scene) => scene.narration).join(' ');
   quotaNote.textContent = text.length > 2000 ? 'Long narration: ElevenLabs may require more credits than your remaining quota.' : 'Voice quota check ready.';
@@ -248,13 +258,14 @@ form.addEventListener('submit', (event) => {
   const submitButton = form.querySelector('.primary-button');
   submitButton.disabled = true;
   submitButton.innerHTML = '<span>◌</span> Generating plan…';
-  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, script: inputMode.value === 'script' ? value : '', inputMode: inputMode.value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
+  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, script: inputMode.value === 'script' ? value : '', inputMode: inputMode.value, detailLevel: detailLevel.value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
       currentPlan = { ...plan, id: crypto.randomUUID(), captionStyle: captionStyle.value, sourceText: value, sourceMode: inputMode.value };
       currentPlan.motionStyle = motionStyle.value;
       currentPlan.transitionStyle = transitionStyle.value;
       currentPlan.renderQuality = renderQuality.value;
+      currentPlan.detailLevel = detailLevel.value;
       planTitle.textContent = plan.title;
       planHook.textContent = plan.hook;
       planDuration.textContent = plan.duration;
@@ -318,6 +329,7 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   motionStyle.value = 'zoom';
   transitionStyle.value = 'fade';
   renderQuality.value = 'draft';
+  detailLevel.value = 'standard';
   planPanel.hidden = true;
   draftPreview.hidden = true;
   downloadLink.hidden = true;
