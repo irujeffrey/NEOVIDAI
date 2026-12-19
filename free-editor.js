@@ -35,12 +35,14 @@
     .free-music-row output{color:var(--text);font-size:11px;font-variant-numeric:tabular-nums}
     .free-music-row button{border:1px solid var(--line);border-radius:7px;padding:9px 12px;background:#24242b;color:var(--text);cursor:pointer;font-size:11px}
     .free-music-row button:hover{border-color:var(--orange)}
+    .free-caption-row{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px 14px;border:1px solid var(--line);border-radius:9px;background:#19191f;color:var(--text);font-size:11px}
+    .free-caption-row input{width:16px;height:16px;margin:0;accent-color:var(--orange)}
     .free-edit-studio button:disabled{opacity:.45;cursor:not-allowed}
   `;
   document.head.append(style);
   const editor = document.createElement('section');
   editor.className = 'free-edit-studio';
-  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set duration in seconds and choose video in/out points for each assigned clip. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><div class="free-music-row"><label for="freeMusicVolume">Generated ambient music volume <output id="freeMusicVolumeValue">100%</output><input id="freeMusicVolume" type="range" min="0" max="100" step="1" value="100"></label><button type="button" id="freeMusicMute" aria-pressed="false">Mute music</button></div><p class="free-edit-note">This is a simple soundtrack synthesized in your browser at no cost. It is embedded in the exported WebM draft; it is not a licensed music library.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
+  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set duration in seconds and choose video in/out points for each assigned clip. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><label class="free-caption-row" for="freeCaptionToggle"><input id="freeCaptionToggle" type="checkbox" checked> Burn narration captions into the exported video</label><p class="free-edit-note">Captions follow estimated reading-speed timings based on each scene's narration and duration. Downloaded SRT subtitles use the same timing.</p><div class="free-music-row"><label for="freeMusicVolume">Generated ambient music volume <output id="freeMusicVolumeValue">100%</output><input id="freeMusicVolume" type="range" min="0" max="100" step="1" value="100"></label><button type="button" id="freeMusicMute" aria-pressed="false">Mute music</button></div><p class="free-edit-note">This is a simple soundtrack synthesized in your browser at no cost. It is embedded in the exported WebM draft; it is not a licensed music library.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p>';
   panel.append(editor);
   const list = editor.querySelector('#freeSceneEditor');
   const voiceSelect = editor.querySelector('#freeVoiceSelect');
@@ -50,6 +52,7 @@
   const musicVolumeInput = editor.querySelector('#freeMusicVolume');
   const musicVolumeValue = editor.querySelector('#freeMusicVolumeValue');
   const musicMuteButton = editor.querySelector('#freeMusicMute');
+  const captionToggle = editor.querySelector('#freeCaptionToggle');
   let plan = null;
   let voices = [];
   function renderMusicControls(active) {
@@ -59,7 +62,12 @@
     musicVolumeValue.textContent = volume + '%';
     musicMuteButton.textContent = muted ? 'Unmute music' : 'Mute music';
     musicMuteButton.setAttribute('aria-pressed', String(muted));
+    captionToggle.checked = active.captionEnabled !== false;
   }
+  captionToggle.addEventListener('change', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, captionEnabled: captionToggle.checked });
+  });
   musicVolumeInput.addEventListener('input', () => {
     const active = getPlan();
     if (!active) return;
@@ -230,9 +238,22 @@
     return [p.title||'Untitled video','', 'HOOK',p.hook||'','',...(p.scenes||[]).flatMap((s,i)=>['SCENE '+(i+1)+' · '+(s.time||'')+' · '+(s.durationSeconds||5)+' seconds','VISUAL: '+(s.visual||''),'NARRATION: '+(s.narration||''),'']), 'CAPTIONS',...(p.captions||[])].join('\n');
   }
   function srtTime(seconds){const ms=Math.max(0,Math.round(seconds*1000));const h=String(Math.floor(ms/3600000)).padStart(2,'0');const m=String(Math.floor(ms%3600000/60000)).padStart(2,'0');const s=String(Math.floor(ms%60000/1000)).padStart(2,'0');const milli=String(ms%1000).padStart(3,'0');return h+':'+m+':'+s+','+milli}
+  function buildCaptionSegments(text, durationSeconds) {
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const chunks = [];
+    for (let index = 0; index < words.length; index += 6) chunks.push(words.slice(index, index + 6));
+    let cursor = 0;
+    return chunks.map((chunk, index) => {
+      const start = cursor;
+      const span = index === chunks.length - 1 ? durationSeconds - cursor : durationSeconds * (chunk.length / words.length);
+      cursor += span;
+      return { start, end: cursor, text: chunk.join(' ') };
+    });
+  }
   editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=8){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 8 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.',durationSeconds:5,transition:'cut',transitionDurationSeconds:0.7}]})});
   editor.querySelector('#freeExportScript').addEventListener('click',()=>{const p=getPlan();if(!p)return;download('neovidai-edited-script.txt',plainScript(),'text/plain;charset=utf-8')});
-  editor.querySelector('#freeExportSrt').addEventListener('click',()=>{const p=getPlan();if(!p)return;const scenes=(p.scenes||[]).filter(s=>(s.narration||'').trim());let cursor=0;const srt=scenes.map((s,i)=>{const duration=Math.max(2,Math.min(30,Number(s.durationSeconds)||5));const start=cursor;cursor+=duration;return (i+1)+'\n'+srtTime(start)+' --> '+srtTime(cursor)+'\n'+s.narration.trim()}).join('\n\n');download('neovidai-subtitles-estimated.srt',srt+'\n','text/plain;charset=utf-8');editor.querySelector('#freeVoiceNote').textContent='Subtitle timings follow your scene durations. Fine-tune timing to match the final narration.'});
+  editor.querySelector('#freeExportSrt').addEventListener('click',()=>{const p=getPlan();if(!p)return;let cursor=0;let cue=0;const entries=[];(p.scenes||[]).forEach(scene=>{const duration=Math.max(2,Math.min(30,Number(scene.durationSeconds)||5));buildCaptionSegments(scene.narration,duration).forEach(segment=>{cue+=1;entries.push(cue+'\n'+srtTime(cursor+segment.start)+' --> '+srtTime(cursor+segment.end)+'\n'+segment.text)});cursor+=duration});const srt=entries.join('\n\n');download('neovidai-subtitles-estimated.srt',srt+'\n','text/plain;charset=utf-8');editor.querySelector('#freeVoiceNote').textContent='SRT captions use the same estimated word-group timing as the burned-in captions. Adjust scene duration or narration pacing if needed.'});
   const localMediaInput = editor.querySelector('#freeLocalMedia');
   const localMediaUrls = [];
   localMediaInput.addEventListener('change', () => {
