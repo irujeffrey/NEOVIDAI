@@ -1,38 +1,89 @@
 # NEOVIDAI
 
-AI video production and publishing workspace.
+NEOVIDAI is an AI-assisted video creation workspace. This repository contains the current prototype and its API endpoints.
 
-## Product flow
+## Current architecture
 
-1. Enter a video topic.
-2. Generate a script, scene plan, voiceover, captions, and visual asset plan.
-3. Render a reviewable video.
-4. Approve or revise the result.
-5. Publish to connected YouTube channels and Facebook Pages.
+- `index.html`, `styles.css`, `app.js` — browser-based creator studio.
+- `api/generate.js` — Gemini-powered script and scene-plan generation, with a clearly labelled demo fallback.
+- `api/media.js` — Pixabay stock image/video search.
+- `api/voice.js` — ElevenLabs narration generation.
+- `api/cloudinary.js` — signed Cloudinary upload parameters for browser uploads.
+- `server.js` — local Node.js development server and local YouTube OAuth connection flow.
+- `tests/` — Node.js built-in test-runner API contract tests.
 
-## Initial architecture
-
-- `apps/web` — creator dashboard and project workflow.
-- `apps/api` — generation, rendering, and publishing API.
-- `packages/core` — provider-neutral domain types and pipeline contracts.
-- `storage` — local development output; production storage will be configurable.
-
-Publishing is intentionally separated from generation so every upload requires an explicit review and approval step.
+The codebase is currently a small, root-level application. It does **not** yet use the `apps/web`, `apps/api`, or `packages/core` monorepo structure described in an earlier draft of this README.
 
 ## Local development
 
-Set the YouTube OAuth values in your local environment (never commit them):
+Requirements: Node.js 18 or newer. No package installation is currently required.
 
-```powershell
-$env:YOUTUBE_CLIENT_ID = "your-client-id"
-$env:YOUTUBE_CLIENT_SECRET = "your-client-secret"
+Run the local server:
+
+```bash
 node server.js
 ```
 
-Open `http://localhost:3000`. The YouTube callback is `/api/auth/youtube/callback`.
+Open http://localhost:3000.
 
-Vercel also needs `PIXABAY_API_KEY`, `ELEVENLABS_API_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. `ELEVENLABS_VOICE_ID` is optional; the default voice is ElevenLabs' George voice.
+Run the API contract tests:
 
-## Vercel deployment
+```bash
+node --test tests/*.test.js
+```
 
-Import this GitHub repository into Vercel and add `GEMINI_API_KEY` under Project Settings → Environment Variables. Every push to `main` will then deploy the website automatically. The production topic-generation endpoint is `api/generate.js`.
+For local YouTube OAuth, configure:
+
+- `YOUTUBE_CLIENT_ID`
+- `YOUTUBE_CLIENT_SECRET`
+- Optional: `YOUTUBE_REDIRECT_URI` (defaults to the localhost callback)
+
+The local callback is `/api/auth/youtube/callback`. The local server writes the OAuth token response to `storage/youtube-token.json`; do not commit or publish this file. The local OAuth flow currently obtains authorization but does not yet implement video upload/publishing, refresh-token lifecycle management, or a secure multi-user token store.
+
+## Environment variables for API deployment
+
+Configure these as server-side environment variables in the hosting provider:
+
+| Variable | Used for | Required for |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Google Gemini | Live script and scene-plan generation |
+| `GEMINI_MODEL` | Optional model override | Defaults to the model configured in `api/generate.js` |
+| `PIXABAY_API_KEY` | Pixabay | Stock media search |
+| `ELEVENLABS_API_KEY` | ElevenLabs | Narration generation |
+| `ELEVENLABS_VOICE_ID` | Optional voice override | Selects a configured ElevenLabs voice |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary | Draft video storage |
+| `CLOUDINARY_API_KEY` | Cloudinary | Signed browser upload |
+| `CLOUDINARY_API_SECRET` | Cloudinary | Signed browser upload |
+
+Never place provider secrets in browser code or commit them to Git.
+
+## Deployment notes
+
+The `api/` directory uses serverless-style Node.js handlers and can be deployed with a compatible platform such as Vercel. The root HTML/CSS/JS files are the static frontend.
+
+Important: the YouTube OAuth routes currently live in `server.js`, not in serverless `api/` routes. Therefore the YouTube connect button is not yet a complete Vercel-hosted integration. The current repository also has no Facebook Pages OAuth or publishing implementation.
+
+A push to `main` only triggers automatic deployment if the repository is connected to a hosting provider and that provider's deployment integration is enabled. Verify the actual deployment in the hosting dashboard.
+
+## Honest feature status
+
+### Present in the code
+- Gemini plan generation, plus a demo fallback when the API key is absent.
+- Pixabay stock-media search.
+- ElevenLabs narration endpoint.
+- Browser-side WebM draft rendering with narration and generated ambient tones.
+- Cloudinary signed draft upload endpoint.
+- Local YouTube OAuth authorization flow.
+- Responsive creator-studio layout and API contract tests.
+
+### Not yet complete
+- Durable user accounts, authentication, and project/database persistence.
+- Full editing timeline, clip trimming, transitions, and reusable brand kits.
+- AI-generated video/image provider integration.
+- User media uploads and asset library.
+- Reliable cross-browser MP4 export; current browser render produces WebM and the Cloudinary MP4 URL is a requested transformation, not yet verified after upload.
+- End-to-end YouTube video publishing, scheduling, metadata, thumbnail, and status tracking.
+- Facebook Pages connection and publishing.
+- Production monitoring, rate limiting, abuse protection, and automated deployment checks.
+
+Publishing must remain a separate, explicit approval step. Do not auto-publish a generated video without the creator reviewing and approving it.
