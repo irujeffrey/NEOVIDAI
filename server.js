@@ -105,6 +105,10 @@ async function handleApi(req, res, url) {
     '/api/auth/login': './api/auth/login',
     '/api/auth/me': './api/auth/me',
     '/api/auth/logout': './api/auth/logout',
+    '/api/auth/youtube': './api/auth/youtube',
+    '/api/auth/youtube/callback': './api/auth/youtube/callback',
+    '/api/youtube/status': './api/youtube/status',
+    '/api/youtube/upload': './api/youtube/upload',
     '/api/projects': './api/projects'
   };
   if (serverlessRoutes[url.pathname]) {
@@ -115,7 +119,9 @@ async function handleApi(req, res, url) {
     } else {
       req.body = {};
     }
+    req.query = Object.fromEntries(url.searchParams.entries());
     res.status = (code) => { res.statusCode = code; return res; };
+    res.redirect = (location) => { res.statusCode = 302; res.setHeader('Location', location); res.end(); return res; };
     res.json = (body) => {
       if (!res.headersSent) res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(body === undefined ? '' : JSON.stringify(body));
@@ -125,25 +131,6 @@ async function handleApi(req, res, url) {
     const handler = require(serverlessRoutes[url.pathname]);
     return handler(req, res);
   }
-  if (url.pathname === '/api/youtube/status') return sendJson(res, 200, { connected: fs.existsSync(tokenFile) });
-  if (url.pathname === '/api/auth/youtube') {
-    ensureConfig();
-    const state = crypto.randomBytes(24).toString('hex');
-    sessions.set(state, Date.now());
-    const params = new URLSearchParams({ client_id: process.env.YOUTUBE_CLIENT_ID, redirect_uri: redirectUri, response_type: 'code', access_type: 'offline', prompt: 'consent', scope: 'https://www.googleapis.com/auth/youtube.upload', state });
-    return redirect(res, `https://accounts.google.com/o/oauth2/v2/auth?${params}`, [`oauth_state=${state}; HttpOnly; SameSite=Lax; Path=/; Max-Age=600`]);
-  }
-  if (url.pathname === '/api/auth/youtube/callback') {
-    const state = url.searchParams.get('state');
-    const code = url.searchParams.get('code');
-    const cookies = getCookies(req);
-    if (!state || !code || cookies.oauth_state !== state || !sessions.has(state)) return sendJson(res, 400, { error: 'Invalid or expired YouTube authorization state.' });
-    sessions.delete(state);
-    const token = await exchangeCode(code);
-    fs.mkdirSync(storageDir, { recursive: true });
-    fs.writeFileSync(tokenFile, JSON.stringify(token, null, 2), { mode: 0o600 });
-    return redirect(res, '/?youtube=connected', ['oauth_state=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0']);
-  }
   return sendJson(res, 404, { error: 'API route not found.' });
 }
 
@@ -152,7 +139,7 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     const requested = url.pathname === '/' ? '/index.html' : url.pathname;
-    const publicFiles = new Set(['/index.html', '/app.js', '/styles.css']);
+    const publicFiles = new Set(['/index.html', '/app.js', '/free-editor.js', '/styles.css']);
     if (!publicFiles.has(requested)) return sendJson(res, 404, { error: 'Not found.' });
     const file = path.join(root, requested.slice(1));
     if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return sendJson(res, 404, { error: 'Not found.' });
