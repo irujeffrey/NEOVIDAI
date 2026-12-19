@@ -5,7 +5,7 @@ module.exports = async function handler(req, res) {
   try {
     const { clientId, redirectUri } = config();
     const state = crypto.randomBytes(24).toString('hex');
-    const params = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', access_type: 'offline', prompt: 'consent', scope: 'https://www.googleapis.com/auth/youtube.upload', state });
+    const params = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', access_type: 'offline', prompt: 'consent', scope: 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly', state });
     res.setHeader('Set-Cookie', cookie(stateCookie, state, { maxAge: 600 }));
     return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
   } catch (error) {
