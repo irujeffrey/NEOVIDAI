@@ -48,7 +48,7 @@ function ensureConfig() {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', (chunk) => { data += chunk; if (data.length > 100000) reject(new Error('Request body is too large.')); });
+    req.on('data', (chunk) => { data += chunk; if (data.length > 1000000) reject(new Error('Request body is too large (1 MB maximum).')); });
     req.on('end', () => resolve(data));
     req.on('error', reject);
   });
