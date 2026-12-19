@@ -90,3 +90,37 @@ test('logout clears both HttpOnly session cookies', async () => {
   assert.equal(res.headers['Set-Cookie'].length, 2);
   assert.ok(res.headers['Set-Cookie'].every((cookie) => cookie.includes('Max-Age=0') && cookie.includes('HttpOnly')));
 });
+
+
+test('project API refuses requests without a creator session', async () => {
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+  try {
+    const projects = require('../api/projects');
+    const res = await invoke(projects, { method: 'GET', url: '/api/projects', headers: {} });
+    assert.equal(res.statusCode, 401);
+    assert.match(res.body.error, /Sign in/);
+  } finally {
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousUrl;
+    if (previousKey === undefined) delete process.env.SUPABASE_ANON_KEY;
+    else process.env.SUPABASE_ANON_KEY = previousKey;
+  }
+});
+
+test('media endpoint returns an empty demo result when Pixabay is not configured', async () => {
+  const previous = process.env.PIXABAY_API_KEY;
+  delete process.env.PIXABAY_API_KEY;
+  try {
+    const media = require('../api/media');
+    const res = await invoke(media, { method: 'GET', url: '/api/media?q=cinematic+ocean' });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.source, 'demo');
+    assert.deepEqual(res.body.items, []);
+  } finally {
+    if (previous === undefined) delete process.env.PIXABAY_API_KEY;
+    else process.env.PIXABAY_API_KEY = previous;
+  }
+});
