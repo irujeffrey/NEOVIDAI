@@ -70,7 +70,7 @@ function saveProject(status = 'Plan ready') {
   const projects = getSavedProjects();
   const existing = projects.find((project) => project.id === currentPlan.id);
   const project = { ...currentPlan, id: currentPlan.id || crypto.randomUUID(), topic: currentPlan.sourceText || topic.value.trim(), format: format.value, status, updatedAt: new Date().toISOString() };
-  const persistedProject = { ...project, media: (project.media || []).filter((item) => !item.local) };
+  const persistedProject = { ...project, media: (project.media || []).filter((item) => !item.local && !item.generated) };
   currentPlan = project;
   inputMode.value = project.sourceMode || 'topic';
   updateInputMode();
@@ -233,6 +233,23 @@ form.addEventListener('submit', (event) => {
 async function loadMedia(query) {
   mediaGrid.innerHTML = '<span class="media-loading">Finding visuals…</span>';
   try {
+    if (document.querySelector('#mediaSource').value.startsWith('AI-generated')) {
+      mediaNote.textContent = 'Generating custom Gemini visuals for each scene…';
+      const aspectRatio = format.value === 'landscape' ? '16:9' : format.value === 'square' ? '1:1' : '9:16';
+      const generated = [];
+      for (const scene of currentPlan.scenes || []) {
+        const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ aspectRatio, prompt: `Create a cinematic, realistic background image for a short-form video scene. No text, no captions, no logos. Story topic: ${currentPlan.title}. Scene visual: ${scene.visual}. Scene narration: ${scene.narration}. Match the requested scene exactly and keep the composition clear behind captions.` }) });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Gemini image generation failed.');
+        generated.push({ type: 'image', preview: data.dataUrl, url: data.dataUrl, page: '#', author: 'Gemini AI', generated: true });
+      }
+      currentPlan.media = [...generated, ...sessionMedia];
+      saveProject(currentPlan.status || 'Plan ready');
+      renderSceneEditor(currentPlan.scenes || []);
+      mediaNote.textContent = 'Gemini-generated visuals are being used in the rendered scenes.';
+      mediaGrid.innerHTML = generated.map((item) => `<a class="media-card" href="#" aria-label="Gemini-generated visual"><img src="${item.preview}" alt="Gemini-generated visual"><span>AI image</span></a>`).join('') || '<span class="media-loading">No generated visuals yet.</span>';
+      return;
+    }
     const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
     const data = await response.json();
     currentPlan.media = [...(data.items || []), ...sessionMedia];
@@ -432,7 +449,7 @@ async function renderVisualDraft(plan) {
       const progressWidth = canvas.width - 104;
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(52, progressY, progressWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(52, progressY, progressWidth * ((index + progress) / scenes.length), 3);
       ctx.fillStyle = '#aaa5aa'; ctx.font = '400 16px monospace'; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, 52, canvas.height - 40);
-      ctx.fillStyle = '#aaa5aa'; ctx.font = '400 13px monospace'; ctx.fillText(item?.local ? 'VISUALS: YOUR UPLOAD' : item ? 'VISUALS: PIXABAY' : 'VISUALS: NEOVIDAI', 52, canvas.height - 65);
+      ctx.fillStyle = '#aaa5aa'; ctx.font = '400 13px monospace'; ctx.fillText(item?.generated ? 'VISUALS: GEMINI AI' : item?.local ? 'VISUALS: YOUR UPLOAD' : item ? 'VISUALS: PIXABAY' : 'VISUALS: NEOVIDAI', 52, canvas.height - 65);
       await new Promise((resolve) => requestAnimationFrame(resolve));
       reportProgress(20 + Math.round(((index + progress) / Math.max(scenes.length, 1)) * 80));
     }

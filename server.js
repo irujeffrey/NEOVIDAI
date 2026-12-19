@@ -93,6 +93,20 @@ async function generatePlan(input) {
     return plan;
 }
 
+async function generateImage(input) {
+  if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not configured.');
+  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
+    body: JSON.stringify({ model: process.env.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image', input: input.prompt, response_format: { type: 'image', mime_type: 'image/jpeg', aspect_ratio: input.aspectRatio || '9:16', image_size: '1K' } })
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error?.message || 'Gemini image generation failed.');
+  const image = data.output_image?.data || data.steps?.flatMap((step) => step.content || []).find((item) => item.type === 'image')?.data;
+  if (!image) throw new Error('Gemini returned no image.');
+  return { dataUrl: `data:image/jpeg;base64,${image}` };
+}
+
 async function exchangeCode(code) {
   const body = new URLSearchParams({ code, client_id: process.env.YOUTUBE_CLIENT_ID, client_secret: process.env.YOUTUBE_CLIENT_SECRET, redirect_uri: redirectUri, grant_type: 'authorization_code' });
   const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
@@ -107,6 +121,9 @@ async function handleApi(req, res, url) {
     const source = input.inputMode === 'script' ? input.script : input.topic;
     if (!source || source.trim().length < 3) return sendJson(res, 400, { error: input.inputMode === 'script' ? 'Paste a script first.' : 'Enter a video topic first.' });
     return sendJson(res, 200, await generatePlan(input));
+  }
+  if (url.pathname === '/api/generate-image' && req.method === 'POST') {
+    try { return sendJson(res, 200, await generateImage(JSON.parse(await readBody(req)))); } catch (error) { return sendJson(res, 502, { error: error.message }); }
   }
   if (url.pathname === '/api/youtube/status') return sendJson(res, 200, { connected: fs.existsSync(tokenFile) });
   if (url.pathname === '/api/auth/youtube') {
