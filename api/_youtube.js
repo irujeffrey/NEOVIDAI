@@ -18,6 +18,13 @@ function cookie(name, value, options = {}) {
   return parts.join('; ');
 }
 
+function appendCookies(res, cookies) {
+  const existing = res.getHeader?.('Set-Cookie');
+  const values = existing ? (Array.isArray(existing) ? existing : [existing]) : [];
+  const additions = Array.isArray(cookies) ? cookies : [cookies];
+  res.setHeader('Set-Cookie', [...values, ...additions]);
+}
+
 function config() {
   const { YOUTUBE_CLIENT_ID: clientId, YOUTUBE_CLIENT_SECRET: clientSecret, YOUTUBE_REDIRECT_URI: redirectUri } = process.env;
   if (!clientId || !clientSecret || !redirectUri) throw new Error('YouTube OAuth is not configured. Add YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, and YOUTUBE_REDIRECT_URI in Vercel.');
@@ -76,4 +83,4 @@ async function getAccessToken(req, res) {
   return { accessToken: next.access_token, setCookie: cookie(tokenCookie, encodeTokens(next), { maxAge: 60 * 60 * 24 * 30 }) };
 }
 
-module.exports = { config, cookie, decodeTokens, encodeTokens, exchangeCode, getAccessToken, parseCookies, stateCookie, tokenCookie, crypto };
+module.exports = { config, cookie, appendCookies, decodeTokens, encodeTokens, exchangeCode, getAccessToken, parseCookies, stateCookie, tokenCookie, crypto };
