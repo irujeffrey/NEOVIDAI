@@ -236,12 +236,16 @@ test('YouTube tokens cannot be used by a different signed-in creator', async () 
   const previous = {
     url: process.env.SUPABASE_URL,
     key: process.env.SUPABASE_ANON_KEY,
+    clientId: process.env.YOUTUBE_CLIENT_ID,
     secret: process.env.YOUTUBE_CLIENT_SECRET,
+    redirect: process.env.YOUTUBE_REDIRECT_URI,
     fetch: global.fetch
   };
   process.env.SUPABASE_URL = 'https://example.supabase.co';
   process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+  process.env.YOUTUBE_CLIENT_ID = 'test-client';
   process.env.YOUTUBE_CLIENT_SECRET = 'test-client-secret';
+  process.env.YOUTUBE_REDIRECT_URI = 'http://localhost:3000/api/auth/youtube/callback';
   const youtube = require('../api/_youtube');
   const encoded = youtube.encodeTokens({ access_token: 'private-access-token', refresh_token: 'private-refresh-token', owner_id: 'creator-one' });
   global.fetch = async () => new Response(JSON.stringify({ id: 'creator-two', email: 'other@example.com' }), { status: 200 });
@@ -254,7 +258,9 @@ test('YouTube tokens cannot be used by a different signed-in creator', async () 
     global.fetch = previous.fetch;
     if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
     if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+    if (previous.clientId === undefined) delete process.env.YOUTUBE_CLIENT_ID; else process.env.YOUTUBE_CLIENT_ID = previous.clientId;
     if (previous.secret === undefined) delete process.env.YOUTUBE_CLIENT_SECRET; else process.env.YOUTUBE_CLIENT_SECRET = previous.secret;
+    if (previous.redirect === undefined) delete process.env.YOUTUBE_REDIRECT_URI; else process.env.YOUTUBE_REDIRECT_URI = previous.redirect;
   }
 });
 
