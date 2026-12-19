@@ -274,9 +274,7 @@
   generateElevenLabsButton.addEventListener('click', async () => {
     const active = getPlan();
     if (!active) return;
-    const narration = (active.sourceMode === 'script' && active.sourceScript)
-      ? active.sourceScript
-      : (active.scenes || []).map((scene) => scene.narration || '').filter(Boolean).join(' ').trim();
+    const narration = (active.scenes || []).map((scene) => scene.narration || '').filter(Boolean).join(' ').trim();
     if (!narration) {
       narrationStatus.textContent = 'Add narration to your script or scenes first.';
       return;
