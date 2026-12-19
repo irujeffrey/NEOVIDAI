@@ -64,6 +64,16 @@ mp4Link.rel = 'noreferrer';
 mp4Link.textContent = 'Open MP4 version →';
 mp4Link.hidden = true;
 cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
+const mp4DownloadLink = document.createElement('a');
+mp4DownloadLink.className = 'download-link';
+mp4DownloadLink.download = 'neovidai-video.mp4';
+mp4DownloadLink.textContent = 'Download MP4 ↓';
+mp4DownloadLink.hidden = true;
+mp4Link.insertAdjacentElement('afterend', mp4DownloadLink);
+
+function toDownloadUrl(url) {
+  return url ? url.replace('/video/upload/', '/video/upload/fl_attachment:neovidai-video/') : '';
+}
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
 const localMediaInput = document.querySelector('#localMedia');
@@ -229,6 +239,8 @@ function openSavedProject(id) {
   cloudinaryLink.hidden = !project.cloudinaryUrl;
   mp4Link.href = project.mp4Url || '';
   mp4Link.hidden = !project.mp4Url;
+  mp4DownloadLink.href = toDownloadUrl(project.mp4Url);
+  mp4DownloadLink.hidden = !project.mp4Url;
   youtubePublishPanel.hidden = !project.mp4Url;
   youtubeTitle.value = project.title || '';
   youtubeDescription.value = project.hook ? `${project.hook}\n\nCreated with NEOVIDAI.` : 'Created with NEOVIDAI.';
@@ -325,6 +337,7 @@ function markDraftStale() {
   uploadButton.hidden = true;
   cloudinaryLink.hidden = true;
   mp4Link.hidden = true;
+  mp4DownloadLink.hidden = true;
   youtubePublishPanel.hidden = true;
   youtubeVideoLink.hidden = true;
 }
@@ -845,6 +858,8 @@ uploadButton.addEventListener('click', async () => {
     cloudinaryLink.hidden = false;
     mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
     mp4Link.hidden = false;
+    mp4DownloadLink.href = toDownloadUrl(mp4Link.href);
+    mp4DownloadLink.hidden = false;
     currentPlan.cloudinaryUrl = data.secure_url;
     currentPlan.mp4Url = mp4Link.href;
     youtubeTitle.value = currentPlan.title || '';
