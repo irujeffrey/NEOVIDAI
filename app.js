@@ -57,6 +57,7 @@ function safeHttpsUrl(value) {
 }
 let toastTimer;
 let currentPlan = null;
+let publishingSaveQueue = Promise.resolve();
 let draftUrl = null;
 let draftBlob = null;
 
@@ -107,13 +108,17 @@ function savePublishingMetadata() {
   window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: next } }));
   publishStatus.textContent = 'Publishing details updated in this editor…';
   if (window.neovidaiSaveCurrentPlan) {
-    window.neovidaiSaveCurrentPlan(next).then((saved) => {
-      publishStatus.textContent = saved
-        ? 'Publishing details saved to your private project.'
-        : 'Publishing details are active here. Sign in to save them to your private workspace.';
-    }).catch((error) => {
-      publishStatus.textContent = 'Details updated, but saving failed: ' + error.message;
-    });
+    publishingSaveQueue = publishingSaveQueue
+      .catch(() => false)
+      .then(() => window.neovidaiSaveCurrentPlan(next))
+      .then((saved) => {
+        publishStatus.textContent = saved
+          ? 'Publishing details saved to your private project.'
+          : 'Publishing details are active here. Sign in to save them to your private workspace.';
+      })
+      .catch((error) => {
+        publishStatus.textContent = 'Details updated, but saving failed: ' + error.message;
+      });
   }
 }
 
@@ -202,7 +207,7 @@ async function loadProjects() {
         try {
           const response = await fetch('/api/projects?id=' + encodeURIComponent(project.id), { method: 'DELETE' });
           if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Could not delete project.'); }
-          if (currentProjectId === project.id) { currentProjectId = null; currentPlan = null; planPanel.hidden = true; }
+          if (currentProjectId === project.id) { currentProjectId = null; currentPlan = null; planPanel.hidden = true; renderPublishingPanel(null); }
           showToast('Project deleted.');
           await loadProjects();
         } catch (error) { showToast(error.message); removeButton.disabled = false; }
@@ -483,6 +488,7 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   currentProjectId = null;
   projectSavePromise = null;
   planPanel.hidden = true;
+  renderPublishingPanel(null);
   draftBlob = null;
   draftPreview.hidden = true;
   downloadLink.hidden = true;
