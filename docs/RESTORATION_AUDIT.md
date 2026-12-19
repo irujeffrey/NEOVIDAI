@@ -4,7 +4,7 @@ This document records the comparison between the original `backup/main-before-ne
 
 ## Restored from the original workflow
 
-- **YouTube connection and publishing:** OAuth start and callback routes, channel-status lookup, token refresh, and direct video upload are restored under `api/`. OAuth tokens are encrypted before being stored in an HttpOnly cookie. Publishing remains an explicit creator action and accepts a Cloudinary-hosted MP4 only.
+- **YouTube connection and publishing:** OAuth start and callback routes, channel-status lookup, token refresh, and direct video upload are restored under `api/`. OAuth tokens are encrypted before being stored in an HttpOnly cookie and bound to the NEOVIDAI creator account that authorised them. Publishing remains an explicit creator action and accepts a Cloudinary-hosted MP4 only.
 - **Topic or full-script creation:** the creation form again accepts either a topic or a complete supplied script. Script mode keeps the source script with the plan and divides it into scenes; topic mode supports Quick, Standard, Deep Dive, and Full detail levels with variable scene counts. Cloud project storage accepts up to 40 scenes so longer plans are not rejected.
 - **ElevenLabs voiceover:** the editor has an optional Generate ElevenLabs voiceover action. It only calls the provider when the creator clicks it. It requires a signed-in account and a configured ElevenLabs key/quota; local recording and audio upload remain available without that provider.
 - **Caption presets:** Clean, Bold, and Minimal caption styles are available again.
@@ -31,7 +31,7 @@ This document records the comparison between the original `backup/main-before-ne
 
 ## Configuration and limits
 
-- YouTube requires `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and a `YOUTUBE_REDIRECT_URI` that exactly matches the Google Cloud OAuth client configuration. For the hosted site, use `https://neovidai.vercel.app/api/auth/youtube/callback`.
+- YouTube requires a signed-in creator plus `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and a `YOUTUBE_REDIRECT_URI` that exactly matches the Google Cloud OAuth client configuration. Existing YouTube cookies created before creator-account binding may need to be reconnected once after deployment. For the hosted site, use `https://neovidai.vercel.app/api/auth/youtube/callback`.
 - Cloudinary upload requires the existing Cloudinary environment variables and a signed-in NEOVIDAI cloud account. The resulting MP4 link must be playable before publishing.
 - ElevenLabs requires a signed-in account and `ELEVENLABS_API_KEY`; provider quotas or charges are controlled by the provider. It is optional and never called automatically.
 - Pixabay live search requires its server-side API key and the account gate already present in the newer implementation.
