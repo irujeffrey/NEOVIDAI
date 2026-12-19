@@ -179,6 +179,46 @@ test('AI image generation refuses unauthenticated requests before contacting the
 
 
 
+
+test('YouTube OAuth callback rejects a different creator from the initiating session', async () => {
+  const previous = {
+    url: process.env.SUPABASE_URL,
+    key: process.env.SUPABASE_ANON_KEY,
+    clientId: process.env.YOUTUBE_CLIENT_ID,
+    clientSecret: process.env.YOUTUBE_CLIENT_SECRET,
+    redirect: process.env.YOUTUBE_REDIRECT_URI,
+    fetch: global.fetch
+  };
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+  process.env.YOUTUBE_CLIENT_ID = 'test-client';
+  process.env.YOUTUBE_CLIENT_SECRET = 'test-client-secret';
+  process.env.YOUTUBE_REDIRECT_URI = 'http://localhost:3000/api/auth/youtube/callback';
+  let googleCalls = 0;
+  global.fetch = async (url) => {
+    if (String(url).includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'creator-two' }), { status: 200 });
+    googleCalls++;
+    throw new Error('Google token exchange must not occur');
+  };
+  try {
+    const handler = require('../api/auth/youtube/callback');
+    const res = await invoke(handler, {
+      method: 'GET',
+      query: { code: 'oauth-code', state: 'state-value' },
+      headers: { cookie: 'neovidai_access=test-access; neovidai_youtube_state=state-value.creator-one' }
+    });
+    assert.equal(res.statusCode, 400);
+    assert.equal(googleCalls, 0);
+  } finally {
+    global.fetch = previous.fetch;
+    if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
+    if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+    if (previous.clientId === undefined) delete process.env.YOUTUBE_CLIENT_ID; else process.env.YOUTUBE_CLIENT_ID = previous.clientId;
+    if (previous.clientSecret === undefined) delete process.env.YOUTUBE_CLIENT_SECRET; else process.env.YOUTUBE_CLIENT_SECRET = previous.clientSecret;
+    if (previous.redirect === undefined) delete process.env.YOUTUBE_REDIRECT_URI; else process.env.YOUTUBE_REDIRECT_URI = previous.redirect;
+  }
+});
+
 test('YouTube cookie updates preserve Supabase session refresh cookies', () => {
   const youtube = require('../api/_youtube');
   const response = {
