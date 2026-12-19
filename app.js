@@ -609,6 +609,9 @@ authForm.addEventListener('submit', async (event) => {
     authForm.reset();
     await loadProjects();
     await refreshYouTubeStatus();
+    if (currentPlan && mediaSource.value.startsWith('AI-generated') && !(currentPlan.media || []).some((item) => item.generated)) {
+      loadMedia(currentPlan.title || '');
+    }
     showToast(currentPlan
       ? 'Welcome back. Cloud projects are loaded. Your open local project remains on this device until you edit and save it to cloud.'
       : 'Welcome back. Your cloud projects are loaded.');
