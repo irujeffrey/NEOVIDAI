@@ -1,0 +1,51 @@
+const { getUser, databaseRequest } = require('./_lib/supabase');
+
+module.exports = async function handler(req, res) {
+  try {
+    const session = await getUser(req, res);
+    if (!session) return res.status(401).json({ error: 'Sign in to access your projects.' });
+
+    if (req.method === 'GET') {
+      const projects = await databaseRequest(session, 'projects?select=id,title,format,status,plan,created_at,updated_at&order=updated_at.desc');
+      return res.status(200).json({ projects });
+    }
+
+    if (req.method === 'POST') {
+      const { title, format, plan, status = 'script_ready' } = req.body || {};
+      if (typeof title !== 'string' || !title.trim() || title.length > 180) {
+        return res.status(400).json({ error: 'Project title is required and must be 180 characters or fewer.' });
+      }
+      if (!['short', 'landscape', 'square'].includes(format)) return res.status(400).json({ error: 'Choose a supported video format.' });
+      if (!plan || typeof plan !== 'object' || !Array.isArray(plan.scenes)) return res.status(400).json({ error: 'A valid video plan is required.' });
+      const rows = await databaseRequest(session, 'projects', {
+        method: 'POST',
+        body: { title: title.trim(), format, plan, status },
+        prefer: 'return=representation'
+      });
+      return res.status(201).json({ project: rows?.[0] || null });
+    }
+
+    if (req.method === 'PATCH' || req.method === 'DELETE') {
+      const id = new URL(req.url, 'http://localhost').searchParams.get('id');
+      if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'A valid project ID is required.' });
+      if (req.method === 'DELETE') {
+        await databaseRequest(session, `projects?id=eq.${id}`, { method: 'DELETE', prefer: 'return=minimal' });
+        return res.status(204).end();
+      }
+      const updates = {};
+      if (typeof req.body?.title === 'string' && req.body.title.trim() && req.body.title.length <= 180) updates.title = req.body.title.trim();
+      if (['short', 'landscape', 'square'].includes(req.body?.format)) updates.format = req.body.format;
+      if (['script_ready', 'rendered', 'published', 'archived'].includes(req.body?.status)) updates.status = req.body.status;
+      if (req.body?.plan && typeof req.body.plan === 'object') updates.plan = req.body.plan;
+      if (!Object.keys(updates).length) return res.status(400).json({ error: 'No valid project changes were supplied.' });
+      updates.updated_at = new Date().toISOString();
+      const rows = await databaseRequest(session, `projects?id=eq.${id}`, { method: 'PATCH', body: updates });
+      return res.status(200).json({ project: rows?.[0] || null });
+    }
+
+    res.setHeader('Allow', 'GET, POST, PATCH, DELETE');
+    return res.status(405).json({ error: 'Method not allowed.' });
+  } catch (error) {
+    return res.status(503).json({ error: error.message || 'Project service unavailable.' });
+  }
+};
