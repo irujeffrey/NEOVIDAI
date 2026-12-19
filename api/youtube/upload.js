@@ -3,7 +3,7 @@ const { getAccessToken } = require('../_youtube');
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
   try {
-    const auth = await getAccessToken(req);
+    const auth = await getAccessToken(req, res);
     if (!auth.accessToken) return res.status(401).json({ error: 'Connect YouTube before publishing.' });
     const { videoUrl, title, description, privacyStatus = 'private', tags = [] } = req.body || {};
     if (!videoUrl || !title) return res.status(400).json({ error: 'A saved video and title are required.' });
