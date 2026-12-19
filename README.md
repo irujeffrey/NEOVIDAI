@@ -31,8 +31,8 @@ node server.js
 
 Open `http://localhost:3000`. The YouTube callback is `/api/auth/youtube/callback`.
 
-Vercel also needs `PIXABAY_API_KEY`, `ELEVENLABS_API_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. `ELEVENLABS_VOICE_ID` is optional; the default voice is ElevenLabs' George voice.
+Vercel also needs `PIXABAY_API_KEY`, `ELEVENLABS_API_KEY`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`. `ELEVENLABS_VOICE_ID` is optional; the default voice is ElevenLabs' George voice. AI-generated visuals use Cloudflare Workers AI with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`.
 
 ## Vercel deployment
 
-Import this GitHub repository into Vercel and add `GEMINI_API_KEY` under Project Settings → Environment Variables. Every push to `main` will then deploy the website automatically. The production topic-generation endpoint is `api/generate.js`.
+Import this GitHub repository into Vercel and add `GEMINI_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, and `CLOUDFLARE_API_TOKEN` under Project Settings → Environment Variables. Every push to `main` will then deploy the website automatically. The production topic-generation endpoint is `api/generate.js`; scene image generation is `api/generate-image.js`.
