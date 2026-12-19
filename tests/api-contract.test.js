@@ -43,8 +43,29 @@ test('generate returns a structured demo plan when Gemini is not configured', as
     });
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.status, 'demo');
-    assert.equal(res.body.scenes.length, 4);
+    assert.equal(res.body.scenes.length, 6);
     assert.equal(typeof res.body.scenes[0].narration, 'string');
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  }
+});
+
+
+test('generate supports full-script input and preserves the supplied wording in demo mode', async () => {
+  const previous = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    const handler = require('../api/generate');
+    const script = 'First sentence. Second sentence. Third sentence.';
+    const res = await invoke(handler, {
+      method: 'POST',
+      body: { inputMode: 'script', script, detailLevel: 'quick', format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.sourceMode, 'script');
+    assert.equal(res.body.sourceScript, script);
+    assert.equal(res.body.scenes.map((scene) => scene.narration).join(' '), script);
   } finally {
     if (previous === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = previous;
