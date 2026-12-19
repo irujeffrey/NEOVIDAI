@@ -1,0 +1,73 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+function invoke(handler, req) {
+  return new Promise((resolve, reject) => {
+    const res = {
+      statusCode: 200,
+      headers: {},
+      status(code) { this.statusCode = code; return this; },
+      setHeader(name, value) { this.headers[name] = value; },
+      json(body) { this.body = body; resolve(this); return this; },
+      send(body) { this.body = body; resolve(this); return this; }
+    };
+    Promise.resolve(handler(req, res)).catch(reject);
+  });
+}
+
+test('generate rejects unsupported methods', async () => {
+  const handler = require('../api/generate');
+  const res = await invoke(handler, { method: 'GET' });
+  assert.equal(res.statusCode, 405);
+});
+
+test('generate rejects missing and oversized topics', async () => {
+  const handler = require('../api/generate');
+  const missing = await invoke(handler, { method: 'POST', body: {} });
+  assert.equal(missing.statusCode, 400);
+  const oversized = await invoke(handler, {
+    method: 'POST',
+    body: { topic: 'x'.repeat(501), format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
+  });
+  assert.equal(oversized.statusCode, 400);
+});
+
+test('generate returns a structured demo plan when Gemini is not configured', async () => {
+  const previous = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    const handler = require('../api/generate');
+    const res = await invoke(handler, {
+      method: 'POST',
+      body: { topic: 'The deep ocean', format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.status, 'demo');
+    assert.equal(res.body.scenes.length, 4);
+    assert.equal(typeof res.body.scenes[0].narration, 'string');
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  }
+});
+
+test('voice endpoint rejects unsupported methods and reports missing configuration', async () => {
+  const handler = require('../api/voice');
+  const wrongMethod = await invoke(handler, { method: 'GET' });
+  assert.equal(wrongMethod.statusCode, 405);
+  const previous = process.env.ELEVENLABS_API_KEY;
+  delete process.env.ELEVENLABS_API_KEY;
+  try {
+    const missingConfig = await invoke(handler, { method: 'POST', body: { text: 'Hello' } });
+    assert.equal(missingConfig.statusCode, 503);
+  } finally {
+    if (previous === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = previous;
+  }
+});
+
+test('media endpoint requires a search query', async () => {
+  const handler = require('../api/media');
+  const res = await invoke(handler, { method: 'GET', url: '/api/media' });
+  assert.equal(res.statusCode, 400);
+});
