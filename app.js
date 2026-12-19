@@ -51,6 +51,94 @@ const publishStatus = document.querySelector('#publishStatus');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 
+let localProjectDbPromise = null;
+function openLocalProjectDb() {
+  if (!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support local project storage.'));
+  if (!localProjectDbPromise) {
+    localProjectDbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open('neovidai-personal-workspace', 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Could not open local project storage.'));
+    });
+  }
+  return localProjectDbPromise;
+}
+
+async function getLocalProjects() {
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('projects', 'readonly').objectStore('projects').getAll();
+    request.onsuccess = () => resolve((request.result || []).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))));
+    request.onerror = () => reject(request.error || new Error('Could not load local projects.'));
+  });
+}
+
+async function getLocalProject(id) {
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('projects', 'readonly').objectStore('projects').get(id);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error('Could not find the local project.'));
+  });
+}
+
+async function putLocalProject(project) {
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('projects', 'readwrite');
+    transaction.objectStore('projects').put(project);
+    transaction.oncomplete = () => resolve(project);
+    transaction.onerror = () => reject(transaction.error || new Error('Could not save the local project.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Local project save was cancelled.'));
+  });
+}
+
+async function deleteLocalProject(id) {
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('projects', 'readwrite');
+    transaction.objectStore('projects').delete(id);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not delete the local project.'));
+  });
+}
+
+function makeSafeProjectPlan(plan) {
+  const safePlan = { ...plan };
+  delete safePlan.media;
+  delete safePlan.voiceoverAudio;
+  if (Array.isArray(safePlan.scenes)) {
+    safePlan.scenes = safePlan.scenes.map((scene) => {
+      const safeScene = { ...scene };
+      delete safeScene.mediaIndex;
+      return safeScene;
+    });
+  }
+  return safePlan;
+}
+
+async function saveLocalProject(plan, title) {
+  const existing = currentProjectId ? await getLocalProject(currentProjectId) : null;
+  const now = new Date().toISOString();
+  const project = {
+    id: existing?.id || (crypto.randomUUID ? crypto.randomUUID() : 'local-' + Date.now() + '-' + Math.random().toString(16).slice(2)),
+    title: (title || plan.title || 'Untitled project').slice(0, 180),
+    format: format.value,
+    status: 'script_ready',
+    plan: makeSafeProjectPlan(plan),
+    created_at: existing?.created_at || now,
+    updated_at: now
+  };
+  await putLocalProject(project);
+  currentProjectId = project.id;
+  await loadProjects();
+  return project;
+}
+
 function safeHttpsUrl(value) {
   try { const parsed = new URL(value); return parsed.protocol === 'https:' ? parsed.href : ''; }
   catch { return ''; }
@@ -172,9 +260,14 @@ function updateAccount(user) {
 
 async function loadProjects() {
   try {
-    const response = await fetch('/api/projects');
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Could not load projects.');
+    let data;
+    if (currentUser) {
+      const response = await fetch('/api/projects');
+      data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load projects.');
+    } else {
+      data = { projects: await getLocalProjects() };
+    }
     projectList.replaceChildren();
     const header = document.createElement('div');
     header.className = 'table-row table-head';
@@ -205,8 +298,12 @@ async function loadProjects() {
         if (!window.confirm('Delete "' + project.title + '" permanently from your private workspace?')) return;
         removeButton.disabled = true;
         try {
-          const response = await fetch('/api/projects?id=' + encodeURIComponent(project.id), { method: 'DELETE' });
-          if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Could not delete project.'); }
+          if (currentUser) {
+            const response = await fetch('/api/projects?id=' + encodeURIComponent(project.id), { method: 'DELETE' });
+            if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || 'Could not delete project.'); }
+          } else {
+            await deleteLocalProject(project.id);
+          }
           if (currentProjectId === project.id) { currentProjectId = null; currentPlan = null; planPanel.hidden = true; renderPublishingPanel(null); }
           showToast('Project deleted.');
           await loadProjects();
@@ -256,7 +353,7 @@ async function loadProjects() {
     projectList.replaceChildren();
     const empty = document.createElement('div');
     empty.className = 'table-row project-empty';
-    empty.textContent = currentUser ? error.message : 'Sign in to load your saved projects.';
+    empty.textContent = currentUser ? error.message : 'Local workspace unavailable: ' + error.message;
     projectList.append(empty);
   }
 }
@@ -268,8 +365,7 @@ async function checkAccount() {
     updateAccount(data.authenticated ? data.user : null);
     if (data.authenticated) await loadProjects();
     else {
-      const empty = projectList.querySelector('.project-empty');
-      if (empty) empty.textContent = 'Sign in to load your saved projects.';
+      await loadProjects();
     }
   } catch {
     updateAccount(null);
@@ -277,7 +373,10 @@ async function checkAccount() {
 }
 
 async function saveProject(plan, title) {
-  if (!currentUser) return;
+  if (!currentUser) {
+    await saveLocalProject(plan, title);
+    return;
+  }
   const response = await fetch('/api/projects', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -291,12 +390,12 @@ async function saveProject(plan, title) {
 
 
 window.neovidaiSaveCurrentPlan = async (plan) => {
-  if (!currentUser) return false;
-  const safePlan = { ...plan };
-  delete safePlan.media; // Blob URLs are session-local and must never be persisted.
-  delete safePlan.voiceoverAudio; // Local narration uploads must be re-added after reopening a project.
-  if (Array.isArray(safePlan.scenes)) safePlan.scenes = safePlan.scenes.map(scene => { const safeScene = { ...scene }; delete safeScene.mediaIndex; return safeScene; }); // Scene-to-file assignments are also session-local.
+  const safePlan = makeSafeProjectPlan(plan);
   if (projectSavePromise) await projectSavePromise;
+  if (!currentUser) {
+    await saveLocalProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
+    return true;
+  }
   if (!currentProjectId) {
     await saveProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
     return Boolean(currentProjectId);
