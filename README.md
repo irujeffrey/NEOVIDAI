@@ -77,8 +77,8 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 ### Present in the code
 - Gemini plan generation, plus a demo fallback when the API key is absent.
 - Pixabay stock-media search.
-- ElevenLabs narration endpoint.
-- Browser-side WebM draft rendering with narration and generated ambient tones.
+- Optional ElevenLabs endpoint remains in the API but is not called by the zero-cost creator workflow.
+- Browser-side WebM draft rendering with generated ambient tones; device speech preview is separate and is not embedded in the video.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
 - Local YouTube OAuth authorization flow.
 - Responsive creator-studio layout and API contract tests.
