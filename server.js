@@ -98,7 +98,7 @@ async function generateImage(input) {
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
-    body: JSON.stringify({ prompt: `${input.prompt} Composition aspect ratio ${input.aspectRatio || '9:16'}.`, seed: Math.floor(Math.random() * 2147483647) })
+    body: JSON.stringify({ prompt: `${input.prompt} Composition aspect ratio ${input.aspectRatio || '9:16'}.` })
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.errors?.[0]?.message || 'Cloudflare image generation failed.');

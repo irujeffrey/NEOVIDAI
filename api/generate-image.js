@@ -7,7 +7,7 @@ module.exports = async function handler(req, res) {
     const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
-      body: JSON.stringify({ prompt: `${prompt} Composition aspect ratio ${aspectRatio || '9:16'}.`, seed: Math.floor(Math.random() * 2147483647) })
+      body: JSON.stringify({ prompt: `${prompt} Composition aspect ratio ${aspectRatio || '9:16'}.` })
     });
     const data = await response.json();
     if (!response.ok) return res.status(502).json({ error: data.errors?.[0]?.message || 'Cloudflare image generation failed.' });
