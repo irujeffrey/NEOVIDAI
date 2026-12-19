@@ -306,7 +306,6 @@ async function loadMedia(query) {
 document.querySelector('#newProjectButton').addEventListener('click', () => {
   topic.value = '';
   updatePreview();
-checkAccount();
   topic.focus();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
@@ -534,3 +533,4 @@ uploadButton.addEventListener('click', async () => {
 });
 
 updatePreview();
+checkAccount();
