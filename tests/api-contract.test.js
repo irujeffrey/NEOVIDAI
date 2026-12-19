@@ -29,7 +29,7 @@ test('generate rejects missing and oversized topics', async () => {
     method: 'POST',
     body: { topic: 'x'.repeat(801), format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
   });
-  assert.equal(oversized.statusCode, 400);
+  assert.equal(oversized.statusCode, 413);
 });
 
 test('generate returns a structured demo plan when Gemini is not configured', async () => {
