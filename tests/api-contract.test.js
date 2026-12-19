@@ -72,6 +72,27 @@ test('generate supports full-script input and preserves the supplied wording in 
   }
 });
 
+
+test('script demo planner splits long unpunctuated paragraphs without dropping words', async () => {
+  const previous = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    const handler = require('../api/generate');
+    const script = Array.from({ length: 320 }, (_, index) => 'word' + index).join(' ');
+    const res = await invoke(handler, {
+      method: 'POST',
+      body: { inputMode: 'script', script, detailLevel: 'deep', format: 'landscape', voice: 'Narrator', mediaSource: 'Stock' }
+    });
+    assert.equal(res.statusCode, 200);
+    assert.ok(res.body.scenes.length > 1);
+    assert.ok(res.body.scenes.length <= 40);
+    assert.equal(res.body.scenes.map((scene) => scene.narration).join(' '), script);
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  }
+});
+
 test('voice endpoint rejects unsupported methods and reports missing configuration', async () => {
   const handler = require('../api/voice');
   const wrongMethod = await invoke(handler, { method: 'GET' });
