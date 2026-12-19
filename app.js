@@ -369,6 +369,7 @@ async function checkAccount() {
     }
   } catch {
     updateAccount(null);
+    await loadProjects();
   }
 }
 
