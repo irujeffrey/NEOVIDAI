@@ -514,6 +514,7 @@ function buildCaptionSegments(text, durationSeconds) {
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const audioContext = new AudioContext();
+  await audioContext.resume();
   const audioDestination = audioContext.createMediaStreamDestination();
   const scenes = plan.scenes || [];
   const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(30, Number(scene.durationSeconds) || 5)));
