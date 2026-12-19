@@ -128,6 +128,7 @@ function renderSceneEditor(scenes) {
         const field = input.dataset.sceneField;
         currentPlan.scenes[index][field] = field === 'duration' ? Math.max(1, Number(input.value) || 1) : field === 'media' ? Number(input.value) : input.value;
         saveProject(currentPlan.status || 'Plan ready');
+        markDraftStale();
       });
     });
     article.append(number, fields);
@@ -142,6 +143,15 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
 }
 
+function markDraftStale() {
+  if (!draftBlob) return;
+  renderButton.disabled = false;
+  renderButton.textContent = '↻ Re-render updated draft';
+  uploadButton.hidden = true;
+  cloudinaryLink.hidden = true;
+  mp4Link.hidden = true;
+}
+
 function updatePreview() {
   previewFormat.textContent = formatLabels[format.value];
   const value = topic.value.trim();
@@ -154,11 +164,15 @@ function updatePreview() {
 }
 
 topic.addEventListener('input', updatePreview);
-format.addEventListener('change', updatePreview);
+format.addEventListener('change', () => {
+  updatePreview();
+  markDraftStale();
+});
 captionStyle.addEventListener('change', () => {
   if (currentPlan) {
     currentPlan.captionStyle = captionStyle.value;
     saveProject(currentPlan.status || 'Plan ready');
+    markDraftStale();
   }
 });
 
@@ -439,7 +453,8 @@ renderButton.addEventListener('click', async () => {
     downloadLink.hidden = false;
     uploadButton.hidden = false;
     saveProject('Rendered');
-    renderButton.textContent = '✓ Draft rendered';
+    renderButton.disabled = false;
+    renderButton.textContent = '✓ Draft rendered · Render again';
     showToast('Visual video draft rendered and ready to download.');
   } catch (error) {
     renderButton.disabled = false;
@@ -472,6 +487,7 @@ uploadButton.addEventListener('click', async () => {
     currentPlan.cloudinaryUrl = data.secure_url;
     currentPlan.mp4Url = mp4Link.href;
     uploadButton.textContent = '✓ Saved to Cloudinary';
+    uploadButton.disabled = false;
     saveProject('Saved to Cloudinary');
     showToast('Video saved. Your MP4 version is ready from the link below.');
   } catch (error) {
