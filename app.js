@@ -61,6 +61,11 @@ const publishDescription = document.querySelector('#publishDescription');
 const publishHashtags = document.querySelector('#publishHashtags');
 const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
+const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
+const youtubePrivacy = document.querySelector('#youtubePrivacy');
+const publishYoutubeButton = document.querySelector('#publishYoutubeButton');
+const youtubeVideoLink = document.querySelector('#youtubeVideoLink');
+let youtubeConnected = false;
 const exportLocalBackupButton = document.querySelector('#exportLocalBackup');
 const importLocalBackupButton = document.querySelector('#importLocalBackupButton');
 const importLocalBackupFile = document.querySelector('#importLocalBackupFile');
@@ -219,6 +224,11 @@ function renderPublishingPanel(plan) {
   publishHashtags.value = metadata.hashtags;
   downloadPublishPack.disabled = false;
   publishStatus.textContent = 'Publishing details are ready to edit. Download a package when you are satisfied.';
+  if (publishYoutubeButton) publishYoutubeButton.disabled = !youtubeConnected || !(plan?.mp4Url || currentPlan?.mp4Url);
+  if (youtubeVideoLink) {
+    youtubeVideoLink.href = plan?.youtubeUrl || currentPlan?.youtubeUrl || '';
+    youtubeVideoLink.hidden = !(plan?.youtubeUrl || currentPlan?.youtubeUrl);
+  }
 }
 
 function savePublishingMetadata() {
@@ -796,11 +806,85 @@ document.querySelector('#newProjectButton').addEventListener('click', async () =
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-youtubeButton.addEventListener('click', () => {
-  showToast('YouTube publishing is not ready yet. Secure channel connection and video upload are the next publishing milestone.');
+async function refreshYouTubeStatus() {
+  try {
+    const response = await fetch('/api/youtube/status');
+    const status = await response.json();
+    youtubeConnected = Boolean(response.ok && status.connected);
+    if (youtubeConnected) {
+      youtubeChannelStatus.textContent = 'Connected: ' + (status.channel?.title || 'YouTube channel');
+      youtubeButton.textContent = '✓ YouTube connected';
+    } else {
+      youtubeChannelStatus.textContent = status.error || 'YouTube is not connected.';
+      youtubeButton.textContent = '↗ Connect YouTube';
+    }
+  } catch {
+    youtubeConnected = false;
+    youtubeChannelStatus.textContent = 'YouTube connection could not be checked.';
+    youtubeButton.textContent = '↗ Connect YouTube';
+  }
+  const active = window.neovidaiPlan || currentPlan;
+  if (publishYoutubeButton) publishYoutubeButton.disabled = !youtubeConnected || !(active?.mp4Url);
+}
+
+youtubeButton.addEventListener('click', async () => {
+  try {
+    const response = await fetch('/api/youtube/status');
+    const status = await response.json();
+    if (response.ok && status.connected) {
+      await refreshYouTubeStatus();
+      showToast('Your YouTube channel is already connected.');
+      return;
+    }
+    window.location.href = '/api/auth/youtube';
+  } catch {
+    showToast('Could not reach the YouTube connection service.');
+  }
 });
 
-if (new URLSearchParams(window.location.search).get('youtube') === 'connected') showToast('YouTube connected successfully.');
+publishYoutubeButton?.addEventListener('click', async () => {
+  const active = window.neovidaiPlan || currentPlan;
+  if (!active?.mp4Url) {
+    showToast('Render your video and save it to Cloudinary before publishing.');
+    return;
+  }
+  publishYoutubeButton.disabled = true;
+  publishYoutubeButton.textContent = 'Publishing…';
+  youtubeChannelStatus.textContent = 'Uploading your video to YouTube. Keep this page open.';
+  try {
+    const response = await fetch('/api/youtube/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        videoUrl: active.mp4Url,
+        title: publishTitle.value.trim() || active.title || 'NEOVIDAI video',
+        description: [publishDescription.value.trim(), publishHashtags.value.trim()].filter(Boolean).join('\n\n'),
+        privacyStatus: youtubePrivacy.value
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
+    currentPlan = { ...active, youtubeUrl: data.url, youtubeVideoId: data.id };
+    window.neovidaiPlan = currentPlan;
+    if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
+    youtubeVideoLink.href = data.url;
+    youtubeVideoLink.hidden = !data.url;
+    youtubeChannelStatus.textContent = 'Published: ' + (data.title || currentPlan.title);
+    showToast('Your video has been published to YouTube.');
+  } catch (error) {
+    youtubeChannelStatus.textContent = error.message;
+    showToast(error.message);
+  } finally {
+    publishYoutubeButton.textContent = '↗ Publish rendered video to YouTube';
+    publishYoutubeButton.disabled = !youtubeConnected || !(currentPlan?.mp4Url);
+  }
+});
+
+if (new URLSearchParams(window.location.search).get('youtube') === 'connected') {
+  showToast('YouTube connected successfully.');
+  window.history.replaceState({}, document.title, window.location.pathname);
+}
+refreshYouTubeStatus();
 
 function wrapCanvasText(ctx, text, maxWidth) {
   const words = text.split(' ');
@@ -1178,6 +1262,10 @@ uploadButton.addEventListener('click', async () => {
     }
     mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
     mp4Link.hidden = false;
+    currentPlan = { ...(window.neovidaiPlan || currentPlan), cloudinaryUrl: data.secure_url, mp4Url: mp4Link.href };
+    window.neovidaiPlan = currentPlan;
+    if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
+    if (publishYoutubeButton) publishYoutubeButton.disabled = !youtubeConnected;
     uploadButton.textContent = '✓ Saved to Cloudinary';
     showToast('Video uploaded. An MP4 conversion link was created; verify playback before publishing.');
   } catch (error) {
