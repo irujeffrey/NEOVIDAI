@@ -963,13 +963,13 @@ function loadRenderMedia(item) {
   });
 }
 
-function drawCoverMedia(ctx, media, width, height, offset = 0) {
+function drawCoverMedia(ctx, media, width, height, offset = 0, zoom = 0) {
   if (!media?.source) return false;
   const source = media.source;
   const sourceWidth = source.videoWidth || source.naturalWidth || source.width;
   const sourceHeight = source.videoHeight || source.naturalHeight || source.height;
   if (!sourceWidth || !sourceHeight) return false;
-  const scale = Math.max(width / sourceWidth, height / sourceHeight);
+  const scale = Math.max(width / sourceWidth, height / sourceHeight) * (1 + Math.max(0, Math.min(0.12, zoom)));
   const drawWidth = sourceWidth * scale;
   const drawHeight = sourceHeight * scale;
   const x = (width - drawWidth) / 2 + offset;
@@ -1146,7 +1146,10 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       if (sceneMedia[index]) {
         ctx.save();
         ctx.globalAlpha = 0.78;
-        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, Math.sin(progress * Math.PI) * -18);
+        const motionStyle = plan.motionStyle || 'zoom';
+        const motionOffset = motionStyle === 'pan-left' ? -progress * 64 : motionStyle === 'pan-right' ? progress * 64 : 0;
+        const motionZoom = motionStyle === 'zoom' ? progress * 0.055 : 0;
+        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, motionOffset, motionZoom);
         ctx.restore();
         const imageShade = ctx.createLinearGradient(0, 0, 0, canvas.height);
         imageShade.addColorStop(0, 'rgba(10, 8, 12, .34)');
@@ -1168,9 +1171,11 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       if (plan.captionEnabled !== false && captionSegments.length) {
         const activeCaption = captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end)
           || captionSegments[captionSegments.length - 1];
-        const captionFontSize = Math.max(18, Math.round(canvas.width * 0.029));
+        const captionStyle = ['clean', 'bold', 'minimal'].includes(plan.captionStyle) ? plan.captionStyle : 'clean';
+        const captionScale = captionStyle === 'bold' ? 0.035 : captionStyle === 'minimal' ? 0.024 : 0.029;
+        const captionFontSize = Math.max(18, Math.round(canvas.width * captionScale));
         ctx.save();
-        ctx.font = `700 ${captionFontSize}px Arial`;
+        ctx.font = `${captionStyle === 'minimal' ? 600 : 800} ${captionFontSize}px Arial`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         const captionLines = wrapCanvasText(ctx, activeCaption.text, canvas.width * 0.82).slice(0, 2);
@@ -1179,21 +1184,34 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
         const boxHeight = captionLines.length * lineHeight + captionFontSize * 0.8;
         const boxX = (canvas.width - boxWidth) / 2;
         const boxY = canvas.height * 0.75;
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.76)';
-        ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
-        ctx.fillStyle = '#ffffff';
+        if (captionStyle !== 'minimal') {
+          ctx.fillStyle = captionStyle === 'bold' ? 'rgba(255, 112, 70, 0.94)' : 'rgba(0, 0, 0, 0.76)';
+          ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
+        } else {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+          ctx.shadowBlur = Math.max(5, captionFontSize * 0.28);
+        }
+        ctx.fillStyle = captionStyle === 'bold' ? '#17100e' : '#ffffff';
         captionLines.forEach((line, lineIndex) => ctx.fillText(line, canvas.width / 2, boxY + captionFontSize * 0.4 + lineHeight * (lineIndex + 0.5)));
         ctx.restore();
       }
       const progressY = canvas.height * .87;
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((elapsedBeforeScene + progress * sceneDurations[index]) / totalDuration), 3);
       ctx.fillStyle = '#aaa5aa'; ctx.font = `400 ${Math.round(canvas.width * .022)}px monospace`; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, margin, canvas.height * .915);
-      if (index > 0 && scene.transition === 'dissolve') {
+      if (index > 0 && ['dissolve', 'fade', 'slide'].includes(scene.transition)) {
         const transitionMs = Math.max(200, Math.min(2000, (Number(scene.transitionDurationSeconds) || 0.7) * 1000));
         const transitionProgress = Math.min((performance.now() - started) / transitionMs, 1);
         if (transitionProgress < 1) {
-          ctx.save(); ctx.globalAlpha = 1 - transitionProgress;
-          ctx.drawImage(previousFrame, 0, 0, canvas.width, canvas.height);
+          ctx.save();
+          if (scene.transition === 'dissolve') {
+            ctx.globalAlpha = 1 - transitionProgress;
+            ctx.drawImage(previousFrame, 0, 0, canvas.width, canvas.height);
+          } else if (scene.transition === 'fade') {
+            ctx.fillStyle = `rgba(0, 0, 0, ${1 - transitionProgress})`;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          } else {
+            ctx.drawImage(previousFrame, -transitionProgress * canvas.width, 0, canvas.width, canvas.height);
+          }
           ctx.restore();
         }
       }
