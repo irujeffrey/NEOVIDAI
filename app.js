@@ -436,7 +436,7 @@ function loadRenderMedia(item) {
     const video = document.createElement('video');
     video.crossOrigin = 'anonymous';
     video.muted = true;
-    video.loop = true;
+    video.loop = false;
     video.playsInline = true;
     video.preload = 'auto';
     video.onloadeddata = () => {
@@ -522,6 +522,29 @@ async function renderVisualDraft(plan) {
   const previousFrameContext = previousFrame.getContext('2d');
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
+    const activeMedia = sceneMedia[index];
+    let videoTrimStart = 0;
+    let videoTrimEnd = 0;
+    if (activeMedia?.kind === 'video') {
+      const video = activeMedia.source;
+      const sourceDuration = Number.isFinite(video.duration) ? video.duration : 0;
+      videoTrimStart = Math.max(0, Math.min(Number(scene.mediaTrimStartSeconds) || 0, Math.max(0, sourceDuration - 0.1)));
+      const requestedEnd = Number(scene.mediaTrimEndSeconds) || 0;
+      videoTrimEnd = requestedEnd > videoTrimStart
+        ? Math.min(requestedEnd, sourceDuration || requestedEnd)
+        : sourceDuration;
+      if (!videoTrimEnd || videoTrimEnd <= videoTrimStart) videoTrimEnd = sourceDuration || videoTrimStart + 1;
+      video.pause();
+      try {
+        video.currentTime = videoTrimStart;
+        await new Promise((resolve) => {
+          const done = () => { video.removeEventListener('seeked', done); resolve(); };
+          video.addEventListener('seeked', done, { once: true });
+          window.setTimeout(done, 900);
+        });
+      } catch {}
+      video.play().catch(() => {});
+    }
     const sceneLength = sceneDurations[index] * 1000;
     const started = performance.now();
     while (performance.now() - started < sceneLength) {
@@ -531,6 +554,9 @@ async function renderVisualDraft(plan) {
       gradient.addColorStop(0, `hsl(${hue}, 35%, 13%)`);
       gradient.addColorStop(1, `hsl(${(hue + 45) % 360}, 42%, 24%)`);
       ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (activeMedia?.kind === 'video' && videoTrimEnd > videoTrimStart && activeMedia.source.currentTime >= videoTrimEnd - 0.04) {
+        try { activeMedia.source.currentTime = videoTrimStart; activeMedia.source.play().catch(() => {}); } catch {}
+      }
       if (sceneMedia[index]) {
         ctx.save();
         ctx.globalAlpha = 0.78;
