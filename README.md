@@ -4,7 +4,7 @@ NEOVIDAI is an AI-assisted video creation workspace. This repository contains th
 
 ## Current architecture
 
-- `index.html`, `styles.css`, `app.js`, `free-editor.js` — browser-based creator studio and zero-cost scene editor.
+- `index.html`, `styles.css`, `app.js`, `free-editor.js` — browser-based creator studio, local-first project workspace, and zero-cost scene editor.
 - `api/generate.js` — Gemini-powered script and scene-plan generation, with a clearly labelled demo fallback.
 - `api/media.js` — Pixabay stock image/video search.
 - `api/voice.js` — ElevenLabs narration generation.
@@ -78,16 +78,18 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Gemini plan generation, plus a demo fallback when the API key is absent.
 - Pixabay stock-media search.
 - Optional ElevenLabs endpoint remains in the API but is not called by the zero-cost creator workflow.
-- Browser-side WebM draft rendering with generated ambient tones; device speech preview is separate and is not embedded in the video.
+- Browser-side WebM draft rendering with generated ambient tones, adjustable soundtrack volume/mute, uploaded local narration audio mixed into the export, and optional burned-in estimated-timing captions. Device speech preview remains separate and is not embedded in the video.
+- Local IndexedDB project storage works without a Supabase account; cloud project storage is optional and requires the user's own Supabase setup. Local uploads and narration audio must be re-added after reopening a project.
+- Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. This does not publish to social accounts.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
 - Local YouTube OAuth authorization flow.
 - Responsive creator-studio layout and API contract tests.
 
 ### Not yet complete
 - Public SaaS registration, onboarding, billing, team workspaces, and account recovery.
-- Full multitrack editing timeline, clip-level trimming, transitions, and reusable brand kits. The current free editor supports scene text edits, scene ordering, scene addition/removal, device speech preview, and script/subtitle downloads.
+- Full multitrack editing timeline, audio waveform editing, precision voiceover synchronization, reusable brand kits, and frame-accurate caption timing. The current free editor supports scene text edits, scene ordering, scene addition/removal, per-scene video in/out points, cut/cross-dissolve transitions, local image/video uploads, a local narration audio track, ambient soundtrack controls, estimated-timing burned-in captions, and script/subtitle downloads.
 - AI-generated video/image provider integration.
-- User media uploads and a searchable asset library.
+- A searchable, persistent cloud asset library; current user media and narration uploads are local to the browser session.
 - Reliable cross-browser MP4 export; current browser render produces WebM. The current subtitle export uses estimated timing and needs final synchronization against the rendered video.
 - End-to-end YouTube video publishing, scheduling, metadata, thumbnail, and status tracking.
 - Facebook Pages connection and publishing.
