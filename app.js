@@ -60,6 +60,9 @@ cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
 const localMediaInput = document.querySelector('#localMedia');
+const exportProjectsButton = document.querySelector('#exportProjectsButton');
+const importProjectsButton = document.querySelector('#importProjectsButton');
+const projectImportInput = document.querySelector('#projectImportInput');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 const voiceProfiles = {
@@ -86,6 +89,22 @@ function getSavedProjects() {
 
 function saveProjects(projects) {
   localStorage.setItem(projectStorageKey, JSON.stringify(projects.slice(0, 20)));
+}
+
+function projectBackup(project) {
+  return {
+    ...project,
+    media: (project.media || []).filter((item) => !item.local && !item.generated).map((item) => ({ type: item.type, preview: item.preview, url: item.url, page: item.page, author: item.author }))
+  };
+}
+
+function downloadTextFile(filename, content, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function saveProject(status = 'Plan ready') {
@@ -117,6 +136,35 @@ function renderSavedProjects() {
     projectList.appendChild(row);
   });
 }
+
+exportProjectsButton.addEventListener('click', () => {
+  const projects = getSavedProjects().map(projectBackup);
+  if (!projects.length) return showToast('There are no saved projects to export yet.');
+  downloadTextFile(`neovidai-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ app: 'NEOVIDAI', version: 1, exportedAt: new Date().toISOString(), projects }, null, 2));
+  showToast(`${projects.length} project${projects.length === 1 ? '' : 's'} exported.`);
+});
+
+importProjectsButton.addEventListener('click', () => projectImportInput.click());
+projectImportInput.addEventListener('change', async () => {
+  const file = projectImportInput.files?.[0];
+  projectImportInput.value = '';
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) return showToast('That backup is too large to import.');
+  try {
+    const data = JSON.parse(await file.text());
+    const imported = Array.isArray(data) ? data : data.projects;
+    if (!Array.isArray(imported) || !imported.length) throw new Error('The backup contains no projects.');
+    const valid = imported.filter((project) => project && typeof project === 'object' && Array.isArray(project.scenes) && project.scenes.length && (project.title || project.topic)).map((project) => ({ ...projectBackup(project), id: project.id || crypto.randomUUID(), updatedAt: project.updatedAt || new Date().toISOString(), status: project.status || 'Plan ready' }));
+    if (!valid.length) throw new Error('No valid projects were found in that backup.');
+    const existing = getSavedProjects();
+    const merged = [...valid, ...existing.filter((project) => !valid.some((item) => item.id === project.id))];
+    saveProjects(merged);
+    renderSavedProjects();
+    showToast(`${valid.length} project${valid.length === 1 ? '' : 's'} imported.`);
+  } catch (error) {
+    showToast(error.message || 'Could not import that backup.');
+  }
+});
 
 function duplicateProject(id) {
   const project = getSavedProjects().find((item) => item.id === id);
