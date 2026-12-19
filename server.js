@@ -99,6 +99,7 @@ async function exchangeCode(code) {
 async function handleApi(req, res, url) {
   const serverlessRoutes = {
     '/api/generate': './api/generate',
+    '/api/generate-image': './api/generate-image',
     '/api/media': './api/media',
     '/api/voice': './api/voice',
     '/api/cloudinary': './api/cloudinary',
