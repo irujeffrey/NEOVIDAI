@@ -23,6 +23,12 @@ const motionStyle = document.querySelector('#motionStyle');
 const transitionStyle = document.querySelector('#transitionStyle');
 const renderQuality = document.querySelector('#renderQuality');
 const quotaNote = document.querySelector('#quotaNote');
+['Random per scene'].forEach((label) => {
+  const value = 'random';
+  [motionStyle, transitionStyle].forEach((control) => {
+    if (!control.querySelector(`option[value="${value}"]`)) control.add(new Option(label, value));
+  });
+});
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
 const renderProgress = document.querySelector('#renderProgress');
@@ -455,6 +461,10 @@ async function renderVisualDraft(plan) {
   audioSource.start();
   const scenes = plan.scenes || [];
   const media = (plan.media || []).filter((item) => item.preview || item.url);
+  const motionChoices = ['zoom', 'pan-left', 'pan-right', 'static'];
+  const transitionChoices = ['fade', 'cut', 'slide'];
+  const sceneMotions = scenes.map(() => plan.motionStyle === 'random' ? motionChoices[Math.floor(Math.random() * motionChoices.length)] : (plan.motionStyle || 'zoom'));
+  const sceneTransitions = scenes.map(() => plan.transitionStyle === 'random' ? transitionChoices[Math.floor(Math.random() * transitionChoices.length)] : (plan.transitionStyle || 'fade'));
   const sceneMedia = await Promise.all(scenes.map((_, index) => {
       const selectedIndex = Number.isInteger(scenes[index].mediaIndex) ? scenes[index].mediaIndex : index % Math.max(media.length, 1);
     const item = media.length ? media[selectedIndex % media.length] : null;
@@ -484,7 +494,7 @@ async function renderVisualDraft(plan) {
       if (sceneMedia[index]) {
         ctx.save();
         ctx.globalAlpha = 0.78;
-        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, Math.sin(progress * Math.PI) * -18, progress, plan.motionStyle || 'zoom');
+        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, Math.sin(progress * Math.PI) * -18, progress, sceneMotions[index]);
         ctx.restore();
         const imageShade = ctx.createLinearGradient(0, 0, 0, canvas.height);
         imageShade.addColorStop(0, 'rgba(10, 8, 12, .34)');
@@ -493,10 +503,10 @@ async function renderVisualDraft(plan) {
         ctx.fillStyle = imageShade;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
-      if ((plan.transitionStyle || 'fade') === 'fade' && progress < 0.12) {
+      if (sceneTransitions[index] === 'fade' && progress < 0.12) {
         ctx.fillStyle = `rgba(5, 5, 8, ${Math.max(0, 0.72 - progress * 6)})`;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-      } else if ((plan.transitionStyle || 'fade') === 'slide' && progress < 0.16) {
+      } else if (sceneTransitions[index] === 'slide' && progress < 0.16) {
         ctx.fillStyle = `rgba(5, 5, 8, ${Math.max(0, 0.45 - progress * 2.8)})`;
         ctx.fillRect(0, 0, canvas.width * Math.max(0, 1 - progress * 6), canvas.height);
       }
