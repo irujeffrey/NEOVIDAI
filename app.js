@@ -171,6 +171,31 @@ function drawCoverMedia(ctx, media, width, height, offset = 0) {
   return true;
 }
 
+function createAmbientMusic(audioContext, destination, duration) {
+  const musicGain = audioContext.createGain();
+  musicGain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+  musicGain.gain.exponentialRampToValueAtTime(0.035, audioContext.currentTime + 1.2);
+  musicGain.gain.setValueAtTime(0.035, audioContext.currentTime + Math.max(1.2, duration - 1.5));
+  musicGain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
+  musicGain.connect(destination);
+
+  const oscillators = [
+    [110, 'sine'],
+    [164.81, 'sine'],
+    [220, 'triangle']
+  ].map(([frequency, type], index) => {
+    const oscillator = audioContext.createOscillator();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+    oscillator.detune.setValueAtTime(index * 4, audioContext.currentTime);
+    oscillator.connect(musicGain);
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + duration);
+    return oscillator;
+  });
+  return { stop: () => oscillators.forEach((oscillator) => { try { oscillator.stop(); } catch {} }) };
+}
+
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const narration = (plan.scenes || []).map((scene) => scene.narration).join(' ');
@@ -183,6 +208,7 @@ async function renderVisualDraft(plan) {
   audioSource.buffer = audioBuffer;
   audioSource.connect(audioDestination);
   audioSource.connect(audioContext.destination);
+  const ambientMusic = createAmbientMusic(audioContext, audioDestination, audioBuffer.duration);
   const canvas = document.createElement('canvas');
   canvas.width = 720; canvas.height = 1280;
   const ctx = canvas.getContext('2d');
@@ -238,6 +264,7 @@ async function renderVisualDraft(plan) {
   }
   recorder.stop();
   const result = await finished;
+  ambientMusic.stop();
   audioContext.close();
   return result;
 }
