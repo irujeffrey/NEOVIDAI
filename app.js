@@ -768,7 +768,6 @@ async function renderVisualDraft(plan) {
         ctx.fillRect(0, 0, canvas.width * Math.max(0, 1 - progress * 6), canvas.height);
       }
       ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, 180 + progress * 40, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff9a78'; ctx.font = '500 20px monospace'; ctx.fillText(`NEOVIDAI / 00${index + 1}`, 52, 82);
       ctx.fillStyle = '#f5f3ef'; ctx.font = '800 47px Arial';
       const titleY = Math.round(canvas.height * .38);
       const contentWidth = canvas.width - 104;
