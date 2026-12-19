@@ -1,4 +1,4 @@
-const { getAccessToken } = require('../_youtube');
+const { getAccessToken, appendCookies } = require('../_youtube');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
@@ -21,7 +21,7 @@ module.exports = async function handler(req, res) {
     const uploaded = await fetch(uploadUrl, { method: 'PUT', headers: { Authorization: `Bearer ${auth.accessToken}`, 'Content-Type': 'video/mp4', 'Content-Length': String(video.length) }, body: video });
     const result = await uploaded.json().catch(() => ({}));
     if (!uploaded.ok) return res.status(502).json({ error: result.error?.message || 'YouTube rejected the video upload.' });
-    if (auth.setCookie) res.setHeader('Set-Cookie', auth.setCookie);
+    if (auth.setCookie) appendCookies(res, auth.setCookie);
     return res.status(200).json({ id: result.id, url: result.id ? `https://www.youtube.com/watch?v=${result.id}` : null, title: result.snippet?.title });
   } catch (error) {
     return res.status(500).json({ error: error.message || 'YouTube upload failed.' });
