@@ -104,7 +104,6 @@ async function handleApi(req, res, url) {
     '/api/voice': './api/voice',
     '/api/cloudinary': './api/cloudinary',
     '/api/auth/login': './api/auth/login',
-    '/api/auth/signup': './api/auth/signup',
     '/api/auth/me': './api/auth/me',
     '/api/auth/logout': './api/auth/logout',
     '/api/auth/youtube': './api/auth/youtube',
