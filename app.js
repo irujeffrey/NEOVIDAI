@@ -544,6 +544,7 @@ downloadPublishPack?.addEventListener('click', () => {
 });
 exportLocalBackupButton?.addEventListener('click', async () => {
   try {
+    if (projectSavePromise) await projectSavePromise;
     const projects = await getLocalProjects();
     if (!projects.length) { showToast('There are no local projects to back up yet.'); return; }
     const backup = {
