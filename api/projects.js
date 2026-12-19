@@ -1,6 +1,10 @@
 const { getUser, databaseRequest } = require('./_lib/supabase');
 
 module.exports = async function handler(req, res) {
+  if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) {
+    res.setHeader('Allow', 'GET, POST, PATCH, DELETE');
+    return res.status(405).json({ error: 'Method not allowed.' });
+  }
   try {
     const session = await getUser(req, res);
     if (!session) return res.status(401).json({ error: 'Sign in to access your projects.' });
