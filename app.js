@@ -30,6 +30,11 @@ const quotaNote = document.querySelector('#quotaNote');
   });
 });
 const sceneList = document.querySelector('#sceneList');
+const storyboardTools = document.querySelector('#storyboardTools');
+const storyboardStrip = document.querySelector('#storyboardStrip');
+const storyboardSummary = document.querySelector('#storyboardSummary');
+const addSceneButton = document.querySelector('#addSceneButton');
+storyboardTools.hidden = true;
 const renderButton = document.querySelector('#renderButton');
 const renderProgress = document.querySelector('#renderProgress');
 const renderPercent = document.querySelector('#renderPercent');
@@ -156,6 +161,10 @@ function openSavedProject(id) {
 
 function renderSceneEditor(scenes) {
   sceneList.innerHTML = '';
+  storyboardTools.hidden = !scenes.length;
+  const totalWeight = scenes.reduce((sum, scene) => sum + (Number(scene.duration) || 1), 0);
+  storyboardStrip.innerHTML = scenes.map((scene, index) => `<i title="Scene ${index + 1}" style="flex:${Number(scene.duration) || 1}"></i>`).join('');
+  storyboardSummary.textContent = `${scenes.length} scene${scenes.length === 1 ? '' : 's'} · ${totalWeight} timing weight${totalWeight === 1 ? '' : 's'}`;
   scenes.forEach((scene, index) => {
     const article = document.createElement('article');
     article.className = 'scene-item scene-editor';
@@ -165,7 +174,7 @@ function renderSceneEditor(scenes) {
     const fields = document.createElement('div');
     fields.className = 'scene-fields';
     const mediaOptions = (currentPlan?.media || []).map((item, mediaIndex) => `<option value="${mediaIndex}">${item.type === 'video' ? 'Video' : 'Image'} ${mediaIndex + 1}${item.author ? ` · ${item.author}` : ''}</option>`).join('');
-    fields.innerHTML = `<span class="scene-time">SCENE ${index + 1}</span><label>Visual reference<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>${mediaOptions ? `<label>Scene media<select data-scene-field="media">${mediaOptions}</select></label>` : ''}`;
+    fields.innerHTML = `<div class="scene-field-head"><span class="scene-time">SCENE ${index + 1}</span><span class="scene-actions"><button type="button" data-scene-action="up" ${index === 0 ? 'disabled' : ''}>↑</button><button type="button" data-scene-action="down" ${index === scenes.length - 1 ? 'disabled' : ''}>↓</button><button type="button" data-scene-action="delete" ${scenes.length === 1 ? 'disabled' : ''}>×</button></span></div><label>Visual reference<input data-scene-field="visual" value=""></label><label>Caption / narration<textarea data-scene-field="narration" rows="3"></textarea></label><label class="scene-duration">Timing (weight)<input data-scene-field="duration" type="number" min="1" max="120" step="1" value="${Number(scene.duration) || 1}"></label>${mediaOptions ? `<label>Scene media<select data-scene-field="media">${mediaOptions}</select></label>` : ''}`;
     fields.querySelector('[data-scene-field="visual"]').value = scene.visual || '';
     fields.querySelector('[data-scene-field="narration"]').value = scene.narration || '';
     const mediaSelect = fields.querySelector('[data-scene-field="media"]');
@@ -179,10 +188,27 @@ function renderSceneEditor(scenes) {
         markDraftStale();
       });
     });
+    fields.querySelectorAll('[data-scene-action]').forEach((button) => button.addEventListener('click', () => {
+      const action = button.dataset.sceneAction;
+      if (action === 'delete' && scenes.length > 1) currentPlan.scenes.splice(index, 1);
+      if (action === 'up' && index > 0) [currentPlan.scenes[index - 1], currentPlan.scenes[index]] = [currentPlan.scenes[index], currentPlan.scenes[index - 1]];
+      if (action === 'down' && index < currentPlan.scenes.length - 1) [currentPlan.scenes[index + 1], currentPlan.scenes[index]] = [currentPlan.scenes[index], currentPlan.scenes[index + 1]];
+      renderSceneEditor(currentPlan.scenes);
+      saveProject(currentPlan.status || 'Plan ready');
+      markDraftStale();
+    }));
     article.append(number, fields);
     sceneList.appendChild(article);
   });
 }
+
+addSceneButton.addEventListener('click', () => {
+  if (!currentPlan) return;
+  currentPlan.scenes.push({ time: `Scene ${currentPlan.scenes.length + 1}`, visual: 'New visual reference', narration: 'Add narration for this scene.', duration: 1 });
+  renderSceneEditor(currentPlan.scenes);
+  saveProject(currentPlan.status || 'Plan ready');
+  markDraftStale();
+});
 
 function showToast(message) {
   toast.textContent = message;
