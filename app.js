@@ -111,6 +111,7 @@ function makeSafeProjectPlan(plan) {
   const safePlan = { ...plan };
   delete safePlan.media;
   delete safePlan.voiceoverAudio;
+  delete safePlan.backgroundMusicAudio;
   if (Array.isArray(safePlan.scenes)) {
     safePlan.scenes = safePlan.scenes.map((scene) => {
       const safeScene = { ...scene };
@@ -734,6 +735,19 @@ async function renderVisualDraft(plan) {
     voiceoverSource.connect(voiceoverGain);
     voiceoverGain.connect(audioDestination);
   }
+  let backgroundMusicElement = null;
+  if (plan.backgroundMusicAudio?.url) {
+    backgroundMusicElement = document.createElement('audio');
+    backgroundMusicElement.preload = 'auto';
+    backgroundMusicElement.loop = true;
+    backgroundMusicElement.src = plan.backgroundMusicAudio.url;
+    const musicSource = audioContext.createMediaElementSource(backgroundMusicElement);
+    const trackGain = audioContext.createGain();
+    const trackVolume = Math.max(0, Math.min(100, Number.isFinite(Number(plan.backgroundMusicVolume)) ? Number(plan.backgroundMusicVolume) : 100));
+    trackGain.gain.value = plan.backgroundMusicMuted === true ? 0 : trackVolume / 100;
+    musicSource.connect(trackGain);
+    trackGain.connect(audioDestination);
+  }
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = format.value === 'landscape' ? [1280, 720] : format.value === 'square' ? [1080, 1080] : [720, 1280];
   const ctx = canvas.getContext('2d');
@@ -748,6 +762,10 @@ async function renderVisualDraft(plan) {
   if (voiceoverElement) {
     voiceoverElement.currentTime = 0;
     voiceoverElement.play().catch(() => {});
+  }
+  if (backgroundMusicElement) {
+    backgroundMusicElement.currentTime = 0;
+    backgroundMusicElement.play().catch(() => {});
   }
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((scene, index) => {
@@ -864,6 +882,7 @@ async function renderVisualDraft(plan) {
   const result = await finished;
   ambientMusic.stop();
   if (voiceoverElement) voiceoverElement.pause();
+  if (backgroundMusicElement) backgroundMusicElement.pause();
   audioContext.close();
   return result;
 }
