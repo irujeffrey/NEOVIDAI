@@ -18,6 +18,7 @@ const planHook = document.querySelector('#planHook');
 const planDuration = document.querySelector('#planDuration');
 const planVoice = document.querySelector('#planVoice');
 const planMedia = document.querySelector('#planMedia');
+const mediaSource = document.querySelector('#mediaSource');
 const captionStyle = document.querySelector('#captionStyle');
 const motionStyle = document.querySelector('#motionStyle');
 const transitionStyle = document.querySelector('#transitionStyle');
@@ -71,6 +72,7 @@ let currentPlan = null;
 let draftUrl = null;
 let draftBlob = null;
 let sessionMedia = [];
+let mediaRequestId = 0;
 const projectStorageKey = 'neovidai-projects';
 
 function getSavedProjects() {
@@ -136,6 +138,7 @@ function openSavedProject(id) {
   scriptInput.value = inputMode.value === 'script' ? project.sourceText || project.topic || '' : '';
   format.value = project.format || 'short';
   detailLevel.value = project.detailLevel || 'standard';
+  if ([...mediaSource.options].some((option) => option.value === project.mediaSource)) mediaSource.value = project.mediaSource;
   if ([...document.querySelector('#voice').options].some((option) => option.value === project.voice)) document.querySelector('#voice').value = project.voice;
   captionStyle.value = project.captionStyle || 'clean';
   motionStyle.value = project.motionStyle || 'zoom';
@@ -304,7 +307,7 @@ form.addEventListener('submit', (event) => {
   const submitButton = form.querySelector('.primary-button');
   submitButton.disabled = true;
   submitButton.innerHTML = '<span>◌</span> Generating plan…';
-  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, script: inputMode.value === 'script' ? value : '', inputMode: inputMode.value, detailLevel: detailLevel.value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
+  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, script: inputMode.value === 'script' ? value : '', inputMode: inputMode.value, detailLevel: detailLevel.value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: mediaSource.value }) })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
       currentPlan = { ...plan, id: crypto.randomUUID(), captionStyle: captionStyle.value, sourceText: value, sourceMode: inputMode.value };
@@ -330,9 +333,11 @@ form.addEventListener('submit', (event) => {
 });
 
 async function loadMedia(query) {
+  const requestId = ++mediaRequestId;
+  const planId = currentPlan?.id;
   mediaGrid.innerHTML = '<span class="media-loading">Finding visuals…</span>';
   try {
-    if (document.querySelector('#mediaSource').value.startsWith('AI-generated')) {
+    if (mediaSource.value.startsWith('AI-generated')) {
       mediaNote.textContent = 'Generating custom FLUX visuals through Cloudflare…';
       const aspectRatio = format.value === 'landscape' ? '16:9' : format.value === 'square' ? '1:1' : '9:16';
       const generated = [];
@@ -348,6 +353,7 @@ async function loadMedia(query) {
         }
       }
       if (!generated.length) throw new Error(failures[0] || 'No AI visuals could be generated. Check the Cloudflare Workers AI settings.');
+      if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
       currentPlan.media = [...generated, ...sessionMedia];
       saveProject(currentPlan.status || 'Plan ready');
       renderSceneEditor(currentPlan.scenes || []);
@@ -357,12 +363,14 @@ async function loadMedia(query) {
     }
     const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
     const data = await response.json();
+    if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
     currentPlan.media = [...(data.items || []), ...sessionMedia];
     saveProject(currentPlan.status || 'Plan ready');
     renderSceneEditor(currentPlan.scenes || []);
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
     mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.url || item.page}" target="_blank" rel="noreferrer" download="neovidai-scene-${item.type}.jpg"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.generated ? 'AI image' : item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
   } catch (error) {
+    if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
     mediaNote.textContent = error.message || 'Visual search is unavailable right now.';
     mediaGrid.innerHTML = '<span class="media-loading">No visuals loaded. You can still render with the fallback background.</span>';
     showToast(mediaNote.textContent);
