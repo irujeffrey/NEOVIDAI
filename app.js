@@ -464,12 +464,16 @@ function drawCoverMedia(ctx, media, width, height, offset = 0) {
   return true;
 }
 
-function createAmbientMusic(audioContext, destination, duration) {
+function createAmbientMusic(audioContext, destination, duration, plan = {}) {
   const musicGain = audioContext.createGain();
+  const volumePercent = Math.max(0, Math.min(100, Number.isFinite(Number(plan.musicVolume)) ? Number(plan.musicVolume) : 100));
+  const peakGain = plan.musicMuted === true ? 0.0001 : 0.035 * (volumePercent / 100);
   musicGain.gain.setValueAtTime(0.0001, audioContext.currentTime);
-  musicGain.gain.exponentialRampToValueAtTime(0.035, audioContext.currentTime + 1.2);
-  musicGain.gain.setValueAtTime(0.035, audioContext.currentTime + Math.max(1.2, duration - 1.5));
-  musicGain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
+  if (peakGain > 0.0001) {
+    musicGain.gain.exponentialRampToValueAtTime(peakGain, audioContext.currentTime + 1.2);
+    musicGain.gain.setValueAtTime(peakGain, audioContext.currentTime + Math.max(1.2, duration - 1.5));
+    musicGain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
+  }
   musicGain.connect(destination);
 
   const oscillators = [
@@ -496,7 +500,7 @@ async function renderVisualDraft(plan) {
   const scenes = plan.scenes || [];
   const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(30, Number(scene.durationSeconds) || 5)));
   const totalDuration = Math.max(10, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
-  const ambientMusic = createAmbientMusic(audioContext, audioDestination, totalDuration);
+  const ambientMusic = createAmbientMusic(audioContext, audioDestination, totalDuration, plan);
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = format.value === 'landscape' ? [1280, 720] : format.value === 'square' ? [1080, 1080] : [720, 1280];
   const ctx = canvas.getContext('2d');
