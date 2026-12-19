@@ -130,20 +130,44 @@ function loadRenderImage(url) {
     if (!url) return resolve(null);
     const image = new Image();
     image.crossOrigin = 'anonymous';
-    image.onload = () => resolve(image);
+    image.onload = () => resolve({ kind: 'image', source: image });
     image.onerror = () => resolve(null);
     image.src = url;
   });
 }
 
-function drawCoverImage(ctx, image, width, height, offset = 0) {
-  if (!image) return false;
-  const scale = Math.max(width / image.width, height / image.height);
-  const drawWidth = image.width * scale;
-  const drawHeight = image.height * scale;
+function loadRenderMedia(item) {
+  if (!item) return Promise.resolve(null);
+  if (item.type !== 'video' || !item.url) return loadRenderImage(item.preview || item.url);
+  return new Promise((resolve) => {
+    const video = document.createElement('video');
+    video.crossOrigin = 'anonymous';
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.preload = 'auto';
+    video.onloadeddata = () => {
+      video.play().catch(() => {});
+      resolve({ kind: 'video', source: video });
+    };
+    video.onerror = () => loadRenderImage(item.preview).then(resolve);
+    video.src = item.url;
+    video.load();
+  });
+}
+
+function drawCoverMedia(ctx, media, width, height, offset = 0) {
+  if (!media?.source) return false;
+  const source = media.source;
+  const sourceWidth = source.videoWidth || source.naturalWidth || source.width;
+  const sourceHeight = source.videoHeight || source.naturalHeight || source.height;
+  if (!sourceWidth || !sourceHeight) return false;
+  const scale = Math.max(width / sourceWidth, height / sourceHeight);
+  const drawWidth = sourceWidth * scale;
+  const drawHeight = sourceHeight * scale;
   const x = (width - drawWidth) / 2 + offset;
   const y = (height - drawHeight) / 2;
-  ctx.drawImage(image, x, y, drawWidth, drawHeight);
+  ctx.drawImage(source, x, y, drawWidth, drawHeight);
   return true;
 }
 
@@ -175,7 +199,7 @@ async function renderVisualDraft(plan) {
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((_, index) => {
     const item = media.length ? media[index % media.length] : null;
-    return loadRenderImage(item?.preview || item?.url);
+    return loadRenderMedia(item);
   }));
   const sceneLength = (audioBuffer.duration * 1000) / Math.max(scenes.length, 1);
   for (let index = 0; index < scenes.length; index += 1) {
@@ -191,7 +215,7 @@ async function renderVisualDraft(plan) {
       if (sceneMedia[index]) {
         ctx.save();
         ctx.globalAlpha = 0.78;
-        drawCoverImage(ctx, sceneMedia[index], canvas.width, canvas.height, Math.sin(progress * Math.PI) * -18);
+        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, Math.sin(progress * Math.PI) * -18);
         ctx.restore();
         const imageShade = ctx.createLinearGradient(0, 0, 0, canvas.height);
         imageShade.addColorStop(0, 'rgba(10, 8, 12, .34)');
