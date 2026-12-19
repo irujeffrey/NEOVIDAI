@@ -42,6 +42,12 @@ mp4Link.hidden = true;
 cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
+const publishPlatform = document.querySelector('#publishPlatform');
+const publishTitle = document.querySelector('#publishTitle');
+const publishDescription = document.querySelector('#publishDescription');
+const publishHashtags = document.querySelector('#publishHashtags');
+const downloadPublishPack = document.querySelector('#downloadPublishPack');
+const publishStatus = document.querySelector('#publishStatus');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 
@@ -53,6 +59,63 @@ let toastTimer;
 let currentPlan = null;
 let draftUrl = null;
 let draftBlob = null;
+
+function getPublishingMetadata(plan) {
+  const saved = plan?.publishing || {};
+  return {
+    platform: ['youtube', 'tiktok', 'instagram', 'facebook'].includes(saved.platform) ? saved.platform : 'youtube',
+    title: typeof saved.title === 'string' ? saved.title : (plan?.title || ''),
+    description: typeof saved.description === 'string' ? saved.description : (plan?.hook || ''),
+    hashtags: typeof saved.hashtags === 'string' ? saved.hashtags : ''
+  };
+}
+
+function renderPublishingPanel(plan) {
+  if (!publishPlatform || !publishTitle || !publishDescription || !publishHashtags || !downloadPublishPack) return;
+  if (!plan) {
+    publishPlatform.value = 'youtube';
+    publishTitle.value = '';
+    publishDescription.value = '';
+    publishHashtags.value = '';
+    downloadPublishPack.disabled = true;
+    publishStatus.textContent = 'Generate or open a project to prepare its publishing details.';
+    return;
+  }
+  const metadata = getPublishingMetadata(plan);
+  publishPlatform.value = metadata.platform;
+  publishTitle.value = metadata.title;
+  publishDescription.value = metadata.description;
+  publishHashtags.value = metadata.hashtags;
+  downloadPublishPack.disabled = false;
+  publishStatus.textContent = 'Publishing details are ready to edit. Download a package when you are satisfied.';
+}
+
+function savePublishingMetadata() {
+  if (!currentPlan) return;
+  const active = window.neovidaiPlan || currentPlan;
+  const next = {
+    ...active,
+    publishing: {
+      platform: publishPlatform.value,
+      title: publishTitle.value.trim(),
+      description: publishDescription.value.trim(),
+      hashtags: publishHashtags.value.trim()
+    }
+  };
+  currentPlan = next;
+  window.neovidaiPlan = next;
+  window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: next } }));
+  publishStatus.textContent = 'Publishing details updated in this editor…';
+  if (window.neovidaiSaveCurrentPlan) {
+    window.neovidaiSaveCurrentPlan(next).then((saved) => {
+      publishStatus.textContent = saved
+        ? 'Publishing details saved to your private project.'
+        : 'Publishing details are active here. Sign in to save them to your private workspace.';
+    }).catch((error) => {
+      publishStatus.textContent = 'Details updated, but saving failed: ' + error.message;
+    });
+  }
+}
 
 function renderPlan(plan) {
   window.neovidaiPlan = plan;
@@ -82,6 +145,7 @@ function renderPlan(plan) {
     sceneList.append(item);
   });
   planPanel.hidden = false;
+  renderPublishingPanel(plan);
 }
 
 function updateAccount(user) {
@@ -303,6 +367,38 @@ projectSearch?.addEventListener('input', () => {
 });
 document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventListener('click', () => {
   showToast('You are up to date. Publishing alerts will appear here when channel connections are available.');
+});
+
+[publishPlatform, publishTitle, publishDescription, publishHashtags].forEach((field) => {
+  field?.addEventListener('change', savePublishingMetadata);
+});
+downloadPublishPack?.addEventListener('click', () => {
+  if (!currentPlan) return;
+  const metadata = getPublishingMetadata(window.neovidaiPlan || currentPlan);
+  const platformNames = { youtube: 'YouTube', tiktok: 'TikTok', instagram: 'Instagram Reels', facebook: 'Facebook Reels' };
+  const content = [
+    'NEOVIDAI — PUBLISHING PACKAGE',
+    'Platform: ' + (platformNames[metadata.platform] || 'YouTube'),
+    '',
+    'TITLE',
+    metadata.title,
+    '',
+    'DESCRIPTION / CAPTION',
+    metadata.description,
+    '',
+    'HASHTAGS',
+    metadata.hashtags,
+    '',
+    'Note: This file prepares your post details. It does not publish or connect to a social account.'
+  ].join('\n');
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  const slug = (metadata.title || 'neovidai-publishing-pack').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'neovidai-publishing-pack';
+  anchor.href = url;
+  anchor.download = slug + '-publishing.txt';
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 topic.addEventListener('input', updatePreview);
 format.addEventListener('change', updatePreview);
