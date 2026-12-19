@@ -60,13 +60,26 @@ function demoPlan(topic, format, voice, mediaSource) {
   };
 }
 
+function scriptDemoPlan(script, format, voice, mediaSource) {
+  const sentences = script.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [script];
+  const sceneCount = Math.max(1, Math.ceil(script.length / 260));
+  const sentencesPerScene = Math.max(1, Math.ceil(sentences.length / sceneCount));
+  const scenes = [];
+  for (let index = 0; index < sentences.length; index += sentencesPerScene) {
+    const narration = sentences.slice(index, index + sentencesPerScene).join(' ').trim();
+    scenes.push({ time: `Scene ${scenes.length + 1}`, visual: 'Supporting visual matched to the script', narration });
+  }
+  return { title: 'Script-based video', hook: scenes[0]?.narration || 'Your script is ready to become a video.', duration: 'Based on script length', voice, format, mediaSource, scenes, captions: scenes.map((scene) => scene.narration), status: 'demo', sourceScript: script };
+}
+
 async function generatePlan(input) {
   const { topic, script, inputMode, format, voice, mediaSource } = input;
   const source = inputMode === 'script' ? script : topic;
-  if (!process.env.GEMINI_API_KEY) return demoPlan(topic, format, voice, mediaSource);
+  if (!process.env.GEMINI_API_KEY) return inputMode === 'script' ? scriptDemoPlan(source, format, voice, mediaSource) : demoPlan(topic, format, voice, mediaSource);
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const targetScenes = Math.max(1, Math.ceil(source.length / 260));
   const prompt = inputMode === 'script'
-    ? `Turn the following creator-supplied script into a concise short-form video plan. Preserve its meaning and wording where practical, divide it into 4 scenes, and do not invent unsupported claims. SCRIPT:\n---\n${source}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}.`
+    ? `Turn the following creator-supplied script into a video plan with exactly ${targetScenes} scenes. Preserve every part of the script: do not summarize, omit, reorder, or invent narration. Split the original wording across scenes as needed; the combined scene narration must contain the complete script. Use a variable scene count based on script length, not a fixed four-scene template. Create visuals and captions that match each section. SCRIPT:\n---\n${source}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}.`
     : `Create a concise short-form video plan for this topic: ${source}. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","scenes":[{"time":"string","visual":"string","narration":"string"}],"captions":["string"]}. Use 4 scenes, clear spoken narration, and captions suitable for a 45–60 second video.`;
   const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0.7 } })
@@ -75,7 +88,9 @@ async function generatePlan(input) {
   if (!response.ok) throw new Error(data.error?.message || 'Gemini generation failed.');
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('Gemini returned an empty response.');
-  return JSON.parse(text);
+    const plan = JSON.parse(text);
+    if (inputMode === 'script') plan.sourceScript = source;
+    return plan;
 }
 
 async function exchangeCode(code) {

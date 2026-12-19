@@ -138,6 +138,7 @@ function renderSceneEditor(scenes) {
       input.addEventListener('input', () => {
         const field = input.dataset.sceneField;
         currentPlan.scenes[index][field] = field === 'duration' ? Math.max(1, Number(input.value) || 1) : field === 'media' ? Number(input.value) : input.value;
+        if (field === 'narration') currentPlan.sourceScript = '';
         saveProject(currentPlan.status || 'Plan ready');
         markDraftStale();
       });
@@ -384,7 +385,7 @@ function createAmbientMusic(audioContext, destination, duration) {
 
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
-  const narration = (plan.scenes || []).map((scene) => scene.narration).join(' ');
+  const narration = plan.sourceMode === 'script' && plan.sourceScript ? plan.sourceScript : (plan.scenes || []).map((scene) => scene.narration).join(' ');
   const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration, voiceId: voiceProfiles[document.querySelector('#voice').value] }) });
   if (!voiceResponse.ok) { const error = await voiceResponse.json().catch(() => ({})); throw new Error(error.error || 'Voiceover generation failed.'); }
   const audioContext = new AudioContext();
