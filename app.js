@@ -6,6 +6,13 @@ const previewTitle = document.querySelector('#previewTitle');
 const toast = document.querySelector('#toast');
 const projectList = document.querySelector('#projectList');
 const youtubeButton = document.querySelector('#youtubeButton');
+const accountButton = document.querySelector('#accountButton');
+const authDialog = document.querySelector('#authDialog');
+const authForm = document.querySelector('#authForm');
+const authHelp = document.querySelector('#authHelp');
+const authSubmit = document.querySelector('#authSubmit');
+const closeAuth = document.querySelector('#closeAuth');
+let currentUser = null;
 const planPanel = document.querySelector('#planPanel');
 const planTitle = document.querySelector('#planTitle');
 const planHook = document.querySelector('#planHook');
@@ -49,88 +56,46 @@ let currentPlan = null;
 let draftUrl = null;
 let draftBlob = null;
 
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
-}
-
-function updatePreview() {
-  previewFormat.textContent = formatLabels[format.value];
-  const value = topic.value.trim();
-  if (value) {
-    const shortTitle = value.length > 43 ? `${value.slice(0, 40)}…` : value;
-    previewTitle.textContent = shortTitle;
-  } else {
-    previewTitle.textContent = 'Your next story\nstarts here.';
+function updateAccount(user) {
+  currentUser = user || null;
+  accountButton.textContent = currentUser ? 'Sign out' : 'Sign in';
+  const profile = document.querySelector('.profile');
+  if (profile && currentUser) {
+    const name = profile.querySelector('strong');
+    const detail = profile.querySelector('small');
+    if (name) name.textContent = currentUser.email || 'Creator';
+    if (detail) detail.textContent = 'Personal creator account';
   }
 }
 
-topic.addEventListener('input', updatePreview);
-format.addEventListener('change', updatePreview);
-
-form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const value = topic.value.trim();
-  if (!value) {
-    topic.focus();
-    showToast('Give your video a topic to get started.');
-    return;
+async function checkAccount() {
+  try {
+    const response = await fetch('/api/auth/me');
+    const data = await response.json();
+    updateAccount(data.authenticated ? data.user : null);
+    if (data.authenticated) await loadProjects();
+  } catch {
+    updateAccount(null);
   }
+}
 
-  const submitButton = form.querySelector('.primary-button');
-  submitButton.disabled = true;
-  submitButton.innerHTML = '<span>◌</span> Generating plan…';
-  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
-    .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
-    .then((plan) => {
-      currentPlan = plan;
-      planTitle.textContent = plan.title;
-      planHook.textContent = plan.hook;
-      planDuration.textContent = plan.duration;
-      planVoice.textContent = plan.voice;
-      planMedia.textContent = plan.mediaSource;
-      sceneList.replaceChildren();
-      (Array.isArray(plan.scenes) ? plan.scenes : []).forEach((scene, index) => {
-        const item = document.createElement('article');
-        item.className = 'scene-item';
-        const number = document.createElement('span');
-        number.className = 'scene-number';
-        number.textContent = String(index + 1).padStart(2, '0');
-        const content = document.createElement('div');
-        const time = document.createElement('span');
-        time.className = 'scene-time';
-        time.textContent = scene.time || '';
-        const visual = document.createElement('strong');
-        visual.textContent = scene.visual || 'Scene';
-        const narrationText = document.createElement('p');
-        narrationText.textContent = scene.narration || '';
-        content.append(time, visual, narrationText);
-        item.append(number, content);
-        sceneList.append(item);
-      });
-      planPanel.hidden = false;
-      loadMedia(value);
-      const row = document.createElement('div');
-      row.className = 'table-row';
-      const projectName = document.createElement('span');
-      projectName.className = 'project-name';
-      const thumb = document.createElement('span');
-      thumb.className = 'project-thumb thumb-one';
-      thumb.textContent = '04';
-      const projectTitle = document.createElement('strong');
-      projectTitle.textContent = value;
-      projectName.append(thumb, projectTitle);
-      const projectFormat = document.createElement('span');
-      projectFormat.textContent = format.options[format.selectedIndex].text;
-      const updated = document.createElement('span');
-      updated.textContent = 'Just now';
-      const status = document.createElement('span');
-      status.className = 'status-pill green';
-      status.textContent = 'Plan ready';
-      row.append(projectName, projectFormat, updated, status);
-      projectList.appendChild(row);
+async function loadProjects() {
+  try {
+    const response = await fetch('/api/projects');
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load projects.');
+    projectList.replaceChildren();
+    const header = document.createElement('div');
+    header.className = 'table-row table-head';
+    ['Project', 'Format', 'Updated', 'Status'].forEach((label) => {
+      const cell = document.createElement('span');
+      cell.textContent = label;
+      header.append(cell);
+    });
+    projectList.append(header);
+    (data.projects || []).forEach((project, index) => {
+      saveProject(plan, value).catch((error) => showToast(`Plan created, but saving failed: ${error.message}`));
+
       showToast(plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })
@@ -177,6 +142,7 @@ async function loadMedia(query) {
 document.querySelector('#newProjectButton').addEventListener('click', () => {
   topic.value = '';
   updatePreview();
+checkAccount();
   topic.focus();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
