@@ -10,7 +10,8 @@ module.exports = async function handler(req, res) {
     if (!session) return res.status(401).json({ error: 'Your NEOVIDAI session expired. Sign in and connect YouTube again.' });
     const cookies = parseCookies(req);
     if (error) return res.redirect(`/?youtube=error&message=${encodeURIComponent(error)}`);
-    if (!code || !state || cookies[stateCookie] !== state) return res.status(400).json({ error: 'Invalid or expired YouTube authorization state.' });
+    const [storedState, storedOwnerId] = (cookies[stateCookie] || '').split('.');
+    if (!code || !state || storedState !== state || storedOwnerId !== session.user.id) return res.status(400).json({ error: 'Invalid or expired YouTube authorization state.' });
     const tokens = { ...(await exchangeCode(code)), owner_id: session.user.id };
     appendCookies(res, [cookie(tokenCookie, encodeTokens(tokens), { maxAge: 60 * 60 * 24 * 30 }), cookie(stateCookie, '', { maxAge: 0 })]);
     return res.redirect('/?youtube=connected');
