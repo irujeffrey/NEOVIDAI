@@ -14,6 +14,7 @@ const authSubmit = document.querySelector('#authSubmit');
 const closeAuth = document.querySelector('#closeAuth');
 let currentUser = null;
 let currentProjectId = null;
+let projectSavePromise = null;
 const planPanel = document.querySelector('#planPanel');
 const planTitle = document.querySelector('#planTitle');
 const planHook = document.querySelector('#planHook');
@@ -258,6 +259,8 @@ form.addEventListener('submit', (event) => {
     return;
   }
 
+  currentProjectId = null;
+  projectSavePromise = null;
   const submitButton = form.querySelector('.primary-button');
   submitButton.disabled = true;
   submitButton.innerHTML = '<span>◌</span> Generating plan…';
@@ -273,7 +276,7 @@ form.addEventListener('submit', (event) => {
       renderPlan(plan);
       planPanel.hidden = false;
       loadMedia(value);
-      saveProject(plan, value).catch((error) => showToast(`Plan created, but saving failed: ${error.message}`));
+      projectSavePromise = saveProject(plan, value).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
       showToast(!currentUser ? 'Plan created. Sign in to save it to your personal workspace.' : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })
@@ -322,6 +325,18 @@ async function loadMedia(query) {
 }
 
 document.querySelector('#newProjectButton').addEventListener('click', () => {
+  currentPlan = null;
+  currentProjectId = null;
+  projectSavePromise = null;
+  planPanel.hidden = true;
+  draftBlob = null;
+  draftPreview.hidden = true;
+  downloadLink.hidden = true;
+  cloudinaryLink.hidden = true;
+  mp4Link.hidden = true;
+  uploadButton.hidden = true;
+  renderButton.disabled = false;
+  renderButton.textContent = '▶ Render video with voice';
   topic.value = '';
   updatePreview();
   topic.focus();
@@ -502,6 +517,7 @@ renderButton.addEventListener('click', async () => {
   renderButton.disabled = true;
   renderButton.textContent = '◌ Rendering draft…';
   try {
+    if (projectSavePromise) await projectSavePromise;
     const blob = await renderVisualDraft(currentPlan);
     draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
