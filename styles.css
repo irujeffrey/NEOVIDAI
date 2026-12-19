@@ -157,3 +157,12 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .project-table .table-row:not(.table-head) { cursor: pointer; }
 .project-table .table-row:not(.table-head):hover { background: rgba(255,255,255,.025); }
 @media (max-width: 680px) { .auth-card { padding: 26px 20px; } .auth-dialog { margin: auto; } }
+
+.project-search-label{display:block;margin:0 0 7px;color:var(--muted);font-size:10px}
+.project-search{width:min(100%,420px);height:40px;margin-bottom:12px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:#151519;color:var(--text);outline:0}
+.project-search:focus{border-color:var(--orange)}
+.settings-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.settings-panel p{margin:0;color:var(--text);font-size:11px;line-height:1.7}
+.project-delete{justify-self:end;border:1px solid rgba(255,112,70,.25);border-radius:6px;padding:6px 8px;background:transparent;color:#ff9a78;font-size:10px;cursor:pointer}
+.project-delete:hover{background:rgba(255,112,70,.1)}
+@media(max-width:680px){.settings-panel{grid-template-columns:1fr}.project-delete{margin-left:auto}}
