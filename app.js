@@ -478,7 +478,11 @@ accountButton.addEventListener('click', async () => {
     updateAccount(null);
     await checkAccount();
     showToast('You have signed out.');
-  } else authDialog.showModal();
+  } else {
+    if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
+    if (window.neovidaiPendingPublishingSave) await window.neovidaiPendingPublishingSave;
+    authDialog.showModal();
+  }
 });
 closeAuth.addEventListener('click', () => authDialog.close());
 authForm.addEventListener('submit', async (event) => {
@@ -494,11 +498,14 @@ authForm.addEventListener('submit', async (event) => {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Sign-in failed.');
+    if (currentPlan) currentProjectId = null;
     updateAccount(data.user);
     authDialog.close();
     authForm.reset();
     await loadProjects();
-    showToast('Welcome back. Your projects are loaded.');
+    showToast(currentPlan
+      ? 'Welcome back. Cloud projects are loaded. Your open local project remains on this device until you edit and save it to cloud.'
+      : 'Welcome back. Your cloud projects are loaded.');
   } catch (error) {
     authHelp.textContent = error.message;
   } finally {
