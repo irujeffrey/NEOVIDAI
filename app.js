@@ -20,6 +20,9 @@ const planMedia = document.querySelector('#planMedia');
 const captionStyle = document.querySelector('#captionStyle');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
+const renderProgress = document.querySelector('#renderProgress');
+const renderPercent = document.querySelector('#renderPercent');
+const renderProgressBar = document.querySelector('#renderProgressBar');
 const downloadLink = document.querySelector('#downloadLink');
 const draftPreview = document.createElement('video');
 draftPreview.className = 'draft-preview';
@@ -349,10 +352,13 @@ function drawCoverMedia(ctx, media, width, height, offset = 0) {
 async function renderVisualDraft(plan) {
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const narration = plan.sourceMode === 'script' && plan.sourceScript ? plan.sourceScript : (plan.scenes || []).map((scene) => scene.narration).join(' ');
+  const reportProgress = arguments[1] || (() => {});
+  reportProgress(5);
   const voiceResponse = await fetch('/api/voice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: narration, voiceId: voiceProfiles[document.querySelector('#voice').value] }) });
   if (!voiceResponse.ok) { const error = await voiceResponse.json().catch(() => ({})); throw new Error(error.error || 'Voiceover generation failed.'); }
   const audioContext = new AudioContext();
   const audioBuffer = await audioContext.decodeAudioData(await voiceResponse.arrayBuffer());
+  reportProgress(15);
   const audioDestination = audioContext.createMediaStreamDestination();
   const audioSource = audioContext.createBufferSource();
   audioSource.buffer = audioBuffer;
@@ -378,6 +384,7 @@ async function renderVisualDraft(plan) {
     const item = media.length ? media[selectedIndex % media.length] : null;
     return loadRenderMedia(item);
   }));
+  reportProgress(20);
   const totalTiming = scenes.reduce((sum, scene) => sum + (Number(scene.duration) || 1), 0);
   const captionPresets = {
     clean: { font: '400 24px Arial', color: '#d6c1bc', shadow: 'rgba(0,0,0,.55)' },
@@ -427,6 +434,7 @@ async function renderVisualDraft(plan) {
       ctx.fillStyle = '#aaa5aa'; ctx.font = '400 16px monospace'; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, 52, canvas.height - 40);
       ctx.fillStyle = '#aaa5aa'; ctx.font = '400 13px monospace'; ctx.fillText(item?.local ? 'VISUALS: YOUR UPLOAD' : item ? 'VISUALS: PIXABAY' : 'VISUALS: NEOVIDAI', 52, canvas.height - 65);
       await new Promise((resolve) => requestAnimationFrame(resolve));
+      reportProgress(20 + Math.round(((index + progress) / Math.max(scenes.length, 1)) * 80));
     }
   }
   recorder.stop();
@@ -439,8 +447,14 @@ renderButton.addEventListener('click', async () => {
   if (!currentPlan) return;
   renderButton.disabled = true;
   renderButton.textContent = '◌ Rendering draft…';
+  renderProgress.hidden = false;
+  renderPercent.textContent = '0%';
+  renderProgressBar.style.width = '0%';
   try {
-    const blob = await renderVisualDraft(currentPlan);
+    const blob = await renderVisualDraft(currentPlan, (percent) => {
+      renderPercent.textContent = `${percent}%`;
+      renderProgressBar.style.width = `${percent}%`;
+    });
     draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
     draftUrl = URL.createObjectURL(blob);
@@ -452,10 +466,13 @@ renderButton.addEventListener('click', async () => {
     saveProject('Rendered');
     renderButton.disabled = false;
     renderButton.textContent = '✓ Draft rendered · Render again';
+    renderPercent.textContent = '100%';
+    renderProgressBar.style.width = '100%';
     showToast('Visual video draft rendered and ready to download.');
   } catch (error) {
     renderButton.disabled = false;
     renderButton.textContent = '▶ Render video with voice';
+    renderProgress.hidden = true;
     showToast(error.message);
   }
 });
