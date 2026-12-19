@@ -19,6 +19,7 @@ const authHelp = document.querySelector('#authHelp');
 const authSubmit = document.querySelector('#authSubmit');
 const closeAuth = document.querySelector('#closeAuth');
 let currentUser = null;
+let pendingAiMediaGeneration = false;
 let currentProjectId = null;
 let projectSavePromise = null;
 const planPanel = document.querySelector('#planPanel');
@@ -609,7 +610,8 @@ authForm.addEventListener('submit', async (event) => {
     authForm.reset();
     await loadProjects();
     await refreshYouTubeStatus();
-    if (currentPlan && mediaSource.value.startsWith('AI-generated') && !(currentPlan.media || []).some((item) => item.generated)) {
+    if (pendingAiMediaGeneration && currentPlan && mediaSource.value.startsWith('AI-generated')) {
+      pendingAiMediaGeneration = false;
       loadMedia(currentPlan.title || '');
     }
     showToast(currentPlan
@@ -874,6 +876,7 @@ async function loadMedia(query) {
   }
   if (mediaSource.value.startsWith('AI-generated')) {
     if (!currentUser) {
+      pendingAiMediaGeneration = true;
       mediaGrid.replaceChildren();
       mediaNote.textContent = 'Sign in with your private creator account before generating AI scene images.';
       showToast('Sign in is required for protected AI image generation.');
