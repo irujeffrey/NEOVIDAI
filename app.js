@@ -55,6 +55,8 @@ let draftUrl = null;
 let draftBlob = null;
 
 function renderPlan(plan) {
+  window.neovidaiPlan = plan;
+  window.dispatchEvent(new CustomEvent('neovidai:plan-ready', { detail: { plan } }));
   planTitle.textContent = plan.title || 'Your video plan';
   planHook.textContent = plan.hook || '';
   planDuration.textContent = plan.duration || '';
@@ -584,3 +586,5 @@ uploadButton.addEventListener('click', async () => {
 
 updatePreview();
 checkAccount();
+
+window.addEventListener('neovidai:plan-updated', (event) => { if (event.detail?.plan) currentPlan = event.detail.plan; });
