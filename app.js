@@ -349,6 +349,7 @@ async function loadMedia(query) {
     const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
     const data = await response.json();
     currentPlan.media = data.items || [];
+    window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
     mediaGrid.replaceChildren();
     if (currentPlan.media.length) {
