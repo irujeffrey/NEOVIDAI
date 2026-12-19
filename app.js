@@ -772,9 +772,53 @@ form.addEventListener('submit', async (event) => {
     .finally(() => { submitButton.disabled = false; submitButton.innerHTML = '<span>✦</span> Generate video plan <span class="arrow">→</span>'; });
 });
 
+function renderMediaItems(items) {
+  mediaGrid.replaceChildren();
+  if (items.length) {
+    items.forEach((item) => {
+      const previewUrl = item.generated ? item.preview : safeHttpsUrl(item.preview);
+      const pageUrl = item.generated ? '#' : safeHttpsUrl(item.page);
+      if (!previewUrl || (!item.generated && !pageUrl)) return;
+      const card = document.createElement(item.generated ? 'div' : 'a');
+      card.className = 'media-card';
+      if (!item.generated) {
+        card.href = pageUrl;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+      }
+      const image = document.createElement('img');
+      image.src = previewUrl;
+      image.alt = item.generated ? 'AI-generated scene visual' : item.author ? `Stock visual by ${item.author}` : 'Stock visual';
+      image.loading = 'lazy';
+      const type = document.createElement('span');
+      type.textContent = item.generated ? 'AI generated' : item.type || 'media';
+      card.append(image, type);
+      mediaGrid.append(card);
+    });
+  } else {
+    const empty = document.createElement('span');
+    empty.className = 'media-loading';
+    empty.textContent = 'No visuals found yet.';
+    mediaGrid.append(empty);
+  }
+}
+
 async function loadMedia(query) {
   const requestId = ++mediaRequestId;
   const planId = currentPlan?.id;
+  const wantsAI = mediaSource.value.startsWith('AI-generated');
+  const cachedMedia = Array.isArray(currentPlan?.media) ? currentPlan.media : [];
+  const matchingCache = cachedMedia.filter((item) => wantsAI ? item.generated === true : item.generated !== true);
+  if (matchingCache.length) {
+    currentPlan.media = matchingCache;
+    window.neovidaiPlan = currentPlan;
+    mediaNote.textContent = wantsAI
+      ? `Restored ${matchingCache.length} AI-generated visual(s) saved in this browser. Missing scenes can use the editor fallback.`
+      : 'Restored stock visuals saved in this browser.';
+    renderMediaItems(matchingCache);
+    window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
+    return;
+  }
   if (mediaSource.value.startsWith('AI-generated')) {
     if (!currentUser) {
       mediaGrid.replaceChildren();
@@ -840,36 +884,12 @@ async function loadMedia(query) {
       currentPlan.media = items;
       window.neovidaiPlan = currentPlan;
       window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
+      if (window.neovidaiSaveCurrentPlan) {
+        window.neovidaiPendingMediaSave = Promise.resolve(window.neovidaiSaveCurrentPlan(currentPlan)).catch(() => false);
+      }
       mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
     }
-    mediaGrid.replaceChildren();
-    if (items.length) {
-      items.forEach((item) => {
-        const previewUrl = item.generated ? item.preview : safeHttpsUrl(item.preview);
-        const pageUrl = item.generated ? '#' : safeHttpsUrl(item.page);
-        if (!previewUrl || (!item.generated && !pageUrl)) return;
-        const card = document.createElement(item.generated ? 'div' : 'a');
-        card.className = 'media-card';
-        if (!item.generated) {
-          card.href = pageUrl;
-          card.target = '_blank';
-          card.rel = 'noopener noreferrer';
-        }
-        const image = document.createElement('img');
-        image.src = previewUrl;
-        image.alt = item.generated ? 'AI-generated scene visual' : item.author ? `Stock visual by ${item.author}` : 'Stock visual';
-        image.loading = 'lazy';
-        const type = document.createElement('span');
-        type.textContent = item.generated ? 'AI generated' : item.type || 'media';
-        card.append(image, type);
-        mediaGrid.append(card);
-      });
-    } else {
-      const empty = document.createElement('span');
-      empty.className = 'media-loading';
-      empty.textContent = 'No visuals found yet.';
-      mediaGrid.append(empty);
-    }
+    renderMediaItems(items);
   } catch (error) {
     if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
     mediaNote.textContent = error.message || 'Visual generation is unavailable right now.';
