@@ -283,7 +283,7 @@ function renderPlan(plan) {
 
 function updateAccount(user) {
   currentUser = user || null;
-  accountButton.textContent = currentUser ? 'Sign out' : 'Sign in';
+  accountButton.textContent = currentUser ? 'Sign out' : 'Cloud sign-in';
   const profile = document.querySelector('.profile');
   if (profile && currentUser) {
     const name = profile.querySelector('strong');
