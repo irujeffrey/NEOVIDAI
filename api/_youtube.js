@@ -23,12 +23,31 @@ function config() {
   return { clientId, clientSecret, redirectUri };
 }
 
+function tokenEncryptionKey() {
+  const { clientSecret } = config();
+  return crypto.createHash('sha256').update(clientSecret).digest();
+}
+
 function encodeTokens(tokens) {
-  return Buffer.from(JSON.stringify(tokens)).toString('base64url');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', tokenEncryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(tokens), 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
 }
 
 function decodeTokens(value) {
-  try { return JSON.parse(Buffer.from(value, 'base64url').toString('utf8')); } catch { return null; }
+  try {
+    const packed = Buffer.from(value, 'base64url');
+    if (packed.length < 29) return null;
+    const iv = packed.subarray(0, 12);
+    const tag = packed.subarray(12, 28);
+    const encrypted = packed.subarray(28);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', tokenEncryptionKey(), iv);
+    decipher.setAuthTag(tag);
+    return JSON.parse(Buffer.concat([decipher.update(encrypted), decipher.final()]).toString('utf8'));
+  } catch {
+    return null;
+  }
 }
 
 async function exchangeCode(code) {
