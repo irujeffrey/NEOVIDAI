@@ -44,17 +44,41 @@ const mediaNote = document.querySelector('#mediaNote');
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
 
 function safeHttpsUrl(value) {
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'https:' ? parsed.href : '';
-  } catch {
-    return '';
-  }
+  try { const parsed = new URL(value); return parsed.protocol === 'https:' ? parsed.href : ''; }
+  catch { return ''; }
 }
 let toastTimer;
 let currentPlan = null;
 let draftUrl = null;
 let draftBlob = null;
+
+function renderPlan(plan) {
+  planTitle.textContent = plan.title || 'Your video plan';
+  planHook.textContent = plan.hook || '';
+  planDuration.textContent = plan.duration || '';
+  planVoice.textContent = plan.voice || '';
+  planMedia.textContent = plan.mediaSource || '';
+  sceneList.replaceChildren();
+  (Array.isArray(plan.scenes) ? plan.scenes : []).forEach((scene, index) => {
+    const item = document.createElement('article');
+    item.className = 'scene-item';
+    const number = document.createElement('span');
+    number.className = 'scene-number';
+    number.textContent = String(index + 1).padStart(2, '0');
+    const content = document.createElement('div');
+    const time = document.createElement('span');
+    time.className = 'scene-time';
+    time.textContent = scene.time || '';
+    const visual = document.createElement('strong');
+    visual.textContent = scene.visual || 'Scene';
+    const narrationText = document.createElement('p');
+    narrationText.textContent = scene.narration || '';
+    content.append(time, visual, narrationText);
+    item.append(number, content);
+    sceneList.append(item);
+  });
+  planPanel.hidden = false;
+}
 
 function updateAccount(user) {
   currentUser = user || null;
@@ -65,17 +89,6 @@ function updateAccount(user) {
     const detail = profile.querySelector('small');
     if (name) name.textContent = currentUser.email || 'Creator';
     if (detail) detail.textContent = 'Personal creator account';
-  }
-}
-
-async function checkAccount() {
-  try {
-    const response = await fetch('/api/auth/me');
-    const data = await response.json();
-    updateAccount(data.authenticated ? data.user : null);
-    if (data.authenticated) await loadProjects();
-  } catch {
-    updateAccount(null);
   }
 }
 
@@ -94,8 +107,159 @@ async function loadProjects() {
     });
     projectList.append(header);
     (data.projects || []).forEach((project, index) => {
-      saveProject(plan, value).catch((error) => showToast(`Plan created, but saving failed: ${error.message}`));
+      const row = document.createElement('div');
+      row.className = 'table-row';
+      const name = document.createElement('span');
+      name.className = 'project-name';
+      const thumb = document.createElement('span');
+      thumb.className = `project-thumb thumb-${['one', 'two', 'three'][index % 3]}`;
+      thumb.textContent = String(index + 1).padStart(2, '0');
+      const title = document.createElement('strong');
+      title.textContent = project.title;
+      name.append(thumb, title);
+      const projectFormat = document.createElement('span');
+      projectFormat.textContent = project.format === 'short' ? 'Short · 9:16' : project.format === 'landscape' ? 'Landscape · 16:9' : 'Square · 1:1';
+      const updated = document.createElement('span');
+      updated.textContent = project.updated_at ? new Date(project.updated_at).toLocaleString() : 'Recently';
+      const status = document.createElement('span');
+      status.className = 'status-pill green';
+      status.textContent = ({ script_ready: 'Script ready', rendered: 'Rendered', published: 'Published', archived: 'Archived' })[project.status] || 'Draft';
+      row.append(name, projectFormat, updated, status);
+      row.tabIndex = 0;
+      row.addEventListener('click', () => {
+        currentPlan = project.plan || null;
+        if (!currentPlan) return;
+        topic.value = project.title;
+        format.value = project.format;
+        renderPlan(currentPlan);
+        loadMedia(project.title);
+        planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      projectList.append(row);
+    });
+    if (!data.projects?.length) {
+      const empty = document.createElement('div');
+      empty.className = 'table-row project-empty';
+      empty.textContent = 'No saved projects yet. Generate your first video plan.';
+      projectList.append(empty);
+    }
+  } catch (error) {
+    projectList.replaceChildren();
+    const empty = document.createElement('div');
+    empty.className = 'table-row project-empty';
+    empty.textContent = currentUser ? error.message : 'Sign in to load your saved projects.';
+    projectList.append(empty);
+  }
+}
 
+async function checkAccount() {
+  try {
+    const response = await fetch('/api/auth/me');
+    const data = await response.json();
+    updateAccount(data.authenticated ? data.user : null);
+    if (data.authenticated) await loadProjects();
+    else {
+      const empty = projectList.querySelector('.project-empty');
+      if (empty) empty.textContent = 'Sign in to load your saved projects.';
+    }
+  } catch {
+    updateAccount(null);
+  }
+}
+
+async function saveProject(plan, title) {
+  if (!currentUser) return;
+  const response = await fetch('/api/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: title.slice(0, 180), format: format.value, plan, status: 'script_ready' })
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Project could not be saved.');
+  await loadProjects();
+}
+
+accountButton.addEventListener('click', async () => {
+  if (currentUser) {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    updateAccount(null);
+    await checkAccount();
+    showToast('You have signed out.');
+  } else authDialog.showModal();
+});
+closeAuth.addEventListener('click', () => authDialog.close());
+authForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  authSubmit.disabled = true;
+  authSubmit.textContent = 'Signing in…';
+  authHelp.textContent = '';
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: document.querySelector('#authEmail').value, password: document.querySelector('#authPassword').value })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Sign-in failed.');
+    updateAccount(data.user);
+    authDialog.close();
+    authForm.reset();
+    await loadProjects();
+    showToast('Welcome back. Your projects are loaded.');
+  } catch (error) {
+    authHelp.textContent = error.message;
+  } finally {
+    authSubmit.disabled = false;
+    authSubmit.textContent = 'Sign in';
+  }
+});
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+function updatePreview() {
+  previewFormat.textContent = formatLabels[format.value];
+  const value = topic.value.trim();
+  if (value) {
+    const shortTitle = value.length > 43 ? `${value.slice(0, 40)}…` : value;
+    previewTitle.textContent = shortTitle;
+  } else {
+    previewTitle.textContent = 'Your next story\nstarts here.';
+  }
+}
+
+topic.addEventListener('input', updatePreview);
+format.addEventListener('change', updatePreview);
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const value = topic.value.trim();
+  if (!value) {
+    topic.focus();
+    showToast('Give your video a topic to get started.');
+    return;
+  }
+
+  const submitButton = form.querySelector('.primary-button');
+  submitButton.disabled = true;
+  submitButton.innerHTML = '<span>◌</span> Generating plan…';
+  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
+    .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
+    .then((plan) => {
+      currentPlan = plan;
+      planTitle.textContent = plan.title;
+      planHook.textContent = plan.hook;
+      planDuration.textContent = plan.duration;
+      planVoice.textContent = plan.voice;
+      planMedia.textContent = plan.mediaSource;
+      renderPlan(plan);
+      planPanel.hidden = false;
+      loadMedia(value);
+      saveProject(plan, value).catch((error) => showToast(`Plan created, but saving failed: ${error.message}`));
       showToast(plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })
