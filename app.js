@@ -12,6 +12,7 @@ const planHook = document.querySelector('#planHook');
 const planDuration = document.querySelector('#planDuration');
 const planVoice = document.querySelector('#planVoice');
 const planMedia = document.querySelector('#planMedia');
+const captionStyle = document.querySelector('#captionStyle');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
 const downloadLink = document.querySelector('#downloadLink');
@@ -85,6 +86,7 @@ function openSavedProject(id) {
   topic.value = project.topic || '';
   format.value = project.format || 'short';
   if ([...document.querySelector('#voice').options].some((option) => option.value === project.voice)) document.querySelector('#voice').value = project.voice;
+  captionStyle.value = project.captionStyle || 'clean';
   updatePreview();
   planTitle.textContent = project.title;
   planHook.textContent = project.hook;
@@ -150,6 +152,12 @@ function updatePreview() {
 
 topic.addEventListener('input', updatePreview);
 format.addEventListener('change', updatePreview);
+captionStyle.addEventListener('change', () => {
+  if (currentPlan) {
+    currentPlan.captionStyle = captionStyle.value;
+    saveProject(currentPlan.status || 'Plan ready');
+  }
+});
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -166,7 +174,7 @@ form.addEventListener('submit', (event) => {
   fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
-      currentPlan = { ...plan, id: crypto.randomUUID() };
+      currentPlan = { ...plan, id: crypto.randomUUID(), captionStyle: captionStyle.value };
       planTitle.textContent = plan.title;
       planHook.textContent = plan.hook;
       planDuration.textContent = plan.duration;
@@ -332,6 +340,12 @@ async function renderVisualDraft(plan) {
     return loadRenderMedia(item);
   }));
   const totalTiming = scenes.reduce((sum, scene) => sum + (Number(scene.duration) || 1), 0);
+  const captionPresets = {
+    clean: { font: '400 24px Arial', color: '#d6c1bc', shadow: 'rgba(0,0,0,.55)' },
+    bold: { font: '800 29px Arial', color: '#ffffff', shadow: 'rgba(0,0,0,.9)' },
+    minimal: { font: '400 20px Arial', color: '#ffffff', shadow: 'rgba(0,0,0,.35)' }
+  };
+  const captions = captionPresets[plan.captionStyle] || captionPresets.clean;
   for (let index = 0; index < scenes.length; index += 1) {
     const scene = scenes[index];
     const started = performance.now();
@@ -360,8 +374,9 @@ async function renderVisualDraft(plan) {
       ctx.fillStyle = '#f5f3ef'; ctx.font = '800 47px Arial';
       const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, 610);
       titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, 52, 460 + lineIndex * 58));
-      ctx.fillStyle = '#d6c1bc'; ctx.font = '400 24px Arial';
+      ctx.fillStyle = captions.color; ctx.font = captions.font; ctx.shadowColor = captions.shadow; ctx.shadowBlur = plan.captionStyle === 'bold' ? 8 : 4;
       wrapCanvasText(ctx, scene.narration, 610).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, 52, 730 + lineIndex * 34));
+      ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(52, 1115, 616, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(52, 1115, 616 * ((index + progress) / scenes.length), 3);
       ctx.fillStyle = '#aaa5aa'; ctx.font = '400 16px monospace'; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, 52, 1170);
       await new Promise((resolve) => requestAnimationFrame(resolve));
