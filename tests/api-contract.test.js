@@ -71,3 +71,22 @@ test('media endpoint requires a search query', async () => {
   const res = await invoke(handler, { method: 'GET', url: '/api/media' });
   assert.equal(res.statusCode, 400);
 });
+
+
+test('auth endpoints reject unsupported methods', async () => {
+  const login = require('../api/auth/login');
+  const me = require('../api/auth/me');
+  const projects = require('../api/projects');
+  assert.equal((await invoke(login, { method: 'GET' })).statusCode, 405);
+  assert.equal((await invoke(me, { method: 'POST' })).statusCode, 405);
+  assert.equal((await invoke(projects, { method: 'PUT' })).statusCode, 405);
+});
+
+test('logout clears both HttpOnly session cookies', async () => {
+  const logout = require('../api/auth/logout');
+  const res = await invoke(logout, { method: 'POST', headers: {} });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.success, true);
+  assert.equal(res.headers['Set-Cookie'].length, 2);
+  assert.ok(res.headers['Set-Cookie'].every((cookie) => cookie.includes('Max-Age=0') && cookie.includes('HttpOnly')));
+});
