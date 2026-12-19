@@ -10,7 +10,7 @@ module.exports = async function handler(req, res) {
       body: JSON.stringify({ prompt: `${prompt} Composition aspect ratio ${aspectRatio || '9:16'}.`, seed: Math.floor(Math.random() * 2147483647) })
     });
     const data = await response.json();
-    if (!response.ok) return res.status(502).json({ error: data.error?.message || 'Gemini image generation failed.' });
+    if (!response.ok) return res.status(502).json({ error: data.errors?.[0]?.message || 'Cloudflare image generation failed.' });
     const image = data.result?.image;
     if (!image) return res.status(502).json({ error: 'Cloudflare returned no image.' });
     return res.status(200).json({ dataUrl: `data:image/jpeg;base64,${image}` });
