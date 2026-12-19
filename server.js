@@ -84,10 +84,33 @@ async function exchangeCode(code) {
 }
 
 async function handleApi(req, res, url) {
-  if (url.pathname === '/api/generate' && req.method === 'POST') {
-    const input = JSON.parse(await readBody(req));
-    if (!input.topic || input.topic.trim().length < 3) return sendJson(res, 400, { error: 'Enter a video topic first.' });
-    return sendJson(res, 200, await generatePlan(input));
+  const serverlessRoutes = {
+    '/api/generate': '../api/generate',
+    '/api/media': '../api/media',
+    '/api/voice': '../api/voice',
+    '/api/cloudinary': '../api/cloudinary',
+    '/api/auth/login': '../api/auth/login',
+    '/api/auth/me': '../api/auth/me',
+    '/api/auth/logout': '../api/auth/logout',
+    '/api/projects': '../api/projects'
+  };
+  if (serverlessRoutes[url.pathname]) {
+    if (['POST', 'PATCH', 'PUT'].includes(req.method)) {
+      const raw = await readBody(req);
+      try { req.body = raw ? JSON.parse(raw) : {}; }
+      catch { return sendJson(res, 400, { error: 'Request body must be valid JSON.' }); }
+    } else {
+      req.body = {};
+    }
+    res.status = (code) => { res.statusCode = code; return res; };
+    res.json = (body) => {
+      if (!res.headersSent) res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(body === undefined ? '' : JSON.stringify(body));
+      return res;
+    };
+    res.send = (body) => { res.end(body); return res; };
+    const handler = require(serverlessRoutes[url.pathname]);
+    return handler(req, res);
   }
   if (url.pathname === '/api/youtube/status') return sendJson(res, 200, { connected: fs.existsSync(tokenFile) });
   if (url.pathname === '/api/auth/youtube') {
