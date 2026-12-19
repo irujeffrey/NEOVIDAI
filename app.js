@@ -174,6 +174,21 @@ function clearThumbnail() {
   thumbnailDownloadLink.removeAttribute('href');
 }
 
+function clearRenderedDraft() {
+  draftBlob = null;
+  if (draftUrl) URL.revokeObjectURL(draftUrl);
+  draftUrl = null;
+  draftPreview.pause();
+  draftPreview.removeAttribute('src');
+  draftPreview.load();
+  draftPreview.hidden = true;
+  downloadLink.hidden = true;
+  clearThumbnail();
+  uploadButton.hidden = true;
+  cloudinaryLink.hidden = true;
+  mp4Link.hidden = true;
+}
+
 function getPublishingMetadata(plan) {
   const saved = plan?.publishing || {};
   return {
@@ -349,11 +364,7 @@ async function loadProjects() {
         currentPlan = project.plan || null;
         renderButton.disabled = false;
         renderButton.textContent = '▶ Render free video draft';
-        draftBlob = null;
-        draftPreview.hidden = true;
-        downloadLink.hidden = true;
-        clearThumbnail();
-        uploadButton.hidden = true;
+        clearRenderedDraft();
         if (!currentPlan) return;
         topic.value = project.title;
         format.value = project.format;
@@ -671,13 +682,7 @@ document.querySelector('#newProjectButton').addEventListener('click', () => {
   projectSavePromise = null;
   planPanel.hidden = true;
   renderPublishingPanel(null);
-  draftBlob = null;
-  draftPreview.hidden = true;
-  downloadLink.hidden = true;
-  clearThumbnail();
-  cloudinaryLink.hidden = true;
-  mp4Link.hidden = true;
-  uploadButton.hidden = true;
+  clearRenderedDraft();
   renderButton.disabled = false;
   renderButton.textContent = '▶ Render free video draft';
   topic.value = '';
@@ -991,7 +996,7 @@ renderButton.addEventListener('click', async () => {
   renderButton.textContent = '◌ Rendering draft…';
   try {
     if (projectSavePromise) await projectSavePromise;
-    clearThumbnail();
+    clearRenderedDraft();
     const renderResult = await renderVisualDraft(currentPlan, (progress, scene, totalScenes) => {
       renderButton.textContent = '◌ Rendering scene ' + scene + ' of ' + totalScenes + ' · ' + Math.round(progress * 100) + '%';
     });
@@ -1068,16 +1073,7 @@ window.addEventListener('neovidai:plan-updated', (event) => {
   if (!event.detail?.plan) return;
   currentPlan = event.detail.plan;
   if (event.detail.source !== 'publishing' && draftBlob) {
-    draftBlob = null;
-    if (draftUrl) URL.revokeObjectURL(draftUrl);
-    draftUrl = null;
-    draftPreview.pause();
-    draftPreview.hidden = true;
-    downloadLink.hidden = true;
-    clearThumbnail();
-    uploadButton.hidden = true;
-    cloudinaryLink.hidden = true;
-    mp4Link.hidden = true;
+    clearRenderedDraft();
     renderButton.disabled = false;
     renderButton.textContent = '▶ Render free video draft';
     showToast('Your edits changed. Render again to update the video draft.');
