@@ -87,6 +87,30 @@ test('voice endpoint rejects unsupported methods and reports missing configurati
   }
 });
 
+
+test('YouTube OAuth tokens are encrypted before being stored in a cookie', () => {
+  const previous = {
+    id: process.env.YOUTUBE_CLIENT_ID,
+    secret: process.env.YOUTUBE_CLIENT_SECRET,
+    redirect: process.env.YOUTUBE_REDIRECT_URI
+  };
+  process.env.YOUTUBE_CLIENT_ID = 'test-client';
+  process.env.YOUTUBE_CLIENT_SECRET = 'test-client-secret';
+  process.env.YOUTUBE_REDIRECT_URI = 'http://localhost:3000/api/auth/youtube/callback';
+  try {
+    const youtube = require('../api/_youtube');
+    const tokens = { access_token: 'private-access-token', refresh_token: 'private-refresh-token' };
+    const encoded = youtube.encodeTokens(tokens);
+    assert.equal(encoded.includes('private-access-token'), false);
+    assert.deepEqual(youtube.decodeTokens(encoded), tokens);
+    assert.equal(youtube.decodeTokens('not-a-valid-token'), null);
+  } finally {
+    if (previous.id === undefined) delete process.env.YOUTUBE_CLIENT_ID; else process.env.YOUTUBE_CLIENT_ID = previous.id;
+    if (previous.secret === undefined) delete process.env.YOUTUBE_CLIENT_SECRET; else process.env.YOUTUBE_CLIENT_SECRET = previous.secret;
+    if (previous.redirect === undefined) delete process.env.YOUTUBE_REDIRECT_URI; else process.env.YOUTUBE_REDIRECT_URI = previous.redirect;
+  }
+});
+
 test('media endpoint requires a search query', async () => {
   const handler = require('../api/media');
   const res = await invoke(handler, { method: 'GET', url: '/api/media' });
