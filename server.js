@@ -3,6 +3,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
+function loadLocalEnv() {
+  const envFile = path.join(__dirname, '.env');
+  if (!fs.existsSync(envFile)) return;
+  for (const line of fs.readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!match || Object.prototype.hasOwnProperty.call(process.env, match[1])) continue;
+    let value = match[2].trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    process.env[match[1]] = value;
+  }
+}
+loadLocalEnv();
+
 const root = __dirname;
 const storageDir = path.join(root, 'storage');
 const tokenFile = path.join(storageDir, 'youtube-token.json');
@@ -35,7 +48,7 @@ function ensureConfig() {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', (chunk) => { data += chunk; if (data.length > 100000) reject(new Error('Request body is too large.')); });
+    req.on('data', (chunk) => { data += chunk; if (data.length > 1000000) reject(new Error('Request body is too large (1 MB maximum).')); });
     req.on('end', () => resolve(data));
     req.on('error', reject);
   });
@@ -84,10 +97,33 @@ async function exchangeCode(code) {
 }
 
 async function handleApi(req, res, url) {
-  if (url.pathname === '/api/generate' && req.method === 'POST') {
-    const input = JSON.parse(await readBody(req));
-    if (!input.topic || input.topic.trim().length < 3) return sendJson(res, 400, { error: 'Enter a video topic first.' });
-    return sendJson(res, 200, await generatePlan(input));
+  const serverlessRoutes = {
+    '/api/generate': './api/generate',
+    '/api/media': './api/media',
+    '/api/voice': './api/voice',
+    '/api/cloudinary': './api/cloudinary',
+    '/api/auth/login': './api/auth/login',
+    '/api/auth/me': './api/auth/me',
+    '/api/auth/logout': './api/auth/logout',
+    '/api/projects': './api/projects'
+  };
+  if (serverlessRoutes[url.pathname]) {
+    if (['POST', 'PATCH', 'PUT'].includes(req.method)) {
+      const raw = await readBody(req);
+      try { req.body = raw ? JSON.parse(raw) : {}; }
+      catch { return sendJson(res, 400, { error: 'Request body must be valid JSON.' }); }
+    } else {
+      req.body = {};
+    }
+    res.status = (code) => { res.statusCode = code; return res; };
+    res.json = (body) => {
+      if (!res.headersSent) res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(body === undefined ? '' : JSON.stringify(body));
+      return res;
+    };
+    res.send = (body) => { res.end(body); return res; };
+    const handler = require(serverlessRoutes[url.pathname]);
+    return handler(req, res);
   }
   if (url.pathname === '/api/youtube/status') return sendJson(res, 200, { connected: fs.existsSync(tokenFile) });
   if (url.pathname === '/api/auth/youtube') {
@@ -116,9 +152,11 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     const requested = url.pathname === '/' ? '/index.html' : url.pathname;
-    const file = path.resolve(root, `.${requested}`);
-    if (!file.startsWith(root) || !fs.existsSync(file)) return sendJson(res, 404, { error: 'Not found.' });
-    res.writeHead(200, { 'Content-Type': mimeTypes[path.extname(file)] || 'application/octet-stream' });
+    const publicFiles = new Set(['/index.html', '/app.js', '/styles.css']);
+    if (!publicFiles.has(requested)) return sendJson(res, 404, { error: 'Not found.' });
+    const file = path.join(root, requested.slice(1));
+    if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return sendJson(res, 404, { error: 'Not found.' });
+    res.writeHead(200, { 'Content-Type': mimeTypes[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
     fs.createReadStream(file).pipe(res);
   } catch (error) {
     sendJson(res, 500, { error: error.message });

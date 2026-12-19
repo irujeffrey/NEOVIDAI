@@ -6,6 +6,15 @@ const previewTitle = document.querySelector('#previewTitle');
 const toast = document.querySelector('#toast');
 const projectList = document.querySelector('#projectList');
 const youtubeButton = document.querySelector('#youtubeButton');
+const accountButton = document.querySelector('#accountButton');
+const authDialog = document.querySelector('#authDialog');
+const authForm = document.querySelector('#authForm');
+const authHelp = document.querySelector('#authHelp');
+const authSubmit = document.querySelector('#authSubmit');
+const closeAuth = document.querySelector('#closeAuth');
+let currentUser = null;
+let currentProjectId = null;
+let projectSavePromise = null;
 const planPanel = document.querySelector('#planPanel');
 const planTitle = document.querySelector('#planTitle');
 const planHook = document.querySelector('#planHook');
@@ -28,17 +37,203 @@ const mp4Link = document.createElement('a');
 mp4Link.className = 'download-link';
 mp4Link.target = '_blank';
 mp4Link.rel = 'noreferrer';
-mp4Link.textContent = 'Open MP4 version →';
+mp4Link.textContent = 'Try Cloudinary MP4 conversion →';
 mp4Link.hidden = true;
 cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
 
 const formatLabels = { short: '9:16', landscape: '16:9', square: '1:1' };
+
+function safeHttpsUrl(value) {
+  try { const parsed = new URL(value); return parsed.protocol === 'https:' ? parsed.href : ''; }
+  catch { return ''; }
+}
 let toastTimer;
 let currentPlan = null;
 let draftUrl = null;
 let draftBlob = null;
+
+function renderPlan(plan) {
+  planTitle.textContent = plan.title || 'Your video plan';
+  planHook.textContent = plan.hook || '';
+  planDuration.textContent = plan.duration || '';
+  planVoice.textContent = plan.voice || '';
+  planMedia.textContent = plan.mediaSource || '';
+  sceneList.replaceChildren();
+  (Array.isArray(plan.scenes) ? plan.scenes : []).forEach((scene, index) => {
+    const item = document.createElement('article');
+    item.className = 'scene-item';
+    const number = document.createElement('span');
+    number.className = 'scene-number';
+    number.textContent = String(index + 1).padStart(2, '0');
+    const content = document.createElement('div');
+    const time = document.createElement('span');
+    time.className = 'scene-time';
+    time.textContent = scene.time || '';
+    const visual = document.createElement('strong');
+    visual.textContent = scene.visual || 'Scene';
+    const narrationText = document.createElement('p');
+    narrationText.textContent = scene.narration || '';
+    content.append(time, visual, narrationText);
+    item.append(number, content);
+    sceneList.append(item);
+  });
+  planPanel.hidden = false;
+}
+
+function updateAccount(user) {
+  currentUser = user || null;
+  accountButton.textContent = currentUser ? 'Sign out' : 'Sign in';
+  const profile = document.querySelector('.profile');
+  if (profile && currentUser) {
+    const name = profile.querySelector('strong');
+    const detail = profile.querySelector('small');
+    if (name) name.textContent = currentUser.email || 'Creator';
+    if (detail) detail.textContent = 'Personal creator account';
+  } else if (profile) {
+    const name = profile.querySelector('strong');
+    const detail = profile.querySelector('small');
+    if (name) name.textContent = 'Creator';
+    if (detail) detail.textContent = 'Personal account';
+  }
+}
+
+async function loadProjects() {
+  try {
+    const response = await fetch('/api/projects');
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Could not load projects.');
+    projectList.replaceChildren();
+    const header = document.createElement('div');
+    header.className = 'table-row table-head';
+    ['Project', 'Format', 'Updated', 'Status'].forEach((label) => {
+      const cell = document.createElement('span');
+      cell.textContent = label;
+      header.append(cell);
+    });
+    projectList.append(header);
+    (data.projects || []).forEach((project, index) => {
+      const row = document.createElement('div');
+      row.className = 'table-row';
+      const name = document.createElement('span');
+      name.className = 'project-name';
+      const thumb = document.createElement('span');
+      thumb.className = `project-thumb thumb-${['one', 'two', 'three'][index % 3]}`;
+      thumb.textContent = String(index + 1).padStart(2, '0');
+      const title = document.createElement('strong');
+      title.textContent = project.title;
+      name.append(thumb, title);
+      const projectFormat = document.createElement('span');
+      projectFormat.textContent = project.format === 'short' ? 'Short · 9:16' : project.format === 'landscape' ? 'Landscape · 16:9' : 'Square · 1:1';
+      const updated = document.createElement('span');
+      updated.textContent = project.updated_at ? new Date(project.updated_at).toLocaleString() : 'Recently';
+      const status = document.createElement('span');
+      status.className = 'status-pill green';
+      status.textContent = ({ script_ready: 'Script ready', rendered: 'Rendered', published: 'Published', archived: 'Archived' })[project.status] || 'Draft';
+      row.append(name, projectFormat, updated, status);
+      row.tabIndex = 0;
+      row.addEventListener('click', () => {
+        currentProjectId = project.id;
+        currentPlan = project.plan || null;
+        renderButton.disabled = false;
+        renderButton.textContent = '▶ Render video with voice';
+        draftBlob = null;
+        draftPreview.hidden = true;
+        downloadLink.hidden = true;
+        uploadButton.hidden = true;
+        if (!currentPlan) return;
+        topic.value = project.title;
+        format.value = project.format;
+        renderPlan(currentPlan);
+        if (project.render_url) {
+          cloudinaryLink.href = project.render_url;
+          cloudinaryLink.hidden = false;
+        } else {
+          cloudinaryLink.hidden = true;
+        }
+        loadMedia(project.title);
+        planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      projectList.append(row);
+    });
+    if (!data.projects?.length) {
+      const empty = document.createElement('div');
+      empty.className = 'table-row project-empty';
+      empty.textContent = 'No saved projects yet. Generate your first video plan.';
+      projectList.append(empty);
+    }
+  } catch (error) {
+    projectList.replaceChildren();
+    const empty = document.createElement('div');
+    empty.className = 'table-row project-empty';
+    empty.textContent = currentUser ? error.message : 'Sign in to load your saved projects.';
+    projectList.append(empty);
+  }
+}
+
+async function checkAccount() {
+  try {
+    const response = await fetch('/api/auth/me');
+    const data = await response.json();
+    updateAccount(data.authenticated ? data.user : null);
+    if (data.authenticated) await loadProjects();
+    else {
+      const empty = projectList.querySelector('.project-empty');
+      if (empty) empty.textContent = 'Sign in to load your saved projects.';
+    }
+  } catch {
+    updateAccount(null);
+  }
+}
+
+async function saveProject(plan, title) {
+  if (!currentUser) return;
+  const response = await fetch('/api/projects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: title.slice(0, 180), format: format.value, plan, status: 'script_ready' })
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Project could not be saved.');
+  currentProjectId = data.project?.id || null;
+  await loadProjects();
+}
+
+accountButton.addEventListener('click', async () => {
+  if (currentUser) {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    updateAccount(null);
+    await checkAccount();
+    showToast('You have signed out.');
+  } else authDialog.showModal();
+});
+closeAuth.addEventListener('click', () => authDialog.close());
+authForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  authSubmit.disabled = true;
+  authSubmit.textContent = 'Signing in…';
+  authHelp.textContent = '';
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: document.querySelector('#authEmail').value, password: document.querySelector('#authPassword').value })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Sign-in failed.');
+    updateAccount(data.user);
+    authDialog.close();
+    authForm.reset();
+    await loadProjects();
+    showToast('Welcome back. Your projects are loaded.');
+  } catch (error) {
+    authHelp.textContent = error.message;
+  } finally {
+    authSubmit.disabled = false;
+    authSubmit.textContent = 'Sign in';
+  }
+});
 
 function showToast(message) {
   toast.textContent = message;
@@ -52,9 +247,9 @@ function updatePreview() {
   const value = topic.value.trim();
   if (value) {
     const shortTitle = value.length > 43 ? `${value.slice(0, 40)}…` : value;
-    previewTitle.innerHTML = shortTitle.replace(/\n/g, '<br />');
+    previewTitle.textContent = shortTitle;
   } else {
-    previewTitle.innerHTML = 'Your next story<br />starts here.';
+    previewTitle.textContent = 'Your next story\nstarts here.';
   }
 }
 
@@ -70,6 +265,8 @@ form.addEventListener('submit', (event) => {
     return;
   }
 
+  currentProjectId = null;
+  projectSavePromise = null;
   const submitButton = form.querySelector('.primary-button');
   submitButton.disabled = true;
   submitButton.innerHTML = '<span>◌</span> Generating plan…';
@@ -82,14 +279,11 @@ form.addEventListener('submit', (event) => {
       planDuration.textContent = plan.duration;
       planVoice.textContent = plan.voice;
       planMedia.textContent = plan.mediaSource;
-      sceneList.innerHTML = plan.scenes.map((scene, index) => `<article class="scene-item"><span class="scene-number">0${index + 1}</span><div><span class="scene-time">${scene.time}</span><strong>${scene.visual}</strong><p>${scene.narration}</p></div></article>`).join('');
+      renderPlan(plan);
       planPanel.hidden = false;
       loadMedia(value);
-      const row = document.createElement('div');
-      row.className = 'table-row';
-      row.innerHTML = `<span class="project-name"><span class="project-thumb thumb-one">04</span><strong>${value.replace(/[<>]/g, '')}</strong></span><span>${format.options[format.selectedIndex].text}</span><span>Just now</span><span class="status-pill green">Plan ready</span>`;
-      projectList.appendChild(row);
-      showToast(plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
+      projectSavePromise = saveProject(plan, value).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
+      showToast(!currentUser ? 'Plan created. Sign in to save it to your personal workspace.' : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })
     .catch((error) => showToast(error.message))
@@ -97,32 +291,66 @@ form.addEventListener('submit', (event) => {
 });
 
 async function loadMedia(query) {
-  mediaGrid.innerHTML = '<span class="media-loading">Finding visuals…</span>';
+  mediaGrid.replaceChildren();
+  const loading = document.createElement('span');
+  loading.className = 'media-loading';
+  loading.textContent = 'Finding visuals…';
+  mediaGrid.append(loading);
   try {
     const response = await fetch(`/api/media?q=${encodeURIComponent(query)}`);
     const data = await response.json();
     currentPlan.media = data.items || [];
     mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
-    mediaGrid.innerHTML = currentPlan.media.length ? currentPlan.media.map((item) => `<a class="media-card" href="${item.page}" target="_blank" rel="noreferrer"><img src="${item.preview}" alt="${item.author || 'Stock visual'}"><span>${item.type}</span></a>`).join('') : '<span class="media-loading">No stock media found yet.</span>';
-  } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.innerHTML = ''; }
+    mediaGrid.replaceChildren();
+    if (currentPlan.media.length) {
+      currentPlan.media.forEach((item) => {
+        const pageUrl = safeHttpsUrl(item.page);
+        const previewUrl = safeHttpsUrl(item.preview);
+        if (!pageUrl || !previewUrl) return;
+        const card = document.createElement('a');
+        card.className = 'media-card';
+        card.href = pageUrl;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+        const image = document.createElement('img');
+        image.src = previewUrl;
+        image.alt = item.author ? `Stock visual by ${item.author}` : 'Stock visual';
+        image.loading = 'lazy';
+        const type = document.createElement('span');
+        type.textContent = item.type || 'media';
+        card.append(image, type);
+        mediaGrid.append(card);
+      });
+    } else {
+      const empty = document.createElement('span');
+      empty.className = 'media-loading';
+      empty.textContent = 'No stock media found yet.';
+      mediaGrid.append(empty);
+    }
+  } catch { mediaNote.textContent = 'Stock search is unavailable right now.'; mediaGrid.replaceChildren(); }
 }
 
 document.querySelector('#newProjectButton').addEventListener('click', () => {
+  currentPlan = null;
+  currentProjectId = null;
+  projectSavePromise = null;
+  planPanel.hidden = true;
+  draftBlob = null;
+  draftPreview.hidden = true;
+  downloadLink.hidden = true;
+  cloudinaryLink.hidden = true;
+  mp4Link.hidden = true;
+  uploadButton.hidden = true;
+  renderButton.disabled = false;
+  renderButton.textContent = '▶ Render video with voice';
   topic.value = '';
   updatePreview();
   topic.focus();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-youtubeButton.addEventListener('click', async () => {
-  try {
-    const response = await fetch('/api/youtube/status');
-    const status = await response.json();
-    if (status.connected) return showToast('YouTube is already connected.');
-    window.location.href = '/api/auth/youtube';
-  } catch {
-    showToast('Start the NEOVIDAI server before connecting YouTube.');
-  }
+youtubeButton.addEventListener('click', () => {
+  showToast('YouTube publishing is not ready yet. Secure channel connection and video upload are the next publishing milestone.');
 });
 
 if (new URLSearchParams(window.location.search).get('youtube') === 'connected') showToast('YouTube connected successfully.');
@@ -224,7 +452,7 @@ async function renderVisualDraft(plan) {
   audioSource.connect(audioContext.destination);
   const ambientMusic = createAmbientMusic(audioContext, audioDestination, audioBuffer.duration);
   const canvas = document.createElement('canvas');
-  canvas.width = 720; canvas.height = 1280;
+  [canvas.width, canvas.height] = format.value === 'landscape' ? [1280, 720] : format.value === 'square' ? [1080, 1080] : [720, 1280];
   const ctx = canvas.getContext('2d');
   const videoStream = canvas.captureStream(30);
   const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()]);
@@ -264,15 +492,22 @@ async function renderVisualDraft(plan) {
         ctx.fillStyle = imageShade;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
-      ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, 180 + progress * 40, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff9a78'; ctx.font = '500 20px monospace'; ctx.fillText(`NEOVIDAI / 00${index + 1}`, 52, 82);
-      ctx.fillStyle = '#f5f3ef'; ctx.font = '800 47px Arial';
-      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, 610);
-      titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, 52, 460 + lineIndex * 58));
-      ctx.fillStyle = '#d6c1bc'; ctx.font = '400 24px Arial';
-      wrapCanvasText(ctx, scene.narration, 610).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, 52, 730 + lineIndex * 34));
-      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(52, 1115, 616, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(52, 1115, 616 * ((index + progress) / scenes.length), 3);
-      ctx.fillStyle = '#aaa5aa'; ctx.font = '400 16px monospace'; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, 52, 1170);
+      const margin = canvas.width * 0.072;
+      const maxTextWidth = canvas.width - margin * 2;
+      ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, canvas.width * .25 + progress * 40, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff9a78'; ctx.font = `500 ${Math.round(canvas.width * .028)}px monospace`; ctx.fillText(`NEOVIDAI / 00${index + 1}`, margin, canvas.height * .065);
+      ctx.fillStyle = '#f5f3ef'; ctx.font = `800 ${Math.round(canvas.width * .065)}px Arial`;
+      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, maxTextWidth);
+      const titleY = canvas.height * .36;
+      const titleLineHeight = canvas.width * .08;
+      titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, margin, titleY + lineIndex * titleLineHeight));
+      ctx.fillStyle = '#d6c1bc'; ctx.font = `400 ${Math.round(canvas.width * .033)}px Arial`;
+      const narrationY = canvas.height * .59;
+      const narrationLineHeight = canvas.width * .047;
+      wrapCanvasText(ctx, scene.narration, maxTextWidth).slice(0, 3).forEach((line, lineIndex) => ctx.fillText(line, margin, narrationY + lineIndex * narrationLineHeight));
+      const progressY = canvas.height * .87;
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((index + progress) / scenes.length), 3);
+      ctx.fillStyle = '#aaa5aa'; ctx.font = `400 ${Math.round(canvas.width * .022)}px monospace`; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, margin, canvas.height * .915);
       await new Promise((resolve) => requestAnimationFrame(resolve));
     }
   }
@@ -288,6 +523,7 @@ renderButton.addEventListener('click', async () => {
   renderButton.disabled = true;
   renderButton.textContent = '◌ Rendering draft…';
   try {
+    if (projectSavePromise) await projectSavePromise;
     const blob = await renderVisualDraft(currentPlan);
     draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
@@ -325,10 +561,20 @@ uploadButton.addEventListener('click', async () => {
     if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed.');
     cloudinaryLink.href = data.secure_url;
     cloudinaryLink.hidden = false;
+    if (currentProjectId) {
+      const saved = await fetch(`/api/projects?id=${encodeURIComponent(currentProjectId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ render_asset: { secure_url: data.secure_url, public_id: data.public_id, format: data.format, duration: data.duration } })
+      });
+      const savedData = await saved.json();
+      if (!saved.ok) throw new Error(savedData.error || 'Video uploaded, but its project record could not be updated.');
+      await loadProjects();
+    }
     mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
     mp4Link.hidden = false;
     uploadButton.textContent = '✓ Saved to Cloudinary';
-    showToast('Video saved. Your MP4 version is ready from the link below.');
+    showToast('Video uploaded. An MP4 conversion link was created; verify playback before publishing.');
   } catch (error) {
     uploadButton.disabled = false;
     uploadButton.textContent = '☁ Save to Cloudinary';
@@ -337,3 +583,4 @@ uploadButton.addEventListener('click', async () => {
 });
 
 updatePreview();
+checkAccount();

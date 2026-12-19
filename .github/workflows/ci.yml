@@ -1,0 +1,40 @@
+name: NEOVIDAI CI
+
+concurrency:
+  group: neovidai-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches:
+      - main
+      - "neovidai/**"
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check server.js
+          node --check api/generate.js
+          node --check api/media.js
+          node --check api/voice.js
+          node --check api/cloudinary.js
+          node --check api/_lib/supabase.js
+          node --check api/auth/login.js
+          node --check api/auth/me.js
+          node --check api/auth/logout.js
+          node --check api/projects.js
+      - name: Run API contract tests
+        run: node --test tests/*.test.js
