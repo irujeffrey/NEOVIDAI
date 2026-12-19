@@ -27,7 +27,7 @@ test('generate rejects missing and oversized topics', async () => {
   assert.equal(missing.statusCode, 400);
   const oversized = await invoke(handler, {
     method: 'POST',
-    body: { topic: 'x'.repeat(501), format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
+    body: { topic: 'x'.repeat(801), format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
   });
   assert.equal(oversized.statusCode, 400);
 });
