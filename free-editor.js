@@ -164,7 +164,7 @@
       return { type: file.type.startsWith('video/') ? 'video' : 'image', url, preview: url, author: 'Your device' };
     });
     const active = getPlan(); if (!active) return;
-    updatePlan({ ...active, media: uploads });
+    updatePlan({ ...active, media: uploads, scenes: (active.scenes || []).map(scene => { const next = { ...scene }; delete next.mediaIndex; return next; }) });
     editor.querySelector('#freeVoiceNote').textContent = uploads.length + ' local visual(s) ready for this session. They are not uploaded to a cloud provider.';
   });
   editor.querySelector('#freeClearMedia').addEventListener('click', () => {
@@ -179,6 +179,7 @@
   editor.querySelector('#freeStopSpeak').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel()});
   window.addEventListener('neovidai:plan-ready',()=>{plan=getPlan();renderEditor()});
   window.addEventListener('neovidai:plan-updated',()=>{plan=getPlan()});
+  window.addEventListener('neovidai:media-ready',()=>{plan=getPlan();renderEditor()});
   const observer=new MutationObserver(()=>{if(!panel.hidden&&window.neovidaiPlan){plan=window.neovidaiPlan;renderEditor()}});
   observer.observe(panel,{attributes:true,attributeFilter:['hidden']});
 })();
