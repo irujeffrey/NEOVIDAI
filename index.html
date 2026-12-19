@@ -114,6 +114,28 @@
           </div>
         </section>
 
+        <section class="projects-section" id="publishing">
+          <div class="section-heading"><div><p class="eyebrow">Publishing preparation</p><h2>Prepare your video to publish</h2></div><span class="muted small">Create a reusable post package</span></div>
+          <div class="publishing-panel">
+            <p class="muted publishing-note">Prepare your title, description and hashtags for your chosen platform. This creates a downloadable package; it does not connect to or publish on social accounts.</p>
+            <div class="publishing-grid">
+              <label>Destination platform
+                <select id="publishPlatform"><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram Reels</option><option value="facebook">Facebook Reels</option></select>
+              </label>
+              <label>Post title
+                <input id="publishTitle" type="text" maxlength="180" placeholder="Your video title">
+              </label>
+            </div>
+            <label for="publishDescription">Description / caption
+              <textarea id="publishDescription" rows="4" maxlength="5000" placeholder="Write the description or caption for your video..."></textarea>
+            </label>
+            <label for="publishHashtags">Hashtags
+              <input id="publishHashtags" type="text" maxlength="1000" placeholder="#NEOVIDAI #VideoCreator">
+            </label>
+            <div class="publishing-actions"><button class="secondary-button" id="downloadPublishPack" type="button" disabled>Download publishing package</button><span class="muted small" id="publishStatus">Generate or open a project to prepare its publishing details.</span></div>
+          </div>
+        </section>
+
         <section class="projects-section" id="projects">
           <div class="section-heading"><div><p class="eyebrow">Recent work</p><h2>Projects in progress</h2></div><a class="text-link" href="#projects">View all <span>→</span></a></div>
           <label class="project-search-label" for="projectSearch">Search your projects</label><input id="projectSearch" class="project-search" type="search" placeholder="Search by project name or status"><div class="project-table" id="projectList"><div class="table-row table-head"><span>Project</span><span>Format</span><span>Updated</span><span>Status</span></div><div class="table-row project-empty"><span>Sign in to load your saved projects.</span></div></div>
