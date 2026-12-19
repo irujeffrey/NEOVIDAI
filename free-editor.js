@@ -48,7 +48,7 @@
   document.head.append(style);
   const editor = document.createElement('section');
   editor.className = 'free-edit-studio';
-  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set duration in seconds and choose video in/out points for each assigned clip. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><label class="free-caption-row" for="freeCaptionToggle"><input id="freeCaptionToggle" type="checkbox" checked> Burn narration captions into the exported video</label><p class="free-edit-note">Captions follow estimated reading-speed timings based on the narration in each scene and duration. Downloaded SRT subtitles use the same timing.</p><div class="free-music-row"><label for="freeMusicVolume">Generated ambient music volume <output id="freeMusicVolumeValue">100%</output><input id="freeMusicVolume" type="range" min="0" max="100" step="1" value="100"></label><button type="button" id="freeMusicMute" aria-pressed="false">Mute music</button></div><p class="free-edit-note">This is a simple soundtrack synthesized in your browser at no cost. It is embedded in the exported WebM draft; it is not a licensed music library.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p><div class="free-narration-row"><label for="freeNarrationAudio">Upload narration audio (MP3, WAV or other audio file)<input id="freeNarrationAudio" type="file" accept="audio/*"></label><button type="button" id="freeClearNarration">Remove audio</button><label for="freeVoiceoverVolume">Narration volume <output id="freeVoiceoverVolumeValue">100%</output><input id="freeVoiceoverVolume" type="range" min="0" max="100" step="1" value="100"></label></div><p class="free-edit-note" id="freeNarrationStatus">No narration audio uploaded. Upload a recorded or generated voice track to include it in your exported video. Audio files are local to this browser session and must be re-added after reopening a project.</p>';
+  editor.innerHTML = '<div class="free-edit-head"><h3>Free scene editor</h3><div class="free-edit-actions"><button type="button" id="freeAddScene">+ Add scene</button><button type="button" id="freeExportScript">Download script</button><button type="button" id="freeExportSrt">Download subtitles (.srt)</button></div></div><p class="free-edit-note">Edit scene text, change order, or remove scenes. Changes are used by the next render. Download your edited script or estimated-timing subtitles at any time.</p><section class="free-template-panel"><strong>Free creator templates</strong><p class="free-edit-note">Apply a starter structure, then customize every scene.</p><div class="free-template-grid" id="freeTemplateGrid"></div></section><section class="free-timeline"><div class="free-edit-head"><strong>Scene timeline</strong><span class="free-timeline-meta" id="freeTimelineTotal">No scenes yet</span></div><div class="free-timeline-track" id="freeTimelineTrack"></div><p class="free-edit-note">Set duration in seconds and choose video in/out points for each assigned clip. Select a timeline clip to jump to its scene editor.</p></section><div class="free-scene-editor" id="freeSceneEditor"></div><div class="free-voice-row"><label for="freeLocalMedia">Add your own visuals (this device only)</label><input id="freeLocalMedia" type="file" accept="image/*,video/*" multiple><button type="button" id="freeClearMedia">Clear uploaded visuals</button></div><p class="free-edit-note">Local uploads are used only in this browser session and are not uploaded to a paid cloud service. Add them again after reopening a project.</p><label class="free-caption-row" for="freeCaptionToggle"><input id="freeCaptionToggle" type="checkbox" checked> Burn narration captions into the exported video</label><p class="free-edit-note">Captions follow estimated reading-speed timings based on the narration in each scene and duration. Downloaded SRT subtitles use the same timing.</p><div class="free-music-row"><label for="freeMusicVolume">Generated ambient tone volume <output id="freeMusicVolumeValue">100%</output><input id="freeMusicVolume" type="range" min="0" max="100" step="1" value="100"></label><button type="button" id="freeMusicMute" aria-pressed="false">Mute ambient tones</button></div><p class="free-edit-note">This is a simple ambient tone synthesized in your browser at no cost. It is separate from any music track you upload.</p><div class="free-narration-row"><label for="freeBackgroundMusic">Upload background music (MP3, WAV or other audio file)<input id="freeBackgroundMusic" type="file" accept="audio/*"></label><button type="button" id="freeClearBackgroundMusic">Remove track</button><label for="freeBackgroundMusicVolume">Background music volume <output id="freeBackgroundMusicVolumeValue">100%</output><input id="freeBackgroundMusicVolume" type="range" min="0" max="100" step="1" value="100"></label><button type="button" id="freeBackgroundMusicMute" aria-pressed="false">Mute track</button></div><p class="free-edit-note" id="freeBackgroundMusicStatus">No background music uploaded. Add a local audio file to mix it into the exported video.</p><div class="free-voice-row"><label for="freeVoiceSelect">Device voice</label><select id="freeVoiceSelect"><option value="">Default device voice</option></select><button type="button" id="freeSpeak">▶ Preview narration</button><button type="button" id="freeStopSpeak">■ Stop</button></div><p class="free-edit-note" id="freeVoiceNote">Narration preview uses your browser/device speech engine. Available voices vary by device; this preview is not embedded in the exported video.</p><div class="free-narration-row"><label for="freeNarrationAudio">Upload narration audio (MP3, WAV or other audio file)<input id="freeNarrationAudio" type="file" accept="audio/*"></label><button type="button" id="freeClearNarration">Remove audio</button><label for="freeVoiceoverVolume">Narration volume <output id="freeVoiceoverVolumeValue">100%</output><input id="freeVoiceoverVolume" type="range" min="0" max="100" step="1" value="100"></label></div><p class="free-edit-note" id="freeNarrationStatus">No narration audio uploaded. Upload a recorded or generated voice track to include it in your exported video. Audio files are local to this browser session and must be re-added after reopening a project.</p>';
   panel.append(editor);
   const list = editor.querySelector('#freeSceneEditor');
   const voiceSelect = editor.querySelector('#freeVoiceSelect');
@@ -64,7 +64,14 @@
   const narrationStatus = editor.querySelector('#freeNarrationStatus');
   const voiceoverVolumeInput = editor.querySelector('#freeVoiceoverVolume');
   const voiceoverVolumeValue = editor.querySelector('#freeVoiceoverVolumeValue');
+  const backgroundMusicInput = editor.querySelector('#freeBackgroundMusic');
+  const clearBackgroundMusicButton = editor.querySelector('#freeClearBackgroundMusic');
+  const backgroundMusicStatus = editor.querySelector('#freeBackgroundMusicStatus');
+  const backgroundMusicVolumeInput = editor.querySelector('#freeBackgroundMusicVolume');
+  const backgroundMusicVolumeValue = editor.querySelector('#freeBackgroundMusicVolumeValue');
+  const backgroundMusicMuteButton = editor.querySelector('#freeBackgroundMusicMute');
   let localNarrationUrl = null;
+  let localBackgroundMusicUrl = null;
   let plan = null;
   let voices = [];
   function renderMusicControls(active) {
@@ -72,7 +79,7 @@
     const muted = active.musicMuted === true;
     musicVolumeInput.value = String(volume);
     musicVolumeValue.textContent = volume + '%';
-    musicMuteButton.textContent = muted ? 'Unmute music' : 'Mute music';
+    musicMuteButton.textContent = muted ? 'Unmute ambient tones' : 'Mute ambient tones';
     musicMuteButton.setAttribute('aria-pressed', String(muted));
     captionToggle.checked = active.captionEnabled !== false;
     const voiceoverVolume = Math.max(0, Math.min(100, Number.isFinite(Number(active.voiceoverVolume)) ? Number(active.voiceoverVolume) : 100));
@@ -81,6 +88,15 @@
     narrationStatus.textContent = active.voiceoverAudio?.name
       ? 'Narration track ready: ' + active.voiceoverAudio.name + '. It will be mixed into the next WebM export.'
       : 'No narration audio uploaded. Upload a recorded or generated voice track to include it in your exported video. Audio files are local to this browser session and must be re-added after reopening a project.';
+    const backgroundVolume = Math.max(0, Math.min(100, Number.isFinite(Number(active.backgroundMusicVolume)) ? Number(active.backgroundMusicVolume) : 100));
+    const backgroundMuted = active.backgroundMusicMuted === true;
+    backgroundMusicVolumeInput.value = String(backgroundVolume);
+    backgroundMusicVolumeValue.textContent = backgroundVolume + '%';
+    backgroundMusicMuteButton.textContent = backgroundMuted ? 'Unmute track' : 'Mute track';
+    backgroundMusicMuteButton.setAttribute('aria-pressed', String(backgroundMuted));
+    backgroundMusicStatus.textContent = active.backgroundMusicAudio?.name
+      ? 'Background music ready: ' + active.backgroundMusicAudio.name + '. It will loop and mix into the next WebM export.'
+      : 'No background music uploaded. Add a local audio file to mix it into the exported video.';
   }
   captionToggle.addEventListener('change', () => {
     const active = getPlan();
@@ -140,6 +156,49 @@
     narrationAudioInput.value = '';
     if (active) updatePlan({ ...active, voiceoverAudio: null });
     narrationStatus.textContent = 'Narration audio removed.';
+  });
+  backgroundMusicInput.addEventListener('change', () => {
+    const active = getPlan();
+    const file = backgroundMusicInput.files?.[0];
+    if (!active || !file) return;
+    if (!file.type.startsWith('audio/')) {
+      backgroundMusicStatus.textContent = 'Choose a supported audio file.';
+      backgroundMusicInput.value = '';
+      return;
+    }
+    if (file.size > 100 * 1024 * 1024) {
+      backgroundMusicStatus.textContent = 'Background music must be 100 MB or smaller.';
+      backgroundMusicInput.value = '';
+      return;
+    }
+    if (localBackgroundMusicUrl) URL.revokeObjectURL(localBackgroundMusicUrl);
+    localBackgroundMusicUrl = URL.createObjectURL(file);
+    updatePlan({ ...active, backgroundMusicAudio: { url: localBackgroundMusicUrl, name: file.name } });
+    backgroundMusicStatus.textContent = 'Background music ready: ' + file.name + '. It will loop and mix into the next WebM export.';
+  });
+  clearBackgroundMusicButton.addEventListener('click', () => {
+    const active = getPlan();
+    if (localBackgroundMusicUrl) URL.revokeObjectURL(localBackgroundMusicUrl);
+    localBackgroundMusicUrl = null;
+    backgroundMusicInput.value = '';
+    if (active) updatePlan({ ...active, backgroundMusicAudio: null });
+    backgroundMusicStatus.textContent = 'Background music removed.';
+  });
+  backgroundMusicVolumeInput.addEventListener('input', () => {
+    const active = getPlan();
+    if (!active) return;
+    const volume = Math.max(0, Math.min(100, Number(backgroundMusicVolumeInput.value) || 0));
+    plan = { ...active, backgroundMusicVolume: volume };
+    window.neovidaiPlan = plan;
+    backgroundMusicVolumeValue.textContent = volume + '%';
+  });
+  backgroundMusicVolumeInput.addEventListener('change', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, backgroundMusicVolume: Math.max(0, Math.min(100, Number(backgroundMusicVolumeInput.value) || 0)) });
+  });
+  backgroundMusicMuteButton.addEventListener('click', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, backgroundMusicMuted: active.backgroundMusicMuted !== true });
   });
   const getPlan = () => window.neovidaiPlan || plan;
   function updatePlan(next) {
@@ -337,7 +396,7 @@
   if('speechSynthesis'in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices}
   editor.querySelector('#freeSpeak').addEventListener('click',()=>{const p=getPlan();if(!p||!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const text=(p.scenes||[]).map(s=>s.narration).filter(Boolean).join(' ');if(!text){editor.querySelector('#freeVoiceNote').textContent='Add narration to at least one scene first.';return}const utterance=new SpeechSynthesisUtterance(text);const selected=voiceSelect.value;if(selected!==''&&voices[Number(selected)])utterance.voice=voices[Number(selected)];utterance.rate=1;window.speechSynthesis.speak(utterance);editor.querySelector('#freeVoiceNote').textContent='Playing a device-generated preview. Voice availability and sound quality depend on your browser and operating system.'});
   editor.querySelector('#freeStopSpeak').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel()});
-  window.addEventListener('neovidai:plan-ready',()=>{plan=getPlan();if(localNarrationUrl&&plan.voiceoverAudio?.url!==localNarrationUrl){URL.revokeObjectURL(localNarrationUrl);localNarrationUrl=null;narrationAudioInput.value=''}renderEditor()});
+  window.addEventListener('neovidai:plan-ready',()=>{plan=getPlan();if(localNarrationUrl&&plan.voiceoverAudio?.url!==localNarrationUrl){URL.revokeObjectURL(localNarrationUrl);localNarrationUrl=null;narrationAudioInput.value=''}if(localBackgroundMusicUrl&&plan.backgroundMusicAudio?.url!==localBackgroundMusicUrl){URL.revokeObjectURL(localBackgroundMusicUrl);localBackgroundMusicUrl=null;backgroundMusicInput.value=''}renderEditor()});
   window.addEventListener('neovidai:plan-updated',()=>{plan=getPlan()});
   window.addEventListener('neovidai:media-ready',()=>{plan=getPlan();renderEditor()});
   const observer=new MutationObserver(()=>{if(!panel.hidden&&window.neovidaiPlan){plan=window.neovidaiPlan;renderEditor()}});
