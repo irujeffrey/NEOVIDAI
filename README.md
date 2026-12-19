@@ -96,3 +96,8 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Production monitoring, rate limiting, abuse protection, and complete deployment checks.
 
 Publishing must remain a separate, explicit approval step. Do not auto-publish a generated video without the creator reviewing and approving it.
+
+
+## AI-generated scene visuals
+
+Choose **AI-generated visuals** as the media source to create a custom image for each scene. This uses Cloudflare Workers AI (FLUX Schnell). Configure `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in Vercel or your local environment. Provider free-tier limits apply; NEOVIDAI does not enable paid upgrades automatically.
