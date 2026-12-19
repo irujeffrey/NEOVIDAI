@@ -955,6 +955,7 @@ async function loadMedia(query) {
 document.querySelector('#newProjectButton').addEventListener('click', async () => {
   if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
   currentPlan = null;
+  window.neovidaiPlan = null;
   currentProjectId = null;
   projectSavePromise = null;
   planPanel.hidden = true;
@@ -963,7 +964,9 @@ document.querySelector('#newProjectButton').addEventListener('click', async () =
   renderButton.disabled = false;
   renderButton.textContent = '▶ Render free video draft';
   topic.value = '';
-  updatePreview();
+  if (scriptInput) scriptInput.value = '';
+  if (inputMode) inputMode.value = 'topic';
+  updateInputMode();
   topic.focus();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
