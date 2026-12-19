@@ -92,6 +92,37 @@
         field.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,[key]:field.value}:item)};updatePlan(copy)});
         wrap.append(field);card.append(wrap);
       });
+      const mediaItems = (active.media || []).filter(item => item && (item.preview || item.url));
+      const mediaWrap = document.createElement('label');
+      mediaWrap.textContent = 'Visual for this scene';
+      const mediaSelect = document.createElement('select');
+      const automaticOption = new Option('Automatic sequence', '');
+      mediaSelect.add(automaticOption);
+      mediaItems.forEach((item, mediaIndex) => {
+        const kind = item.type === 'video' ? 'Video' : 'Image';
+        const source = item.author || item.name || 'Uploaded / stock visual';
+        mediaSelect.add(new Option(kind + ' ' + (mediaIndex + 1) + ' · ' + source, String(mediaIndex)));
+      });
+      mediaSelect.value = Number.isInteger(scene.mediaIndex) && scene.mediaIndex >= 0 && scene.mediaIndex < mediaItems.length ? String(scene.mediaIndex) : '';
+      mediaSelect.disabled = mediaItems.length === 0;
+      mediaSelect.addEventListener('change', () => {
+        const copy = { ...getPlan(), scenes: getPlan().scenes.map((item, i) => {
+          if (i !== index) return item;
+          const next = { ...item };
+          if (mediaSelect.value === '') delete next.mediaIndex;
+          else next.mediaIndex = Number(mediaSelect.value);
+          return next;
+        }) };
+        updatePlan(copy);
+      });
+      mediaWrap.append(mediaSelect);
+      card.append(mediaWrap);
+      if (!mediaItems.length) {
+        const mediaHint = document.createElement('p');
+        mediaHint.className = 'free-edit-note';
+        mediaHint.textContent = 'Add local visuals above or wait for stock visuals to load to assign one to this scene.';
+        card.append(mediaHint);
+      }
       list.append(card);
     });
   }
@@ -139,7 +170,7 @@
   editor.querySelector('#freeClearMedia').addEventListener('click', () => {
     localMediaUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
     localMediaInput.value = '';
-    const active = getPlan(); if (active) { const copy={...active}; delete copy.media; updatePlan(copy); }
+    const active = getPlan(); if (active) { const copy={...active,scenes:(active.scenes||[]).map(scene=>{const next={...scene};delete next.mediaIndex;return next;})}; delete copy.media; updatePlan(copy); }
     editor.querySelector('#freeVoiceNote').textContent = 'Local visuals cleared. Stock visuals can be loaded again from the media search.';
   });
   function loadVoices(){if(!('speechSynthesis'in window)){editor.querySelector('#freeVoiceNote').textContent='This browser does not support device speech synthesis.';editor.querySelector('#freeSpeak').disabled=true;return}voices=window.speechSynthesis.getVoices();const previous=voiceSelect.value;voiceSelect.replaceChildren(new Option('Default device voice',''));voices.forEach((v,i)=>voiceSelect.add(new Option(v.name+' ('+v.lang+')',String(i))));voiceSelect.value=previous}
