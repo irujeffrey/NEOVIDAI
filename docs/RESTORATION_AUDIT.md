@@ -12,7 +12,6 @@ This document records the comparison between the original `backup/main-before-ne
 - **Transition presets:** Cut, Cross dissolve, Fade from black, and Slide are available per scene.
 - **AI scene images:** Cloudflare FLUX image generation remains available through the restored `/api/generate-image` route. The endpoint requires an authenticated creator session so public visitors cannot consume the configured provider quota.
 
-- **Creator registration:** a Supabase-backed sign-up flow is available in the account dialog, including email-confirmation handling. Local-only projects remain available without an account.
 
 ## Preserved from the newer Creator Studio
 
