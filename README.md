@@ -68,7 +68,7 @@ A push to `main` only triggers automatic deployment if the repository is connect
 
 ## Personal-first account setup
 
-See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) and the [restoration audit](docs/RESTORATION_AUDIT.md). Create a Supabase project, run `supabase/schema.sql`, create your personal user in Supabase Auth, then set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in your local `.env` and hosting environment. Public registration is intentionally disabled. Sessions use HttpOnly cookies, and project records are protected by Postgres Row Level Security so each creator can access only their own projects.
+See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md), the [restoration audit](docs/RESTORATION_AUDIT.md), and the [deployment checklist](docs/DEPLOYMENT_CHECKLIST.md). Create a Supabase project, run `supabase/schema.sql`, create your personal user in Supabase Auth, then set `SUPABASE_URL` and `SUPABASE_ANON_KEY` in your local `.env` and hosting environment. Public registration is intentionally disabled. Sessions use HttpOnly cookies, and project records are protected by Postgres Row Level Security so each creator can access only their own projects.
 
 ## Honest feature status
 
