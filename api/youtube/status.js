@@ -1,5 +1,7 @@
 const { getAccessToken, appendCookies } = require('../_youtube');
+const { handleYouTubeUpload } = require('../_lib/youtube-upload');
 module.exports = async function handler(req, res) {
+  if (req.method === 'POST') return handleYouTubeUpload(req, res);
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
   try {
     const auth = await getAccessToken(req, res);

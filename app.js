@@ -69,6 +69,9 @@ const publishHashtags = document.querySelector('#publishHashtags');
 const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
 const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
+const youtubePrivacy = document.querySelector('#youtubePrivacy');
+const publishYoutubeButton = document.querySelector('#publishYoutubeButton');
+const youtubeVideoLink = document.querySelector('#youtubeVideoLink');
 let youtubeConnected = false;
 const exportLocalBackupButton = document.querySelector('#exportLocalBackup');
 const importLocalBackupButton = document.querySelector('#importLocalBackupButton');
@@ -362,6 +365,11 @@ function renderPlan(plan) {
   });
   planPanel.hidden = false;
   renderPublishingPanel(plan);
+  if (publishYoutubeButton) publishYoutubeButton.disabled = !youtubeConnected || !(plan?.mp4Url);
+  if (youtubeVideoLink) {
+    youtubeVideoLink.href = plan?.youtubeUrl || '';
+    youtubeVideoLink.hidden = !plan?.youtubeUrl;
+  }
 }
 
 function updateAccount(user) {
@@ -456,6 +464,9 @@ async function loadProjects() {
         renderButton.textContent = '▶ Render free video draft';
         clearRenderedDraft();
         if (!currentPlan) return;
+        if (!currentPlan.mp4Url && project.render_url) {
+          currentPlan.mp4Url = project.render_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
+        }
         inputMode.value = currentPlan.sourceMode === 'script' ? 'script' : 'topic';
         topic.value = currentPlan.sourceMode === 'script' ? '' : (currentPlan.sourceText || project.title);
         if (scriptInput) scriptInput.value = currentPlan.sourceMode === 'script' ? (currentPlan.sourceScript || currentPlan.sourceText || '') : '';
@@ -980,12 +991,57 @@ async function refreshYouTubeStatus() {
       ? 'Connected: ' + (status.channel?.title || 'YouTube channel')
       : (status.error || 'YouTube is not connected.');
     youtubeButton.textContent = youtubeConnected ? '✓ YouTube connected' : '↗ Connect YouTube';
+    if (publishYoutubeButton) publishYoutubeButton.disabled = !youtubeConnected || !(currentPlan?.mp4Url);
   } catch {
     youtubeConnected = false;
     youtubeChannelStatus.textContent = 'YouTube connection could not be checked.';
     youtubeButton.textContent = '↗ Connect YouTube';
+    if (publishYoutubeButton) publishYoutubeButton.disabled = true;
   }
 }
+
+publishYoutubeButton?.addEventListener('click', async () => {
+  const active = window.neovidaiPlan || currentPlan;
+  if (!active?.mp4Url) {
+    showToast('Render your video and save it to Cloudinary before publishing.');
+    return;
+  }
+  if (youtubePrivacy.value === 'public' && !window.confirm('This will publish the video publicly on your YouTube channel. Anyone may be able to view it. Continue?')) return;
+  publishYoutubeButton.disabled = true;
+  publishYoutubeButton.textContent = 'Publishing…';
+  youtubeChannelStatus.textContent = 'Uploading your video to YouTube. Keep this page open.';
+  try {
+    const tags = publishHashtags.value.trim().split(/\s+/).map((tag) => tag.replace(/^#/, '')).filter(Boolean).slice(0, 30);
+    const response = await fetch('/api/youtube/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        videoUrl: active.mp4Url,
+        title: publishTitle.value.trim() || active.title || 'NEOVIDAI video',
+        description: publishDescription.value.trim(),
+        tags,
+        privacyStatus: youtubePrivacy.value
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
+    currentPlan = { ...active, youtubeUrl: data.url, youtubeVideoId: data.id };
+    window.neovidaiPlan = currentPlan;
+    if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
+    if (youtubeVideoLink) {
+      youtubeVideoLink.href = data.url || '';
+      youtubeVideoLink.hidden = !data.url;
+    }
+    youtubeChannelStatus.textContent = 'Published: ' + (data.title || currentPlan.title);
+    showToast('Your video has been published to YouTube.');
+  } catch (error) {
+    youtubeChannelStatus.textContent = error.message;
+    showToast(error.message);
+  } finally {
+    publishYoutubeButton.textContent = '↗ Publish rendered video to YouTube';
+    publishYoutubeButton.disabled = !youtubeConnected || !(currentPlan?.mp4Url);
+  }
+});
 
 youtubeButton.addEventListener('click', async () => {
   if (!currentUser) {
@@ -1406,8 +1462,14 @@ uploadButton.addEventListener('click', async () => {
     }
     mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
     mp4Link.hidden = false;
+    if (currentPlan) {
+      currentPlan = { ...currentPlan, mp4Url: mp4Link.href };
+      window.neovidaiPlan = currentPlan;
+      if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
+    }
     uploadButton.textContent = '✓ Saved to Cloudinary';
-    showToast('Video uploaded. An MP4 conversion link was created; verify playback before publishing.');
+    await refreshYouTubeStatus();
+    showToast('Video saved to Cloudinary. Its MP4 version is ready for your explicit YouTube publishing approval.');
   } catch (error) {
     uploadButton.disabled = false;
     uploadButton.textContent = '☁ Save to Cloudinary';
