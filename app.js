@@ -421,7 +421,7 @@ async function loadProjects() {
           } else {
             await deleteLocalProject(project.id);
           }
-          if (currentUser) await deleteLocalMedia(project.id);
+          if (currentUser) await deleteLocalMedia(project.id).catch(() => false);
           if (currentProjectId === project.id) { currentProjectId = null; currentPlan = null; planPanel.hidden = true; renderPublishingPanel(null); }
           showToast('Project deleted.');
           await loadProjects();
