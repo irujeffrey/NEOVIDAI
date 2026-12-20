@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="NEOVIDAI turns one idea into a ready-to-publish video." />
     <title>NEOVIDAI — AI video studio</title>
-    <link rel="stylesheet" href="styles.css" />\n    <link rel="stylesheet" href="jingle-studio.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="jingle-studio.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -16,7 +17,8 @@
         </a>
 
         <nav class="primary-nav" aria-label="Main navigation">
-          <a class="nav-item active" href="#studio"><span class="nav-icon">✦</span>Studio</a>\n          <a class="nav-item" href="#jingle-studio"><span class="nav-icon">♫</span>Jingle Studio</a>
+          <a class="nav-item active" href="#studio"><span class="nav-icon">✦</span>Studio</a>
+          <a class="nav-item" href="#jingle-studio"><span class="nav-icon">♫</span>Jingle Studio</a>
           <a class="nav-item" href="#projects"><span class="nav-icon">▣</span>Projects</a>
           <a class="nav-item" href="#publishing"><span class="nav-icon">↗</span>Publishing</a>
         </nav>
@@ -118,7 +120,8 @@
         <section class="projects-section" id="jingle-studio">
           <div class="section-heading"><div><p class="eyebrow">Audio-led creative production</p><h2>Jingle Studio</h2></div><span class="status-pill">Free browser-based editor</span></div>
           <p class="jingle-intro">Turn your script, voiceover, soundtrack and supplied images or footage into a polished promotional video. NEOVIDAI plans the scenes, creates branded kinetic typography and renders a reviewable draft locally in your browser.</p>
-          <p class="jingle-scope-note">Current scope: upload a recorded voiceover; built-in text-to-speech, cloud rendering and cross-device sync are not included in this first version.</p>\n          <div class="jingle-workspace">
+          <p class="jingle-scope-note">Current scope: upload a recorded voiceover; built-in text-to-speech, cloud rendering and cross-device sync are not included in this first version.</p>
+          <div class="jingle-workspace">
             <form id="jingleForm">
               <div class="jingle-grid">
                 <div class="jingle-form-panel">
@@ -148,7 +151,10 @@
             <div class="jingle-storyboard" id="jingleStoryboard" hidden><p class="eyebrow">Storyboard preview</p><h3>Scene-by-scene storyboard</h3><p class="muted small">The storyboard groups your script into scenes and pairs them with your supplied media in upload order. Review the edit before rendering.</p><div class="jingle-scenes" id="jingleScenes"></div></div>
           </div>
         </section>
-\n\n\n        <section class="workflow-section">
+
+
+
+        <section class="workflow-section">
           <div class="section-heading"><div><p class="eyebrow">The workflow</p><h2>From idea to everywhere.</h2></div><span class="muted small">Your content, your approval, your channels.</span></div>
           <div class="workflow-grid">
             <article class="workflow-card"><span class="step-number">01</span><span class="workflow-icon">✎</span><h3>Shape the story</h3><p>Turn a rough topic into a clear script and scene-by-scene plan.</p></article>
@@ -188,8 +194,10 @@
         <footer class="footer"><span>NEOVIDAI <span class="muted">· Make more. Move faster.</span></span><span class="muted">v0.1 prototype</span></footer>
       </main>
     </div>
-    <dialog class="auth-dialog" id="authDialog"><form id="authForm" class="auth-card"><button type="button" class="dialog-close" id="closeAuth" aria-label="Close">×</button><p class="eyebrow">Creator account</p><h2>Sign in to NEOVIDAI</h2><p class="muted">Optional cloud sync for your private projects and future connected channels. Local projects work without signing in.</p><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="username" required placeholder="you@example.com"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" required placeholder="Your password"><button class="primary-button" type="submit" id="authSubmit">Sign in</button><p class="auth-help" id="authHelp">Personal account access is configured through Supabase.</p></form></dialog>\n    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="auth-dialog" id="authDialog"><form id="authForm" class="auth-card"><button type="button" class="dialog-close" id="closeAuth" aria-label="Close">×</button><p class="eyebrow">Creator account</p><h2>Sign in to NEOVIDAI</h2><p class="muted">Optional cloud sync for your private projects and future connected channels. Local projects work without signing in.</p><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="username" required placeholder="you@example.com"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" required placeholder="Your password"><button class="primary-button" type="submit" id="authSubmit">Sign in</button><p class="auth-help" id="authHelp">Personal account access is configured through Supabase.</p></form></dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="app.js"></script>
-    <script src="free-editor.js"></script>\n    <script src="jingle-studio.js"></script>
+    <script src="free-editor.js"></script>
+    <script src="jingle-studio.js"></script>
   </body>
 </html>
