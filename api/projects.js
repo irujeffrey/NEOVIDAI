@@ -20,7 +20,7 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ error: 'Project title is required and must be 180 characters or fewer.' });
       }
       if (!['short', 'landscape', 'square'].includes(format)) return res.status(400).json({ error: 'Choose a supported video format.' });
-      if (!plan || typeof plan !== 'object' || !Array.isArray(plan.scenes) || plan.scenes.length < 1 || plan.scenes.length > 8) return res.status(400).json({ error: 'A valid video plan with 1–8 scenes is required.' });
+      if (!plan || typeof plan !== 'object' || !Array.isArray(plan.scenes) || plan.scenes.length < 1 || plan.scenes.length > 40) return res.status(400).json({ error: 'A valid video plan with 1–40 scenes is required.' });
       if (Buffer.byteLength(JSON.stringify(plan), 'utf8') > 750000) return res.status(413).json({ error: 'The project plan is too large to save.' });
       if (!['script_ready', 'rendered', 'published', 'archived'].includes(status)) return res.status(400).json({ error: 'Choose a supported project status.' });
       const rows = await databaseRequest(session, 'projects', {

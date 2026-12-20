@@ -191,3 +191,43 @@ test('script demo planner splits long unpunctuated paragraphs without dropping w
     else process.env.GEMINI_API_KEY = previous;
   }
 });
+
+
+test('project API accepts plans with up to 40 scenes and rejects 41', async () => {
+  const previous = {
+    url: process.env.SUPABASE_URL,
+    key: process.env.SUPABASE_ANON_KEY,
+    fetch: global.fetch
+  };
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+  let inserts = 0;
+  global.fetch = async (url) => {
+    if (String(url).includes('/auth/v1/user')) {
+      return new Response(JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', email: 'creator@example.com' }), { status: 200 });
+    }
+    if (String(url).includes('/rest/v1/projects')) {
+      inserts++;
+      return new Response(JSON.stringify([{ id: '22222222-2222-4222-8222-222222222222' }]), { status: 201 });
+    }
+    throw new Error('Unexpected test fetch: ' + url);
+  };
+  try {
+    const handler = require('../api/projects');
+    const request = (count) => ({
+      method: 'POST',
+      url: '/api/projects',
+      headers: { cookie: 'neovidai_access=test-access' },
+      body: { title: 'Long-form video', format: 'landscape', plan: { scenes: Array.from({ length: count }, (_, i) => ({ narration: 'Scene ' + (i + 1) })) } }
+    });
+    const accepted = await invoke(handler, request(40));
+    assert.equal(accepted.statusCode, 201);
+    const rejected = await invoke(handler, request(41));
+    assert.equal(rejected.statusCode, 400);
+    assert.equal(inserts, 1);
+  } finally {
+    global.fetch = previous.fetch;
+    if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
+    if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+  }
+});
