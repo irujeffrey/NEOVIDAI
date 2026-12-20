@@ -1,0 +1,33 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+function invoke(handler, req) {
+  return new Promise((resolve, reject) => {
+    const res = { statusCode: 200, headers: {}, status(code) { this.statusCode = code; return this; }, getHeader(name) { return this.headers[name]; }, setHeader(name,value) { this.headers[name]=value; }, json(body) { this.body=body; resolve(this); return this; }, redirect(location) { this.statusCode=302; this.headers.Location=location; resolve(this); return this; }, end(body) { this.body=body; resolve(this); return this; } };
+    Promise.resolve(handler(req,res)).catch(reject);
+  });
+}
+test('YouTube OAuth tokens are encrypted and authenticated before storage', () => {
+  const previous={id:process.env.YOUTUBE_CLIENT_ID,secret:process.env.YOUTUBE_CLIENT_SECRET,redirect:process.env.YOUTUBE_REDIRECT_URI};
+  process.env.YOUTUBE_CLIENT_ID='test-client';process.env.YOUTUBE_CLIENT_SECRET='test-client-secret';process.env.YOUTUBE_REDIRECT_URI='http://localhost:3000/api/auth/youtube/callback';
+  try { const youtube=require('../api/_youtube');const tokens={access_token:'private-access-token',refresh_token:'private-refresh-token',owner_id:'creator-123'};const encoded=youtube.encodeTokens(tokens);assert.equal(encoded.includes('private-access-token'),false);assert.deepEqual(youtube.decodeTokens(encoded),tokens);assert.equal(youtube.decodeTokens('not-a-valid-token'),null); }
+  finally { if(previous.id===undefined)delete process.env.YOUTUBE_CLIENT_ID;else process.env.YOUTUBE_CLIENT_ID=previous.id;if(previous.secret===undefined)delete process.env.YOUTUBE_CLIENT_SECRET;else process.env.YOUTUBE_CLIENT_SECRET=previous.secret;if(previous.redirect===undefined)delete process.env.YOUTUBE_REDIRECT_URI;else process.env.YOUTUBE_REDIRECT_URI=previous.redirect; }
+});
+test('YouTube OAuth start requires a signed-in NEOVIDAI creator', async () => {
+  const previous={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_ANON_KEY,id:process.env.YOUTUBE_CLIENT_ID,secret:process.env.YOUTUBE_CLIENT_SECRET,redirect:process.env.YOUTUBE_REDIRECT_URI,fetch:global.fetch};
+  process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_ANON_KEY='test-anon-key';process.env.YOUTUBE_CLIENT_ID='test-client';process.env.YOUTUBE_CLIENT_SECRET='test-client-secret';process.env.YOUTUBE_REDIRECT_URI='http://localhost:3000/api/auth/youtube/callback';global.fetch=async()=>new Response('{}',{status:401});
+  try { const handler=require('../api/auth/youtube');const res=await invoke(handler,{method:'GET',headers:{cookie:'neovidai_access=bad-token'}});assert.equal(res.statusCode,401); }
+  finally { global.fetch=previous.fetch;if(previous.url===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=previous.url;if(previous.key===undefined)delete process.env.SUPABASE_ANON_KEY;else process.env.SUPABASE_ANON_KEY=previous.key;if(previous.id===undefined)delete process.env.YOUTUBE_CLIENT_ID;else process.env.YOUTUBE_CLIENT_ID=previous.id;if(previous.secret===undefined)delete process.env.YOUTUBE_CLIENT_SECRET;else process.env.YOUTUBE_CLIENT_SECRET=previous.secret;if(previous.redirect===undefined)delete process.env.YOUTUBE_REDIRECT_URI;else process.env.YOUTUBE_REDIRECT_URI=previous.redirect; }
+});
+test('YouTube OAuth callback rejects a different creator before exchanging the code', async () => {
+  const previous={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_ANON_KEY,id:process.env.YOUTUBE_CLIENT_ID,secret:process.env.YOUTUBE_CLIENT_SECRET,redirect:process.env.YOUTUBE_REDIRECT_URI,fetch:global.fetch};
+  process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_ANON_KEY='test-anon-key';process.env.YOUTUBE_CLIENT_ID='test-client';process.env.YOUTUBE_CLIENT_SECRET='test-client-secret';process.env.YOUTUBE_REDIRECT_URI='http://localhost:3000/api/auth/youtube/callback';let googleCalls=0;
+  global.fetch=async(url)=>{if(String(url).includes('/auth/v1/user'))return new Response(JSON.stringify({id:'creator-two'}),{status:200});googleCalls++;throw new Error('Google token exchange must not occur');};
+  try { const handler=require('../api/auth/youtube/callback');const res=await invoke(handler,{method:'GET',query:{code:'oauth-code',state:'state-value'},headers:{cookie:'neovidai_access=test-access; neovidai_youtube_state=state-value.creator-one'}});assert.equal(res.statusCode,400);assert.equal(googleCalls,0); }
+  finally { global.fetch=previous.fetch;if(previous.url===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=previous.url;if(previous.key===undefined)delete process.env.SUPABASE_ANON_KEY;else process.env.SUPABASE_ANON_KEY=previous.key;if(previous.id===undefined)delete process.env.YOUTUBE_CLIENT_ID;else process.env.YOUTUBE_CLIENT_ID=previous.id;if(previous.secret===undefined)delete process.env.YOUTUBE_CLIENT_SECRET;else process.env.YOUTUBE_CLIENT_SECRET=previous.secret;if(previous.redirect===undefined)delete process.env.YOUTUBE_REDIRECT_URI;else process.env.YOUTUBE_REDIRECT_URI=previous.redirect; }
+});
+test('YouTube tokens cannot be used by a different signed-in creator', async () => {
+  const previous={url:process.env.SUPABASE_URL,key:process.env.SUPABASE_ANON_KEY,id:process.env.YOUTUBE_CLIENT_ID,secret:process.env.YOUTUBE_CLIENT_SECRET,redirect:process.env.YOUTUBE_REDIRECT_URI,fetch:global.fetch};
+  process.env.SUPABASE_URL='https://example.supabase.co';process.env.SUPABASE_ANON_KEY='test-anon-key';process.env.YOUTUBE_CLIENT_ID='test-client';process.env.YOUTUBE_CLIENT_SECRET='test-client-secret';process.env.YOUTUBE_REDIRECT_URI='http://localhost:3000/api/auth/youtube/callback';
+  try { const youtube=require('../api/_youtube');const encoded=youtube.encodeTokens({access_token:'private-access-token',refresh_token:'private-refresh-token',owner_id:'creator-one',expires_at:Date.now()+3600000});global.fetch=async()=>new Response(JSON.stringify({id:'creator-two'}),{status:200});const result=await youtube.getAccessToken({headers:{cookie:'neovidai_access=test-access; neovidai_youtube_tokens='+encoded}},{setHeader(){}});assert.equal(result.accessToken,null); }
+  finally { global.fetch=previous.fetch;if(previous.url===undefined)delete process.env.SUPABASE_URL;else process.env.SUPABASE_URL=previous.url;if(previous.key===undefined)delete process.env.SUPABASE_ANON_KEY;else process.env.SUPABASE_ANON_KEY=previous.key;if(previous.id===undefined)delete process.env.YOUTUBE_CLIENT_ID;else process.env.YOUTUBE_CLIENT_ID=previous.id;if(previous.secret===undefined)delete process.env.YOUTUBE_CLIENT_SECRET;else process.env.YOUTUBE_CLIENT_SECRET=previous.secret;if(previous.redirect===undefined)delete process.env.YOUTUBE_REDIRECT_URI;else process.env.YOUTUBE_REDIRECT_URI=previous.redirect; }
+});
