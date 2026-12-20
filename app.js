@@ -133,7 +133,11 @@ async function putLocalMedia(projectId, items) {
 
 async function cacheProjectMedia(projectId, items) {
   try {
-    await putLocalMedia(projectId, sanitizeBackupMedia(items));
+    const safeItems = sanitizeBackupMedia(items);
+    const containsOnlySessionUploads = Array.isArray(items) && items.length > 0 &&
+      items.every((item) => typeof item?.preview === 'string' && item.preview.startsWith('blob:'));
+    if (containsOnlySessionUploads && !safeItems.length) return true;
+    await putLocalMedia(projectId, safeItems);
     return true;
   } catch (error) {
     if (mediaNote) mediaNote.textContent = 'Your project was saved, but this browser could not cache its visuals: ' + error.message;
