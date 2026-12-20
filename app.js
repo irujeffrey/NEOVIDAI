@@ -68,6 +68,8 @@ const publishDescription = document.querySelector('#publishDescription');
 const publishHashtags = document.querySelector('#publishHashtags');
 const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
+const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
+let youtubeConnected = false;
 const exportLocalBackupButton = document.querySelector('#exportLocalBackup');
 const importLocalBackupButton = document.querySelector('#importLocalBackupButton');
 const importLocalBackupFile = document.querySelector('#importLocalBackupFile');
@@ -498,14 +500,12 @@ async function checkAccount() {
     const response = await fetch('/api/auth/me');
     const data = await response.json();
     updateAccount(data.authenticated ? data.user : null);
-    if (data.authenticated) await loadProjects();
-    else {
-      await loadProjects();
-    }
+    await loadProjects();
   } catch {
     updateAccount(null);
     await loadProjects();
   }
+  await refreshYouTubeStatus();
 }
 
 async function setCurrentProjectStatus(status) {
@@ -600,6 +600,7 @@ authForm.addEventListener('submit', async (event) => {
     authDialog.close();
     authForm.reset();
     await loadProjects();
+    await refreshYouTubeStatus();
     if (pendingAiMediaGeneration && currentPlan && mediaSource.value.startsWith('AI-generated')) {
       pendingAiMediaGeneration = false;
       loadMedia(currentPlan.title || '');
@@ -970,11 +971,46 @@ document.querySelector('#newProjectButton').addEventListener('click', async () =
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-youtubeButton.addEventListener('click', () => {
-  showToast('YouTube publishing is not ready yet. Secure channel connection and video upload are the next publishing milestone.');
+async function refreshYouTubeStatus() {
+  try {
+    const response = await fetch('/api/youtube/status');
+    const status = await response.json();
+    youtubeConnected = Boolean(response.ok && status.connected);
+    youtubeChannelStatus.textContent = youtubeConnected
+      ? 'Connected: ' + (status.channel?.title || 'YouTube channel')
+      : (status.error || 'YouTube is not connected.');
+    youtubeButton.textContent = youtubeConnected ? '✓ YouTube connected' : '↗ Connect YouTube';
+  } catch {
+    youtubeConnected = false;
+    youtubeChannelStatus.textContent = 'YouTube connection could not be checked.';
+    youtubeButton.textContent = '↗ Connect YouTube';
+  }
+}
+
+youtubeButton.addEventListener('click', async () => {
+  if (!currentUser) {
+    authDialog.showModal();
+    showToast('Sign in before connecting your YouTube channel.');
+    return;
+  }
+  try {
+    const response = await fetch('/api/youtube/status');
+    const status = await response.json();
+    if (response.ok && status.connected) {
+      await refreshYouTubeStatus();
+      showToast('Your YouTube channel is already connected.');
+      return;
+    }
+    window.location.href = '/api/auth/youtube';
+  } catch {
+    showToast('Could not reach the YouTube connection service.');
+  }
 });
 
-if (new URLSearchParams(window.location.search).get('youtube') === 'connected') showToast('YouTube connected successfully.');
+if (new URLSearchParams(window.location.search).get('youtube') === 'connected') {
+  showToast('YouTube connected successfully.');
+  window.history.replaceState({}, document.title, window.location.pathname);
+}
 
 function wrapCanvasText(ctx, text, maxWidth) {
   const words = text.split(' ');
