@@ -4,7 +4,7 @@ NEOVIDAI is an AI-assisted video creation workspace. This repository contains th
 
 ## Current architecture
 
-- `index.html`, `styles.css`, `app.js`, `free-editor.js` — browser-based creator studio, local-first project workspace, and zero-cost scene editor.
+- `index.html`, `styles.css`, `app.js`, `free-editor.js` — browser-based creator studio, local-first project workspace, and zero-cost scene editor.\n- `jingle-studio.js`, `jingle-studio.css` — separate script-led Jingle Studio with local media ingestion, branded scene cards, browser-side WebM rendering, and local storyboard saves.
 - `api/generate.js` — Gemini-powered script and scene-plan generation, with a clearly labelled demo fallback.
 - `api/media.js` — Pixabay stock image/video search.
 - `api/voice.js` — ElevenLabs narration generation.
@@ -83,14 +83,14 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. This does not publish to social accounts.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
 - Local YouTube OAuth authorization flow.
-- Responsive creator-studio layout and API contract tests.
+- Responsive creator-studio layout and API contract tests.\n- Jingle Studio first implementation: script-to-scene storyboard, uploaded image/video assignment by order, configurable visual theme and aspect ratio, voiceover/music mix, browser MediaRecorder WebM export, preview and local storyboard save.
 
 ### Not yet complete
 - Public SaaS registration, onboarding, billing, team workspaces, and account recovery.
-- Full multitrack editing timeline, audio waveform editing, precision voiceover synchronization, reusable brand kits, and frame-accurate caption timing. The current free editor supports scene text edits, scene ordering, scene addition/removal, per-scene video in/out points, cut/cross-dissolve transitions, local image/video uploads, a local narration audio track, ambient soundtrack controls, estimated-timing burned-in captions, and script/subtitle downloads, plus a PNG thumbnail captured from the first rendered frame, render progress feedback, and repeat rendering after edits.
+- Jingle Studio remains an initial browser-rendered editor, not yet a full AI-directed broadcast post-production system: no speech-to-word timing, beat detection, true multitrack timeline, waveform editing, scene-level drag-and-drop, advanced transitions, motion-graphic templates, reusable brand kits, or frame-accurate subtitle timing. Uploaded clips currently provide a visual source frame rather than fully edited source-video segments. The current free editor supports scene text edits, scene ordering, scene addition/removal, per-scene video in/out points, cut/cross-dissolve transitions, local image/video uploads, a local narration audio track, ambient soundtrack controls, estimated-timing burned-in captions, and script/subtitle downloads, plus a PNG thumbnail captured from the first rendered frame, render progress feedback, and repeat rendering after edits.
 - AI-generated video/image provider integration.
 - A searchable, persistent cloud asset library; current user media and narration uploads are local to the browser session.
-- Reliable cross-browser MP4 export; current browser render produces WebM. The current subtitle export uses estimated timing and needs final synchronization against the rendered video.
+- Reliable cross-browser MP4 export; current browser render produces WebM. MP4/H.264 requires a future encoder or server-side render path. The current subtitle export uses estimated timing and needs final synchronization against the rendered video.
 - End-to-end YouTube video publishing, scheduling, metadata, thumbnail, and status tracking.
 - Facebook Pages connection and publishing.
 - Production monitoring, rate limiting, abuse protection, and complete deployment checks.
