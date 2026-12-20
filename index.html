@@ -184,6 +184,11 @@
             <div class="publishing-actions"><button class="secondary-button" id="downloadPublishPack" type="button" disabled>Download publishing package</button><span class="muted small" id="publishStatus">Generate or open a project to prepare its publishing details.</span></div>
             <div class="publishing-actions youtube-publishing-actions">
               <span class="muted small" id="youtubeChannelStatus">YouTube is not connected.</span>
+              <label>Visibility
+                <select id="youtubePrivacy"><option value="private" selected>Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
+              </label>
+              <button class="secondary-button" id="publishYoutubeButton" type="button" disabled>↗ Publish rendered video to YouTube</button>
+              <a class="download-link" id="youtubeVideoLink" hidden target="_blank" rel="noopener noreferrer">Open published YouTube video</a>
             </div>
           </div>
         </section>
