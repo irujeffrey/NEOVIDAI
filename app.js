@@ -13,6 +13,7 @@ const authHelp = document.querySelector('#authHelp');
 const authSubmit = document.querySelector('#authSubmit');
 const closeAuth = document.querySelector('#closeAuth');
 let currentUser = null;
+let pendingAiMediaGeneration = false;
 let currentProjectId = null;
 let projectSavePromise = null;
 const planPanel = document.querySelector('#planPanel');
@@ -505,6 +506,10 @@ authForm.addEventListener('submit', async (event) => {
     authDialog.close();
     authForm.reset();
     await loadProjects();
+    if (pendingAiMediaGeneration && currentPlan && mediaSource.value.startsWith('AI-generated')) {
+      pendingAiMediaGeneration = false;
+      loadMedia(currentPlan.title || '');
+    }
     showToast(currentPlan
       ? 'Welcome back. Cloud projects are loaded. Your open local project remains on this device until you edit and save it to cloud.'
       : 'Welcome back. Your cloud projects are loaded.');
@@ -687,6 +692,21 @@ form.addEventListener('submit', async (event) => {
 async function loadMedia(query) {
   const requestId = ++mediaRequestId;
   const planId = currentPlan?.id;
+  if (mediaSource.value.startsWith('AI-generated')) {
+    if (!currentUser) {
+      pendingAiMediaGeneration = true;
+      mediaGrid.replaceChildren();
+      mediaNote.textContent = 'Sign in with your private creator account before generating AI scene images.';
+      showToast('Sign in is required for protected AI image generation.');
+      return;
+    }
+    const approved = window.confirm('Generate one image for each scene using Cloudflare Workers AI? Free quota limits apply. Provider charges may apply if your account exceeds its free allowance. NEOVIDAI will not upgrade your plan. Continue only if you approve this provider usage.');
+    if (!approved) {
+      mediaGrid.replaceChildren();
+      mediaNote.textContent = 'AI image generation was cancelled. Choose stock media or upload your own visuals instead.';
+      return;
+    }
+  }
   mediaGrid.replaceChildren();
   const loading = document.createElement('span');
   loading.className = 'media-loading';

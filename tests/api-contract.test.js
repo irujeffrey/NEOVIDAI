@@ -124,3 +124,30 @@ test('media endpoint returns an empty demo result when Pixabay is not configured
     else process.env.PIXABAY_API_KEY = previous;
   }
 });
+
+
+test('AI image generation refuses unauthenticated requests before contacting the provider', async () => {
+  const previous = {
+    url: process.env.SUPABASE_URL,
+    key: process.env.SUPABASE_ANON_KEY,
+    fetch: global.fetch
+  };
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+  let providerCalls = 0;
+  global.fetch = async (url) => {
+    if (String(url).includes('/auth/v1/user')) return new Response('{}', { status: 401 });
+    providerCalls++;
+    throw new Error('Provider should not be called');
+  };
+  try {
+    const handler = require('../api/generate-image');
+    const res = await invoke(handler, { method: 'POST', headers: {}, body: { prompt: 'Cinematic mountain landscape' } });
+    assert.equal(res.statusCode, 401);
+    assert.equal(providerCalls, 0);
+  } finally {
+    global.fetch = previous.fetch;
+    if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
+    if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+  }
+});
