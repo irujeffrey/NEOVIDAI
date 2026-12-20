@@ -23,6 +23,10 @@ module.exports = async function handler(req, res) {
     if (!videoResponse.ok) return res.status(502).json({ error: 'NEOVIDAI could not retrieve the saved MP4.' });
     const contentType = videoResponse.headers.get('content-type') || '';
     if (contentType && !/video\/mp4/i.test(contentType)) return res.status(415).json({ error: 'The saved Cloudinary asset is not an MP4 video.' });
+    const contentLength = Number(videoResponse.headers.get('content-length'));
+    if (Number.isFinite(contentLength) && contentLength > MAX_VIDEO_BYTES) {
+      return res.status(413).json({ error: 'This video is too large for the current server upload workflow (128 MB maximum).' });
+    }
     const video = Buffer.from(await videoResponse.arrayBuffer());
     if (!video.length) return res.status(502).json({ error: 'The saved Cloudinary MP4 is empty.' });
     if (video.length > MAX_VIDEO_BYTES) return res.status(413).json({ error: 'This video is too large for the current server upload workflow (128 MB maximum).' });
