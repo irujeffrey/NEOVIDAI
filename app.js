@@ -1,5 +1,11 @@
 const form = document.querySelector('#videoForm');
 const topic = document.querySelector('#topic');
+const inputMode = document.querySelector('#inputMode');
+const scriptInput = document.querySelector('#script');
+const scriptInputWrap = document.querySelector('#scriptInputWrap');
+const topicInputWrap = document.querySelector('#topicInputWrap');
+const topicLabel = document.querySelector('#topicLabel');
+const detailLevel = document.querySelector('#detailLevel');
 const format = document.querySelector('#format');
 const previewFormat = document.querySelector('#previewFormat');
 const previewTitle = document.querySelector('#previewTitle');
@@ -372,7 +378,10 @@ async function loadProjects() {
         renderButton.textContent = '▶ Render free video draft';
         clearRenderedDraft();
         if (!currentPlan) return;
-        topic.value = project.title;
+        inputMode.value = currentPlan.sourceMode === 'script' ? 'script' : 'topic';
+        topic.value = currentPlan.sourceMode === 'script' ? '' : (currentPlan.sourceText || project.title);
+        if (scriptInput) scriptInput.value = currentPlan.sourceMode === 'script' ? (currentPlan.sourceScript || currentPlan.sourceText || '') : '';
+        updateInputMode();
         format.value = project.format;
         renderPlan(currentPlan);
         if (project.render_url) {
@@ -530,7 +539,7 @@ function showToast(message) {
 
 function updatePreview() {
   previewFormat.textContent = formatLabels[format.value];
-  const value = topic.value.trim();
+  const value = (inputMode?.value === 'script' ? scriptInput?.value : topic.value).trim();
   if (value) {
     const shortTitle = value.length > 43 ? `${value.slice(0, 40)}…` : value;
     previewTitle.textContent = shortTitle;
@@ -641,6 +650,16 @@ importLocalBackupFile?.addEventListener('change', async () => {
   }
 });
 topic.addEventListener('input', updatePreview);
+scriptInput?.addEventListener('input', updatePreview);
+function updateInputMode() {
+  const mode = inputMode?.value || 'topic';
+  if (topicInputWrap) topicInputWrap.hidden = mode !== 'topic';
+  if (scriptInputWrap) scriptInputWrap.hidden = mode !== 'script';
+  if (topicLabel) topicLabel.textContent = mode === 'script' ? 'Complete video script' : 'Video topic';
+  updatePreview();
+}
+inputMode?.addEventListener('change', updateInputMode);
+updateInputMode();
 format.addEventListener('change', () => {
   updatePreview();
   if (!currentPlan) return;
@@ -654,12 +673,14 @@ format.addEventListener('change', () => {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const value = topic.value.trim();
+  const mode = inputMode?.value === 'script' ? 'script' : 'topic';
+  const value = (mode === 'script' ? scriptInput?.value : topic.value).trim();
   if (!value) {
-    topic.focus();
-    showToast('Give your video a topic to get started.');
+    (mode === 'script' ? scriptInput : topic)?.focus();
+    showToast(mode === 'script' ? 'Paste your video script first.' : 'Give your video a topic to get started.');
     return;
   }
+  if (currentUser && !window.confirm('Live Gemini planning may use your configured API quota. Provider charges may apply if your free allowance is exceeded. NEOVIDAI will not upgrade your plan. Continue only if you approve this provider usage.')) return;
 
   if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
   currentProjectId = null;
@@ -667,19 +688,29 @@ form.addEventListener('submit', async (event) => {
   const submitButton = form.querySelector('.primary-button');
   submitButton.disabled = true;
   submitButton.innerHTML = '<span>◌</span> Generating plan…';
-  fetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: value, format: format.options[format.selectedIndex].text, voice: document.querySelector('#voice').value, mediaSource: document.querySelector('#mediaSource').value }) })
+  fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      inputMode: mode,
+      topic: mode === 'topic' ? value : '',
+      script: mode === 'script' ? value : '',
+      detailLevel: detailLevel?.value || 'standard',
+      format: format.options[format.selectedIndex].text,
+      voice: document.querySelector('#voice').value,
+      mediaSource: document.querySelector('#mediaSource').value
+    })
+  })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
     .then((plan) => {
+      plan.sourceMode = mode;
+      plan.sourceText = value;
+      if (mode === 'script') plan.sourceScript = value;
       currentPlan = plan;
-      planTitle.textContent = plan.title;
-      planHook.textContent = plan.hook;
-      planDuration.textContent = plan.duration;
-      planVoice.textContent = plan.voice;
-      planMedia.textContent = plan.mediaSource;
       renderPlan(plan);
       planPanel.hidden = false;
-      loadMedia(value);
-      projectSavePromise = saveProject(plan, value).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
+      loadMedia(plan.title || value.slice(0, 100));
+      projectSavePromise = saveProject(plan, plan.title || value.slice(0, 180)).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
       showToast(!currentUser
         ? (plan.status === 'demo' ? 'Demo plan created and saved on this device. Add GEMINI_API_KEY for live AI generation.' : 'Your plan was created and saved on this device.')
         : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');

@@ -27,9 +27,9 @@ test('generate rejects missing and oversized topics', async () => {
   assert.equal(missing.statusCode, 400);
   const oversized = await invoke(handler, {
     method: 'POST',
-    body: { topic: 'x'.repeat(501), format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
+    body: { topic: 'x'.repeat(801), format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
   });
-  assert.equal(oversized.statusCode, 400);
+  assert.equal(oversized.statusCode, 413);
 });
 
 test('generate returns a structured demo plan when Gemini is not configured', async () => {
@@ -43,7 +43,7 @@ test('generate returns a structured demo plan when Gemini is not configured', as
     });
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.status, 'demo');
-    assert.equal(res.body.scenes.length, 4);
+    assert.ok(res.body.scenes.length >= 5);
     assert.equal(typeof res.body.scenes[0].narration, 'string');
   } finally {
     if (previous === undefined) delete process.env.GEMINI_API_KEY;
@@ -149,5 +149,45 @@ test('AI image generation refuses unauthenticated requests before contacting the
     global.fetch = previous.fetch;
     if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
     if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+  }
+});
+
+test('generate supports full-script input and preserves supplied wording in demo mode', async () => {
+  const previous = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    const handler = require('../api/generate');
+    const script = 'First sentence. Second sentence. Third sentence.';
+    const res = await invoke(handler, {
+      method: 'POST',
+      body: { inputMode: 'script', script, detailLevel: 'quick', format: 'short', voice: 'Narrator', mediaSource: 'Stock' }
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.sourceMode, 'script');
+    assert.equal(res.body.sourceScript, script);
+    assert.equal(res.body.scenes.map((scene) => scene.narration).join(' '), script);
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  }
+});
+
+test('script demo planner splits long unpunctuated paragraphs without dropping words', async () => {
+  const previous = process.env.GEMINI_API_KEY;
+  delete process.env.GEMINI_API_KEY;
+  try {
+    const handler = require('../api/generate');
+    const script = Array.from({ length: 320 }, (_, index) => 'word' + index).join(' ');
+    const res = await invoke(handler, {
+      method: 'POST',
+      body: { inputMode: 'script', script, detailLevel: 'deep', format: 'landscape', voice: 'Narrator', mediaSource: 'Stock' }
+    });
+    assert.equal(res.statusCode, 200);
+    assert.ok(res.body.scenes.length > 1);
+    assert.ok(res.body.scenes.length <= 40);
+    assert.equal(res.body.scenes.map((scene) => scene.narration).join(' '), script);
+  } finally {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
   }
 });
