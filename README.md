@@ -88,7 +88,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - AI-generated video/image provider integration.
 - A searchable, persistent cloud asset library; current user media and narration uploads are local to the browser session.
 - Reliable cross-browser MP4 export; current browser render produces WebM. The current subtitle export uses estimated timing and needs final synchronization against the rendered video.
-- End-to-end YouTube video publishing, scheduling, metadata, thumbnail, and status tracking.
+- YouTube upload/publishing is available for Cloudinary MP4 drafts after explicit creator approval; scheduling and thumbnail uploads remain out of scope.
 - Facebook Pages connection and publishing.
 - Production monitoring, rate limiting, abuse protection, and complete deployment checks.
 
