@@ -35,7 +35,7 @@ Run the API contract tests:
 node --test tests/*.test.js
 ```
 
-For local YouTube channel connection, configure `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REDIRECT_URI`. Register the exact callback URI in your Google Cloud OAuth client. Tokens are encrypted in an HttpOnly cookie and bound to the signed-in NEOVIDAI creator; they are not written to a local token file. This batch restores channel connection and status only; video upload/publishing is a separate next step.
+For local YouTube channel connection, configure `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REDIRECT_URI`. Register the exact callback URI in your Google Cloud OAuth client. Tokens are encrypted in an HttpOnly cookie and bound to the signed-in NEOVIDAI creator; they are not written to a local token file. NEOVIDAI can upload a Cloudinary MP4 to the connected channel after the creator explicitly clicks Publish. Upload visibility defaults to Private; Public requires a second confirmation.
 
 ## Environment variables for API deployment
 
@@ -61,7 +61,7 @@ Never place provider secrets in browser code or commit them to Git.
 
 The `api/` directory uses serverless-style Node.js handlers and can be deployed with a compatible platform such as Vercel. The root HTML/CSS/JS files are the static frontend.
 
-YouTube channel connection uses serverless routes under `api/auth/youtube/` and `api/youtube/status.js`, so it can run on Vercel when the three OAuth environment variables are configured. Video upload/publishing is not included in this batch. The current repository also has no Facebook Pages OAuth or publishing implementation.
+YouTube channel connection uses serverless routes under `api/auth/youtube/` and `api/youtube/status.js`, so it can run on Vercel when the three OAuth environment variables are configured. Video uploads use the YouTube Data API and the creator's explicit approval; no video is published automatically. The current repository also has no Facebook Pages OAuth or publishing implementation.
 
 A push to `main` only triggers automatic deployment if the repository is connected to a hosting provider and that provider's deployment integration is enabled. Verify the actual deployment in the hosting dashboard.
 
@@ -79,7 +79,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Local IndexedDB project storage and editor auto-save work without a Supabase account, with editable project names and local workspace backup/restore; cloud project storage is optional and requires the user's own Supabase setup. Local visuals, narration audio and background music must be re-added after reopening a project.
 - Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. This does not publish to social accounts.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
-- Secure YouTube channel connection with encrypted HttpOnly tokens, creator binding, token refresh, and channel status. Video publishing is not yet enabled.
+- Secure YouTube channel connection with encrypted HttpOnly tokens, creator binding, token refresh, channel status, and explicit Cloudinary-MP4 upload. Publishing defaults to Private; public visibility requires confirmation.
 - Responsive creator-studio layout and API contract tests.
 
 ### Not yet complete
