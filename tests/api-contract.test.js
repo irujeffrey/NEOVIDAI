@@ -7,6 +7,7 @@ function invoke(handler, req) {
       statusCode: 200,
       headers: {},
       status(code) { this.statusCode = code; return this; },
+      getHeader(name) { return this.headers[name]; },
       setHeader(name, value) { this.headers[name] = value; },
       json(body) { this.body = body; resolve(this); return this; },
       send(body) { this.body = body; resolve(this); return this; }
