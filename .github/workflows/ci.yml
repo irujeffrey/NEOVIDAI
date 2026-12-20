@@ -26,7 +26,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
-          node --check free-editor.js
+          node --check free-editor.js\n          node --check jingle-studio.js
           node --check server.js
           node --check api/generate.js
           node --check api/media.js
