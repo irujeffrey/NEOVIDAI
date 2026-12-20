@@ -114,7 +114,7 @@
     preview.src=renderUrl;preview.hidden=false;status.textContent='Draft rendered successfully. Preview it and download the WebM file.';
     stream.getTracks().forEach(t=>t.stop());await audioCtx.close();renderBtn.disabled=false;
   }
-  form.addEventListener('submit',async e=>{e.preventDefault();try{assets=await loadFiles(visualsInput.files);scenes=buildScenes();renderSceneList();drawFrame(scenes[0],0,4,0);}catch(err){status.textContent=err.message;}});
+  form.addEventListener('submit',async e=>{e.preventDefault();try{assets=await loadFiles(visualsInput.files);scenes=buildScenes();renderSceneList();renderBtn.disabled=false;drawFrame(scenes[0],0,4,0);}catch(err){status.textContent=err.message;}});
   voiceInput.addEventListener('change',()=>{if(voiceUrl)URL.revokeObjectURL(voiceUrl);voiceUrl=voiceInput.files[0]?URL.createObjectURL(voiceInput.files[0]):'';});
   musicInput.addEventListener('change',()=>{if(musicUrl)URL.revokeObjectURL(musicUrl);musicUrl=musicInput.files[0]?URL.createObjectURL(musicInput.files[0]):'';});
   renderBtn.addEventListener('click',()=>renderVideo().catch(err=>{status.textContent='Render could not finish: '+err.message;renderBtn.disabled=false;}));
