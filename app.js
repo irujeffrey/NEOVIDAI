@@ -79,10 +79,11 @@ function openLocalProjectDb() {
   if (!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support local project storage.'));
   if (!localProjectDbPromise) {
     localProjectDbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open('neovidai-personal-workspace', 1);
+      const request = indexedDB.open('neovidai-personal-workspace', 2);
       request.onupgradeneeded = () => {
         const db = request.result;
         if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'projectId' });
       };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error || new Error('Could not open local project storage.'));
@@ -109,6 +110,52 @@ async function getLocalProject(id) {
   });
 }
 
+async function getLocalMedia(projectId) {
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('media', 'readonly').objectStore('media').get(projectId);
+    request.onsuccess = () => resolve(request.result?.items || []);
+    request.onerror = () => reject(request.error || new Error('Could not load saved project visuals.'));
+  });
+}
+
+async function putLocalMedia(projectId, items) {
+  if (!projectId || !Array.isArray(items)) return;
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('media', 'readwrite');
+    transaction.objectStore('media').put({ projectId, items, updated_at: new Date().toISOString() });
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not save project visuals in this browser.'));
+    transaction.onabort = () => reject(transaction.error || new Error('Project visual save was cancelled.'));
+  });
+}
+
+async function cacheProjectMedia(projectId, items) {
+  try {
+    const safeItems = sanitizeBackupMedia(items);
+    const containsOnlySessionUploads = Array.isArray(items) && items.length > 0 &&
+      items.every((item) => typeof item?.preview === 'string' && item.preview.startsWith('blob:'));
+    if (containsOnlySessionUploads && !safeItems.length) return true;
+    await putLocalMedia(projectId, safeItems);
+    return true;
+  } catch (error) {
+    if (mediaNote) mediaNote.textContent = 'Your project was saved, but this browser could not cache its visuals: ' + error.message;
+    return false;
+  }
+}
+
+async function deleteLocalMedia(projectId) {
+  if (!projectId) return;
+  const db = await openLocalProjectDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction('media', 'readwrite');
+    transaction.objectStore('media').delete(projectId);
+    transaction.oncomplete = resolve;
+    transaction.onerror = () => reject(transaction.error || new Error('Could not remove saved project visuals.'));
+  });
+}
+
 async function putLocalProject(project) {
   const db = await openLocalProjectDb();
   return new Promise((resolve, reject) => {
@@ -123,8 +170,9 @@ async function putLocalProject(project) {
 async function deleteLocalProject(id) {
   const db = await openLocalProjectDb();
   return new Promise((resolve, reject) => {
-    const transaction = db.transaction('projects', 'readwrite');
+    const transaction = db.transaction(['projects', 'media'], 'readwrite');
     transaction.objectStore('projects').delete(id);
+    transaction.objectStore('media').delete(id);
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error || new Error('Could not delete the local project.'));
   });
@@ -158,9 +206,32 @@ async function saveLocalProject(plan, title) {
     updated_at: now
   };
   await putLocalProject(project);
+  if (Array.isArray(plan.media)) await cacheProjectMedia(project.id, plan.media);
   currentProjectId = project.id;
   await loadProjects();
   return project;
+}
+
+function sanitizeBackupMedia(items) {
+  if (!Array.isArray(items)) return [];
+  return items.slice(0, 40).flatMap((item) => {
+    if (!item || typeof item !== 'object') return [];
+    if (item.generated === true) {
+      if (typeof item.preview !== 'string' || !/^data:image\/(?:jpeg|png|webp);base64,/i.test(item.preview) || item.preview.length > 8 * 1024 * 1024) return [];
+      return [{ type: 'image', preview: item.preview, url: item.preview, page: '#', author: 'Cloudflare FLUX', generated: true }];
+    }
+    const preview = safeHttpsUrl(item.preview);
+    const page = safeHttpsUrl(item.page);
+    if (!preview || !page) return [];
+    return [{
+      type: typeof item.type === 'string' ? item.type.slice(0, 20) : 'media',
+      preview,
+      url: safeHttpsUrl(item.url) || preview,
+      page,
+      author: typeof item.author === 'string' ? item.author.slice(0, 80) : '',
+      generated: false
+    }];
+  });
 }
 
 function safeHttpsUrl(value) {
@@ -354,6 +425,7 @@ async function loadProjects() {
           } else {
             await deleteLocalProject(project.id);
           }
+          if (currentUser) await deleteLocalMedia(project.id).catch(() => false);
           if (currentProjectId === project.id) { currentProjectId = null; currentPlan = null; planPanel.hidden = true; renderPublishingPanel(null); }
           showToast('Project deleted.');
           await loadProjects();
@@ -374,6 +446,10 @@ async function loadProjects() {
         if (window.neovidaiPendingPublishingSave) await window.neovidaiPendingPublishingSave;
         currentProjectId = project.id;
         currentPlan = project.plan || null;
+        if (currentPlan) {
+          const savedMedia = await getLocalMedia(project.id).catch(() => []);
+          if (savedMedia.length) currentPlan.media = savedMedia;
+        }
         renderButton.disabled = false;
         renderButton.textContent = '▶ Render free video draft';
         clearRenderedDraft();
@@ -383,6 +459,13 @@ async function loadProjects() {
         if (scriptInput) scriptInput.value = currentPlan.sourceMode === 'script' ? (currentPlan.sourceScript || currentPlan.sourceText || '') : '';
         updateInputMode();
         format.value = project.format;
+        if (currentPlan.mediaSource && Array.from(mediaSource.options).some((option) => option.value === currentPlan.mediaSource)) {
+          mediaSource.value = currentPlan.mediaSource;
+        }
+        const voiceInput = document.querySelector('#voice');
+        if (currentPlan.voice && Array.from(voiceInput.options).some((option) => option.value === currentPlan.voice)) {
+          voiceInput.value = currentPlan.voice;
+        }
         renderPlan(currentPlan);
         if (project.render_url) {
           cloudinaryLink.href = project.render_url;
@@ -467,11 +550,12 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   const safePlan = makeSafeProjectPlan(plan);
   if (projectSavePromise) await projectSavePromise;
   if (!currentUser) {
-    await saveLocalProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
+    await saveLocalProject(plan, topic.value.trim() || safePlan.title || 'Untitled project');
     return true;
   }
   if (!currentProjectId) {
     await saveProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
+    if (currentProjectId && Array.isArray(plan.media)) await cacheProjectMedia(currentProjectId, plan.media);
     return Boolean(currentProjectId);
   }
   const response = await fetch('/api/projects?id=' + encodeURIComponent(currentProjectId), {
@@ -480,6 +564,7 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Could not save your scene edits.');
+  if (Array.isArray(plan.media)) await cacheProjectMedia(currentProjectId, plan.media);
   return true;
 };
 
@@ -600,9 +685,14 @@ exportLocalBackupButton?.addEventListener('click', async () => {
       format: 'neovidai-local-workspace',
       version: 1,
       exported_at: new Date().toISOString(),
-      projects: projects.map((project) => ({ ...project, plan: makeSafeProjectPlan(project.plan) }))
+      projects: await Promise.all(projects.map(async (project) => ({
+        ...project,
+        plan: makeSafeProjectPlan(project.plan),
+        media: sanitizeBackupMedia(await getLocalMedia(project.id).catch(() => []))
+      })))
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    if (blob.size > 50 * 1024 * 1024) throw new Error('This workspace backup is larger than 50 MB. Export fewer projects or remove some large visuals first.');
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -617,7 +707,7 @@ importLocalBackupFile?.addEventListener('change', async () => {
   const file = importLocalBackupFile.files?.[0];
   if (!file) return;
   try {
-    if (file.size > 10 * 1024 * 1024) throw new Error('Backup files must be 10 MB or smaller.');
+    if (file.size > 50 * 1024 * 1024) throw new Error('Backup files must be 50 MB or smaller.');
     const backup = JSON.parse(await file.text());
     if (backup?.format !== 'neovidai-local-workspace' || backup.version !== 1 || !Array.isArray(backup.projects) || backup.projects.length > 100) {
       throw new Error('This is not a supported NEOVIDAI workspace backup.');
@@ -637,12 +727,14 @@ importLocalBackupFile?.addEventListener('change', async () => {
         updated_at: now
       };
       await putLocalProject(record);
+      const media = sanitizeBackupMedia(item.media);
+      if (media.length) await cacheProjectMedia(record.id, media);
       imported += 1;
     }
     if (!imported) throw new Error('No valid projects were found in that backup.');
     if (!currentUser) await loadProjects();
     const visibilityNote = currentUser ? ' Sign out of cloud sync to view the local projects.' : '';
-    showToast(imported + ' local project' + (imported === 1 ? '' : 's') + ' imported.' + visibilityNote + ' Local uploads and narration files must be re-added.');
+    showToast(imported + ' local project' + (imported === 1 ? '' : 's') + ' imported.' + visibilityNote + ' Generated and stock visuals are included when available; local uploads and narration files must be re-added.');
   } catch (error) {
     showToast('Import failed: ' + error.message);
   } finally {
@@ -720,9 +812,64 @@ form.addEventListener('submit', async (event) => {
     .finally(() => { submitButton.disabled = false; submitButton.innerHTML = '<span>✦</span> Generate video plan <span class="arrow">→</span>'; });
 });
 
+function renderMediaItems(items) {
+  mediaGrid.replaceChildren();
+  if (items.length) {
+    items.forEach((item) => {
+      const previewUrl = item.generated ? item.preview : safeHttpsUrl(item.preview);
+      const pageUrl = item.generated ? '#' : safeHttpsUrl(item.page);
+      if (!previewUrl || (!item.generated && !pageUrl)) return;
+      const card = document.createElement(item.generated ? 'div' : 'a');
+      card.className = 'media-card';
+      if (!item.generated) {
+        card.href = pageUrl;
+        card.target = '_blank';
+        card.rel = 'noopener noreferrer';
+      }
+      const image = document.createElement('img');
+      image.src = previewUrl;
+      image.alt = item.generated ? 'AI-generated scene visual' : item.author ? 'Stock visual by ' + item.author : 'Stock visual';
+      image.loading = 'lazy';
+      const type = document.createElement('span');
+      type.textContent = item.generated ? 'AI generated' : item.type || 'media';
+      card.append(image, type);
+      mediaGrid.append(card);
+    });
+  } else {
+    const empty = document.createElement('span');
+    empty.className = 'media-loading';
+    empty.textContent = 'No visuals found yet.';
+    mediaGrid.append(empty);
+  }
+}
+
 async function loadMedia(query) {
   const requestId = ++mediaRequestId;
   const planId = currentPlan?.id;
+  const wantsAI = mediaSource.value.startsWith('AI-generated');
+  const wantsUploads = mediaSource.value.startsWith('User uploads');
+  const cachedMedia = Array.isArray(currentPlan?.media) ? currentPlan.media : [];
+  const matchingCache = cachedMedia.filter((item) => wantsAI
+    ? item.generated === true
+    : wantsUploads
+      ? typeof item.preview === 'string' && item.preview.startsWith('blob:')
+      : item.generated !== true && !(typeof item.preview === 'string' && item.preview.startsWith('blob:')));
+  if (matchingCache.length) {
+    currentPlan.media = matchingCache;
+    window.neovidaiPlan = currentPlan;
+    mediaNote.textContent = wantsAI
+      ? 'Restored ' + matchingCache.length + ' AI-generated visual(s) saved in this browser. Missing scenes can use the editor fallback.'
+      : 'Restored stock visuals saved in this browser.';
+    renderMediaItems(matchingCache);
+    window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
+    return;
+  }
+  if (wantsUploads) {
+    mediaGrid.replaceChildren();
+    mediaNote.textContent = 'Add your own images or videos in the Scene Editor. Local uploads must be re-added after reopening a project.';
+    renderMediaItems([]);
+    return;
+  }
   if (mediaSource.value.startsWith('AI-generated')) {
     if (!currentUser) {
       pendingAiMediaGeneration = true;
@@ -791,34 +938,10 @@ async function loadMedia(query) {
       window.dispatchEvent(new CustomEvent('neovidai:media-ready'));
       mediaNote.textContent = data.source === 'pixabay' ? 'Pixabay visuals will be used automatically in the rendered scenes · attribution included' : 'Add PIXABAY_API_KEY in Vercel to search stock visuals.';
     }
-    mediaGrid.replaceChildren();
-    if (items.length) {
-      items.forEach((item) => {
-        const previewUrl = item.generated ? item.preview : safeHttpsUrl(item.preview);
-        const pageUrl = item.generated ? '#' : safeHttpsUrl(item.page);
-        if (!previewUrl || (!item.generated && !pageUrl)) return;
-        const card = document.createElement(item.generated ? 'div' : 'a');
-        card.className = 'media-card';
-        if (!item.generated) {
-          card.href = pageUrl;
-          card.target = '_blank';
-          card.rel = 'noopener noreferrer';
-        }
-        const image = document.createElement('img');
-        image.src = previewUrl;
-        image.alt = item.generated ? 'AI-generated scene visual' : item.author ? `Stock visual by ${item.author}` : 'Stock visual';
-        image.loading = 'lazy';
-        const type = document.createElement('span');
-        type.textContent = item.generated ? 'AI generated' : item.type || 'media';
-        card.append(image, type);
-        mediaGrid.append(card);
-      });
-    } else {
-      const empty = document.createElement('span');
-      empty.className = 'media-loading';
-      empty.textContent = 'No visuals found yet.';
-      mediaGrid.append(empty);
+    if (window.neovidaiSaveCurrentPlan) {
+      window.neovidaiPendingMediaSave = Promise.resolve(window.neovidaiSaveCurrentPlan(currentPlan)).catch(() => false);
     }
+    renderMediaItems(items);
   } catch (error) {
     if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
     mediaNote.textContent = error.message || 'Visual generation is unavailable right now.';
