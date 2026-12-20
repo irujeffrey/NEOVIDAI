@@ -12,7 +12,7 @@ NEOVIDAI is an AI-assisted video creation workspace. This repository contains th
 - `api/auth/` and `api/_lib/supabase.js` — Supabase email/password authentication, HttpOnly sessions, refresh handling, and shared API helpers.
 - `api/projects.js` — user-scoped project persistence through Supabase Postgres and Row Level Security.
 - `supabase/schema.sql` — database schema and per-creator access policies.
-- `server.js` — local Node.js development server, local `.env` loading, shared API routing, and local YouTube OAuth connection flow.
+- `server.js` — local Node.js development server, local `.env` loading, static asset serving, and shared API routing.
 - `tests/` — Node.js built-in test-runner API contract tests.
 
 The codebase is currently a small, root-level application. It does **not** yet use the `apps/web`, `apps/api`, or `packages/core` monorepo structure described in an earlier draft of this README.
@@ -35,13 +35,7 @@ Run the API contract tests:
 node --test tests/*.test.js
 ```
 
-For local YouTube OAuth, configure:
-
-- `YOUTUBE_CLIENT_ID`
-- `YOUTUBE_CLIENT_SECRET`
-- Optional: `YOUTUBE_REDIRECT_URI` (defaults to the localhost callback)
-
-The local callback is `/api/auth/youtube/callback`. The local server writes the OAuth token response to `storage/youtube-token.json`; do not commit or publish this file. The local OAuth flow currently obtains authorization but does not yet implement video upload/publishing, refresh-token lifecycle management, or a secure multi-user token store.
+For local YouTube channel connection, configure `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REDIRECT_URI`. Register the exact callback URI in your Google Cloud OAuth client. Tokens are encrypted in an HttpOnly cookie and bound to the signed-in NEOVIDAI creator; they are not written to a local token file. This batch restores channel connection and status only; video upload/publishing is a separate next step.
 
 ## Environment variables for API deployment
 
@@ -57,6 +51,9 @@ Configure these as server-side environment variables in the hosting provider:
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary | Draft video storage |
 | `CLOUDINARY_API_KEY` | Cloudinary | Signed browser upload |
 | `CLOUDINARY_API_SECRET` | Cloudinary | Signed browser upload |
+| `YOUTUBE_CLIENT_ID` | Google OAuth | Connect a YouTube channel |
+| `YOUTUBE_CLIENT_SECRET` | Google OAuth | Server-side token exchange and encryption key |
+| `YOUTUBE_REDIRECT_URI` | Google OAuth | Must exactly match the callback registered in Google Cloud |
 
 Never place provider secrets in browser code or commit them to Git.
 
@@ -64,7 +61,7 @@ Never place provider secrets in browser code or commit them to Git.
 
 The `api/` directory uses serverless-style Node.js handlers and can be deployed with a compatible platform such as Vercel. The root HTML/CSS/JS files are the static frontend.
 
-Important: the YouTube OAuth routes currently live in `server.js`, not in serverless `api/` routes. Therefore the YouTube connect button is not yet a complete Vercel-hosted integration. The current repository also has no Facebook Pages OAuth or publishing implementation.
+YouTube channel connection uses serverless routes under `api/auth/youtube/` and `api/youtube/status.js`, so it can run on Vercel when the three OAuth environment variables are configured. Video upload/publishing is not included in this batch. The current repository also has no Facebook Pages OAuth or publishing implementation.
 
 A push to `main` only triggers automatic deployment if the repository is connected to a hosting provider and that provider's deployment integration is enabled. Verify the actual deployment in the hosting dashboard.
 
@@ -82,7 +79,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - Local IndexedDB project storage and editor auto-save work without a Supabase account, with editable project names and local workspace backup/restore; cloud project storage is optional and requires the user's own Supabase setup. Local visuals, narration audio and background music must be re-added after reopening a project.
 - Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. This does not publish to social accounts.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
-- Local YouTube OAuth authorization flow.
+- Secure YouTube channel connection with encrypted HttpOnly tokens, creator binding, token refresh, and channel status. Video publishing is not yet enabled.
 - Responsive creator-studio layout and API contract tests.
 
 ### Not yet complete
