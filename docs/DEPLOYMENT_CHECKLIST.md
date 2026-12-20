@@ -50,6 +50,18 @@ This checklist is for the planned deployment from `neovidai/restore-original-fea
 - [ ] Verify YouTube connection only if Google OAuth credentials are configured.
 - [ ] Keep the browser-local media limitation in mind: visual caches are not cloud-synced across devices; local backups can include cached visuals up to 50 MB.
 
+
+## Jingle Studio verification
+
+- [ ] Confirm the Jingle Studio navigation opens the dedicated workspace.
+- [ ] Enter a sample jingle script and confirm the storyboard is generated and readable.
+- [ ] Upload a voiceover track, background music, and multiple image/video assets; confirm accepted media loads into the preview.
+- [ ] Check each creative direction and landscape, vertical, and square output format.
+- [ ] Render a short WebM draft, preview it, download it, and verify that both voiceover and background music are present at usable levels.
+- [ ] Save a storyboard draft and confirm it appears in this browser's local draft storage; note that drafts and uploaded source media are not cloud-synced.
+- [ ] Keep the current scope clear: the initial version uses an uploaded voiceover track; built-in voice selection/text-to-speech and cloud/server rendering are not included yet.
+- [ ] Confirm the Jingle Studio works alongside the restored Creator Studio, AI-generated visuals option, timeline/editor, and project backup features.
+
 ## Never do automatically
 
 - Upgrade Vercel or any AI/media provider.
