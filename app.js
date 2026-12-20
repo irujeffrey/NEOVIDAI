@@ -817,7 +817,7 @@ form.addEventListener('submit', async (event) => {
       renderPlan(plan);
       planPanel.hidden = false;
       loadMedia(plan.title || value.slice(0, 100));
-      projectSavePromise = saveLocalProject(plan, plan.title || value.slice(0, 180)).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
+      projectSavePromise = saveProject(plan, plan.title || value.slice(0, 180)).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
       showToast(!currentUser
         ? (plan.status === 'demo' ? 'Demo plan created and saved on this device. Add GEMINI_API_KEY for live AI generation.' : 'Your plan was created and saved on this device.')
         : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
