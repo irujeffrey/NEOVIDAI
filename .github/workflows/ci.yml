@@ -41,7 +41,7 @@ jobs:
           node --check api/auth/youtube.js
           node --check api/auth/youtube/callback.js
           node --check api/youtube/status.js
-          node --check api/youtube/upload.js
+          node --check api/_lib/youtube-upload.js
           node --check api/projects.js
       - name: Run API contract tests
         run: node --test tests/*.test.js

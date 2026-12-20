@@ -80,7 +80,6 @@ async function handleApi(req, res, url) {
     '/api/auth/youtube': './api/auth/youtube',
     '/api/auth/youtube/callback': './api/auth/youtube/callback',
     '/api/youtube/status': './api/youtube/status',
-    '/api/youtube/upload': './api/youtube/upload',
     '/api/projects': './api/projects'
   };
   if (serverlessRoutes[url.pathname]) {

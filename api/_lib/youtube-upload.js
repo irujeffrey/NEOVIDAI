@@ -2,8 +2,7 @@ const { getAccessToken, appendCookies } = require('../_youtube');
 
 const MAX_VIDEO_BYTES = 128 * 1024 * 1024;
 
-module.exports = async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
+async function handleYouTubeUpload(req, res) {
   try {
     const auth = await getAccessToken(req, res);
     if (!auth.accessToken) return res.status(401).json({ error: 'Connect YouTube before publishing.' });
@@ -24,9 +23,7 @@ module.exports = async function handler(req, res) {
     const contentType = videoResponse.headers.get('content-type') || '';
     if (contentType && !/video\/mp4/i.test(contentType)) return res.status(415).json({ error: 'The saved Cloudinary asset is not an MP4 video.' });
     const contentLength = Number(videoResponse.headers.get('content-length'));
-    if (Number.isFinite(contentLength) && contentLength > MAX_VIDEO_BYTES) {
-      return res.status(413).json({ error: 'This video is too large for the current server upload workflow (128 MB maximum).' });
-    }
+    if (Number.isFinite(contentLength) && contentLength > MAX_VIDEO_BYTES) return res.status(413).json({ error: 'This video is too large for the current server upload workflow (128 MB maximum).' });
     const video = Buffer.from(await videoResponse.arrayBuffer());
     if (!video.length) return res.status(502).json({ error: 'The saved Cloudinary MP4 is empty.' });
     if (video.length > MAX_VIDEO_BYTES) return res.status(413).json({ error: 'This video is too large for the current server upload workflow (128 MB maximum).' });
@@ -42,35 +39,23 @@ module.exports = async function handler(req, res) {
     };
     const start = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${auth.accessToken}`,
-        'Content-Type': 'application/json; charset=UTF-8',
-        'X-Upload-Content-Length': String(video.length),
-        'X-Upload-Content-Type': 'video/mp4'
-      },
+      headers: { Authorization: `Bearer ${auth.accessToken}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Length': String(video.length), 'X-Upload-Content-Type': 'video/mp4' },
       body: JSON.stringify(metadata)
     });
     const uploadUrl = start.headers.get('location');
     let uploadTarget;
     try { uploadTarget = uploadUrl ? new URL(uploadUrl) : null; } catch { uploadTarget = null; }
-    if (!start.ok || !uploadTarget || uploadTarget.protocol !== 'https:' || uploadTarget.hostname !== 'www.googleapis.com' ||
-        !uploadTarget.pathname.startsWith('/upload/youtube/v3/videos')) {
+    if (!start.ok || !uploadTarget || uploadTarget.protocol !== 'https:' || uploadTarget.hostname !== 'www.googleapis.com' || !uploadTarget.pathname.startsWith('/upload/youtube/v3/videos')) {
       const data = await start.json().catch(() => ({}));
       return res.status(502).json({ error: data.error?.message || 'YouTube upload session could not be created safely.' });
     }
-    const uploaded = await fetch(uploadTarget, {
-      method: 'PUT',
-      headers: { Authorization: `Bearer ${auth.accessToken}`, 'Content-Type': 'video/mp4', 'Content-Length': String(video.length) },
-      body: video
-    });
+    const uploaded = await fetch(uploadTarget, { method: 'PUT', headers: { Authorization: `Bearer ${auth.accessToken}`, 'Content-Type': 'video/mp4', 'Content-Length': String(video.length) }, body: video });
     const result = await uploaded.json().catch(() => ({}));
     if (!uploaded.ok) return res.status(502).json({ error: result.error?.message || 'YouTube rejected the video upload.' });
-    return res.status(200).json({
-      id: result.id,
-      url: result.id ? `https://www.youtube.com/watch?v=${result.id}` : null,
-      title: result.snippet?.title || title.trim().slice(0, 100)
-    });
+    return res.status(200).json({ id: result.id, url: result.id ? `https://www.youtube.com/watch?v=${result.id}` : null, title: result.snippet?.title || title.trim().slice(0, 100) });
   } catch (error) {
     return res.status(500).json({ error: error.message || 'YouTube upload failed.' });
   }
-};
+}
+
+module.exports = { handleYouTubeUpload, MAX_VIDEO_BYTES };

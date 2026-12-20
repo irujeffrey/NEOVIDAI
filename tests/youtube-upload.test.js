@@ -43,7 +43,7 @@ test('YouTube upload rejects non-Cloudinary sources before downloading', async (
     throw new Error('Cloudinary must not be fetched for an untrusted URL');
   };
   try {
-    const handler = require('../api/youtube/upload');
+    const handler = require('../api/youtube/status');
     const res = await invoke(handler, { method: 'POST', headers: { cookie: tokenCookie() }, body: { videoUrl: 'https://evil.example/video.mp4', title: 'Test video' } });
     assert.equal(res.statusCode, 400);
     assert.equal(cloudFetches, 0);
@@ -72,7 +72,7 @@ test('YouTube upload uses private visibility by default and returns the publishe
     throw new Error('Unexpected fetch: ' + target);
   };
   try {
-    const handler = require('../api/youtube/upload');
+    const handler = require('../api/youtube/status');
     const res = await invoke(handler, {
       method: 'POST',
       headers: { cookie: tokenCookie() },

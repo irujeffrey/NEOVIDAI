@@ -1012,7 +1012,7 @@ publishYoutubeButton?.addEventListener('click', async () => {
   youtubeChannelStatus.textContent = 'Uploading your video to YouTube. Keep this page open.';
   try {
     const tags = publishHashtags.value.trim().split(/\s+/).map((tag) => tag.replace(/^#/, '')).filter(Boolean).slice(0, 30);
-    const response = await fetch('/api/youtube/upload', {
+    const response = await fetch('/api/youtube/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
