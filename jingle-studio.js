@@ -1,0 +1,136 @@
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const form = $('#jingleForm');
+  if (!form) return;
+  const scriptInput = $('#jingleScript');
+  const voiceInput = $('#jingleVoice');
+  const musicInput = $('#jingleMusic');
+  const visualsInput = $('#jingleVisuals');
+  const status = $('#jingleStatus');
+  const sceneList = $('#jingleScenes');
+  const preview = $('#jinglePreview');
+  const canvas = $('#jingleCanvas');
+  const ctx = canvas.getContext('2d');
+  const renderBtn = $('#jingleRender');
+  const download = $('#jingleDownload');
+  const styleInput = $('#jingleStyle');
+  const formatInput = $('#jingleFormat');
+  const titleInput = $('#jingleTitle');
+  let scenes = [];
+  let assets = [];
+  let voiceUrl = '';
+  let musicUrl = '';
+  let renderUrl = '';
+
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const loadFiles = async (files) => {
+    if (files.length > 12) throw new Error('Choose up to 12 images or videos.');
+    if (files.some(file => file.size > 100 * 1024 * 1024)) throw new Error('Each image or video must be 100 MB or smaller.');
+    return Promise.all([...files].map(file => new Promise((resolve, reject) => {
+    if (file.type.startsWith('image/')) {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => resolve({ type:'image', file, url, element:img });
+      img.onerror = reject; img.src = url;
+    } else if (file.type.startsWith('video/')) {
+      const url = URL.createObjectURL(file), video = document.createElement('video');
+      video.muted = true; video.playsInline = true; video.preload = 'auto';
+      video.onloadeddata = () => resolve({ type:'video', file, url, element:video });
+      video.onerror = reject; video.src = url;
+    } else reject(new Error(file.name + ' is not an image or video.'));
+  })));
+  };
+  function buildScenes() {
+    const lines = scriptInput.value.split(/(?<=[.!?])\s+|\n+/).map(x=>x.trim()).filter(Boolean);
+    if (!lines.length) throw new Error('Add your jingle script first.');
+    const count = Math.min(8, Math.max(1, lines.length));
+    const chunks = count === lines.length ? lines : Array.from({length:count}, (_,i)=>lines.slice(Math.floor(i*lines.length/count),Math.floor((i+1)*lines.length/count)).join(' '));
+    return chunks.map((text,i)=>({text, title: text.replace(/[.!?].*$/,'').split(/\s+/).slice(0,6).join(' '), visual: assets[i % Math.max(assets.length,1)] || null}));
+  }
+  function renderSceneList() {
+    sceneList.innerHTML = scenes.map((s,i)=>'<article class="jingle-scene"><span class="jingle-scene-number">'+String(i+1).padStart(2,'0')+'</span><div><strong>'+escapeHtml(s.title)+'</strong><p>'+escapeHtml(s.text)+'</p><small>'+(s.visual ? escapeHtml(s.visual.file.name) : 'Abstract branded motion graphic')+'</small></div></article>').join('');
+    $('#jingleStoryboard').hidden = false;
+    status.textContent = scenes.length+' scenes planned. Review the storyboard, then render your draft.';
+  }
+  function drawFrame(scene, elapsed, duration, index) {
+    const portrait = formatInput.value === 'vertical';
+    const targetWidth = portrait ? 720 : (formatInput.value === 'square' ? 900 : 1280);
+    const targetHeight = portrait ? 1280 : (formatInput.value === 'square' ? 900 : 720);
+    if (canvas.width !== targetWidth) canvas.width = targetWidth;
+    if (canvas.height !== targetHeight) canvas.height = targetHeight;
+    canvas.style.aspectRatio = targetWidth + ' / ' + targetHeight;
+    const w=canvas.width,h=canvas.height;
+    const gradients = {corporate:['#101b2c','#24516a'], church:['#160f2c','#7044a1'], energetic:['#25110c','#a83d20'], cinematic:['#090d18','#293b56'], clean:['#18212a','#3b5260'] };
+    const colors=gradients[styleInput.value]||gradients.cinematic;
+    const g=ctx.createLinearGradient(0,0,w,h); g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+    const asset=scene.visual;
+    if(asset) {
+      const el=asset.element;
+      if(asset.type==='video' && el.readyState>=2) { try { el.currentTime = Math.min(el.duration||0, elapsed % Math.max(el.duration||1,.1)); } catch(e) {} }
+      const iw=el.videoWidth||el.naturalWidth, ih=el.videoHeight||el.naturalHeight;
+      if(iw&&ih) { const scale=Math.max(w/iw,h/ih),dw=iw*scale,dh=ih*scale;ctx.globalAlpha=.76;ctx.drawImage(el,(w-dw)/2,(h-dh)/2,dw,dh);ctx.globalAlpha=1; }
+    }
+    ctx.fillStyle='rgba(5,8,15,.42)';ctx.fillRect(0,0,w,h);
+    const pad=w*.085;
+    ctx.fillStyle='#f4b18c';ctx.font='700 '+Math.round(w*.022)+'px Arial';ctx.letterSpacing='3px';ctx.fillText((titleInput.value||'YOUR BRAND').toUpperCase().slice(0,32),pad,h*.16);
+    const headline=scene.title; const maxWidth=w-pad*2; const fontSize=Math.round(w*(portrait?.075:.065));
+    ctx.font='800 '+fontSize+'px Arial';ctx.fillStyle='#fff';ctx.shadowColor='rgba(0,0,0,.4)';ctx.shadowBlur=18;
+    const words=headline.split(/\s+/);let lines=[],line='';for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);
+    const lineH=fontSize*1.16, startY=h*.56-(lines.length*lineH)/2;
+    lines.slice(0,4).forEach((t,i)=>ctx.fillText(t,pad,startY+i*lineH));
+    ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='500 '+Math.round(w*.026)+'px Arial';
+    const copy=scene.text;const words2=copy.split(/\s+/);let small='',y=startY+lines.length*lineH+fontSize*.7;
+    for(const word of words2){const test=small?small+' '+word:word;if(ctx.measureText(test).width>maxWidth&&small){ctx.fillText(small,pad,y);y+=Math.round(w*.04);small=word;}else small=test;}if(small&&y<h*.84)ctx.fillText(small,pad,y);
+    ctx.fillStyle='#f4b18c';ctx.fillRect(pad,h*.9,w*.12,5);
+    ctx.fillStyle='rgba(255,255,255,.75)';ctx.font='600 '+Math.round(w*.018)+'px Arial';ctx.fillText(String(index+1).padStart(2,'0')+' / '+String(scenes.length).padStart(2,'0'),pad,h*.94);
+  }
+  async function renderVideo() {
+    if(!scenes.length) throw new Error('Generate the storyboard first.');
+    if(!window.MediaRecorder || !canvas.captureStream) throw new Error('This browser does not support in-browser video rendering. Try an updated Chrome browser.');
+    renderBtn.disabled=true;download.hidden=true;status.textContent='Rendering your jingle draft…';
+    const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const destination=audioCtx.createMediaStreamDestination();
+    const sources=[];
+      async function addAudio(url, volume) {
+      if(!url) return 0;
+      const response=await fetch(url), buffer=await audioCtx.decodeAudioData(await response.arrayBuffer());
+      const source=audioCtx.createBufferSource(), gain=audioCtx.createGain();
+      source.buffer=buffer;gain.gain.value=volume;source.connect(gain).connect(destination);sources.push(source);
+      return buffer.duration;
+    }
+    const voiceDuration = await addAudio(voiceUrl,1);
+    await addAudio(musicUrl,.22);
+    const stream=canvas.captureStream(30);
+    destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
+    const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
+    const recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined), chunks=[];
+    recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+    const stopped=new Promise(resolve=>recorder.onstop=resolve);
+    recorder.start(250);
+    await audioCtx.resume();sources.forEach(s=>s.start());
+    const total=Math.max(8,Math.min(90,voiceDuration||scenes.length*4));
+    const sceneDuration=total/scenes.length, started=performance.now();
+    await new Promise(resolve=>{
+      function frame(now){const elapsed=(now-started)/1000,index=Math.min(scenes.length-1,Math.floor(elapsed/sceneDuration));drawFrame(scenes[index],elapsed%sceneDuration,sceneDuration,index);status.textContent='Rendering… '+Math.min(100,Math.round(elapsed/total*100))+'%';if(elapsed>=total)resolve();else requestAnimationFrame(frame);}
+      requestAnimationFrame(frame);
+    });
+    recorder.stop();await stopped;
+    const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
+    if(renderUrl)URL.revokeObjectURL(renderUrl);renderUrl=URL.createObjectURL(blob);
+    download.href=renderUrl;download.hidden=false;download.download=(titleInput.value||'neovidai-jingle').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.webm';
+    preview.src=renderUrl;preview.hidden=false;status.textContent='Draft rendered successfully. Preview it and download the WebM file.';
+    stream.getTracks().forEach(t=>t.stop());await audioCtx.close();renderBtn.disabled=false;
+  }
+  form.addEventListener('submit',async e=>{e.preventDefault();try{assets=await loadFiles(visualsInput.files);scenes=buildScenes();renderSceneList();renderBtn.disabled=false;drawFrame(scenes[0],0,4,0);}catch(err){status.textContent=err.message;}});
+  function setAudioFile(input, previousUrl, label) {
+    const file = input.files?.[0];
+    if (file && !file.type.startsWith('audio/')) { status.textContent = 'Choose a valid audio file for ' + label + '.'; input.value = ''; return previousUrl; }
+    if (file && file.size > 100 * 1024 * 1024) { status.textContent = label + ' must be 100 MB or smaller.'; input.value = ''; return previousUrl; }
+    if (previousUrl) URL.revokeObjectURL(previousUrl);
+    return file ? URL.createObjectURL(file) : '';
+  }
+  voiceInput.addEventListener('change',()=>{voiceUrl=setAudioFile(voiceInput,voiceUrl,'voiceover');});
+  musicInput.addEventListener('change',()=>{musicUrl=setAudioFile(musicInput,musicUrl,'background music');});
+  renderBtn.addEventListener('click',()=>renderVideo().catch(err=>{status.textContent='Render could not finish: '+err.message;renderBtn.disabled=false;}));
+  $('#jingleSaveDraft').addEventListener('click',()=>{const project={name:titleInput.value||'Untitled jingle',script:scriptInput.value,style:styleInput.value,format:formatInput.value,scenes:scenes.map(s=>({text:s.text,title:s.title,visual:s.visual?.file.name||''})),savedAt:new Date().toISOString()};const key='neovidai-jingle-drafts';const all=JSON.parse(localStorage.getItem(key)||'[]');all.unshift(project);localStorage.setItem(key,JSON.stringify(all.slice(0,30)));status.textContent='Storyboard saved on this device. Re-upload media and audio when reopening.';});
+})();

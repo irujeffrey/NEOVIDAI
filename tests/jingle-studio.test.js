@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const script = fs.readFileSync(path.join(root, 'jingle-studio.js'), 'utf8');
+
+test('Jingle Studio is integrated into the NEOVIDAI navigation and page', () => {
+  assert.match(html, /href="#jingle-studio"/);
+  assert.match(html, /id="jingle-studio"/);
+  assert.match(html, /href="jingle-studio\.css"/);
+  assert.match(html, /src="jingle-studio\.js"/);
+});
+
+test('Jingle Studio accepts a script, voiceover, music and multiple visual assets', () => {
+  for (const id of ['jingleScript', 'jingleVoice', 'jingleMusic', 'jingleVisuals', 'jingleStyle', 'jingleFormat']) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /id="jingleVisuals"[^>]*multiple/);
+});
+
+test('Jingle Studio supports local storyboard and browser WebM rendering', () => {
+  assert.match(script, /captureStream\(30\)/);
+  assert.match(script, /new MediaRecorder/);
+  assert.match(script, /neovidai-jingle-drafts/);
+  assert.match(script, /URL\.createObjectURL/);
+});
+
+test('Jingle Studio documents the first-version voiceover and local-storage limits', () => {
+  assert.match(html, /built-in text-to-speech, cloud rendering and cross-device sync are not included/);
+  assert.match(script, /browser/);
+});
