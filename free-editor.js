@@ -457,7 +457,8 @@
       transitionLabel.textContent = 'Transition into this scene';
       const transitionSelect = document.createElement('select');
       [['cut', 'Cut'], ['dissolve', 'Cross dissolve'], ['fade', 'Fade from black'], ['slide', 'Slide']].forEach(([value, label]) => transitionSelect.add(new Option(label, value)));
-      transitionSelect.value = ['cut', 'dissolve', 'fade', 'slide'].includes(scene.transition) ? scene.transition : 'cut';
+      transitionSelect.add(new Option('Random mix', 'random'));
+      transitionSelect.value = ['cut', 'dissolve', 'fade', 'slide', 'random'].includes(scene.transition) ? scene.transition : 'cut';
       transitionSelect.addEventListener('change', () => {
         const copy = { ...getPlan(), scenes: getPlan().scenes.map((item, i) => i === index ? { ...item, transition: transitionSelect.value } : item) };
         updatePlan(copy);

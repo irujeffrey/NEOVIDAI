@@ -18,3 +18,10 @@ test('scene editor exposes a random motion preset used by the renderer', () => {
   assert.match(app, /requestedMotion === 'random'/);
   assert.match(app, /Math\.floor\(Math\.random\(\) \* 4\)/);
 });
+
+test('scene editor exposes random transitions used by the renderer', () => {
+  assert.match(editor, /new Option\('Random mix', 'random'\)/);
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /requestedTransition === 'random'/);
+  assert.match(app, /const transition =/);
+});

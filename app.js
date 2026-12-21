@@ -1351,15 +1351,19 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       const progressY = canvas.height * .87;
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((elapsedBeforeScene + progress * sceneDurations[index]) / totalDuration), 3);
       ctx.fillStyle = '#aaa5aa'; ctx.font = `400 ${Math.round(canvas.width * .022)}px monospace`; ctx.fillText(`SCENE ${index + 1} / ${scenes.length}`, margin, canvas.height * .915);
-      if (index > 0 && ['dissolve', 'fade', 'slide'].includes(scene.transition)) {
+      const requestedTransition = ['cut', 'dissolve', 'fade', 'slide', 'random'].includes(scene.transition) ? scene.transition : 'cut';
+      const transition = requestedTransition === 'random'
+        ? ['cut', 'dissolve', 'fade', 'slide'][Math.floor(Math.random() * 4)]
+        : requestedTransition;
+      if (index > 0 && ['dissolve', 'fade', 'slide'].includes(transition)) {
         const transitionMs = Math.max(200, Math.min(2000, (Number(scene.transitionDurationSeconds) || 0.7) * 1000));
         const transitionProgress = Math.min((performance.now() - started) / transitionMs, 1);
         if (transitionProgress < 1) {
           ctx.save();
-          if (scene.transition === 'dissolve') {
+          if (transition === 'dissolve') {
             ctx.globalAlpha = 1 - transitionProgress;
             ctx.drawImage(previousFrame, 0, 0, canvas.width, canvas.height);
-          } else if (scene.transition === 'fade') {
+          } else if (transition === 'fade') {
             ctx.fillStyle = `rgba(0, 0, 0, ${1 - transitionProgress})`;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
           } else {
