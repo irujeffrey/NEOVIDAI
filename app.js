@@ -1195,6 +1195,15 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     voiceoverGain.gain.value = voiceoverVolume / 100;
     voiceoverSource.connect(voiceoverGain);
     voiceoverGain.connect(audioDestination);
+    if (plan.voiceoverSync === 'fit') {
+      const setNarrationRate = () => {
+        if (Number.isFinite(voiceoverElement.duration) && voiceoverElement.duration > 0) {
+          voiceoverElement.playbackRate = Math.max(0.5, Math.min(2, voiceoverElement.duration / totalDuration));
+        }
+      };
+      voiceoverElement.addEventListener('loadedmetadata', setNarrationRate, { once: true });
+      setNarrationRate();
+    }
   }
   let backgroundMusicElement = null;
   if (plan.backgroundMusicAudio?.url) {

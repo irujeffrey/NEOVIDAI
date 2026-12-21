@@ -87,6 +87,14 @@
   const narrationStatus = editor.querySelector('#freeNarrationStatus');
   const voiceoverVolumeInput = editor.querySelector('#freeVoiceoverVolume');
   const voiceoverVolumeValue = editor.querySelector('#freeVoiceoverVolumeValue');
+  const voiceoverSyncSelect = document.createElement('select');
+  voiceoverSyncSelect.id = 'freeVoiceoverSync';
+  voiceoverSyncSelect.add(new Option('Original timing', 'original'));
+  voiceoverSyncSelect.add(new Option('Fit to video duration', 'fit'));
+  const voiceoverSyncLabel = document.createElement('label');
+  voiceoverSyncLabel.textContent = 'Narration sync';
+  voiceoverSyncLabel.append(voiceoverSyncSelect);
+  editor.querySelector('#freeVoiceoverVolume').closest('.free-narration-row').append(voiceoverSyncLabel);
   const startNarrationRecordButton = editor.querySelector('#freeStartNarrationRecord');
   const stopNarrationRecordButton = editor.querySelector('#freeStopNarrationRecord');
   const narrationPreview = editor.querySelector('#freeNarrationPreview');
@@ -126,6 +134,7 @@
     const voiceoverVolume = Math.max(0, Math.min(100, Number.isFinite(Number(active.voiceoverVolume)) ? Number(active.voiceoverVolume) : 100));
     voiceoverVolumeInput.value = String(voiceoverVolume);
     voiceoverVolumeValue.textContent = voiceoverVolume + '%';
+    voiceoverSyncSelect.value = active.voiceoverSync === 'fit' ? 'fit' : 'original';
     narrationStatus.textContent = active.voiceoverAudio?.name
       ? 'Narration track ready: ' + active.voiceoverAudio.name + '. It will be mixed into the next WebM export.'
       : 'No narration audio uploaded. Upload a recorded or generated voice track to include it in your exported video. Audio files are local to this browser session and must be re-added after reopening a project.';
@@ -166,6 +175,10 @@
   captionStyleSelect.addEventListener('change', () => {
     const active = getPlan();
     if (active) updatePlan({ ...active, captionStyle: captionStyleSelect.value });
+  });
+  voiceoverSyncSelect.addEventListener('change', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, voiceoverSync: voiceoverSyncSelect.value });
   });
   captionSizeSelect.addEventListener('change', () => {
     const active = getPlan();

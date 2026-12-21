@@ -36,3 +36,12 @@ test('caption controls are applied by the video renderer', () => {
   assert.match(app, /captionPosition/);
   assert.match(app, /captionColor/);
 });
+
+test('narration sync control changes the rendered playback rate', () => {
+  const editorSource = fs.readFileSync(path.join(__dirname, '..', 'free-editor.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(editorSource, /freeVoiceoverSync/);
+  assert.match(editorSource, /Fit to video duration/);
+  assert.match(app, /voiceoverSync === 'fit'/);
+  assert.match(app, /playbackRate/);
+});
