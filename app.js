@@ -1335,7 +1335,8 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       video.play().catch(() => {});
     }
     const sceneLength = sceneDurations[index] * 1000;
-    const captionSegments = buildCaptionSegments(scene.narration, sceneDurations[index]);
+    const hasAudioTimedCaptions = Boolean(voiceoverElement && Array.isArray(plan.audioCaptionSegments) && plan.audioCaptionSegments.length);
+    const captionSegments = hasAudioTimedCaptions ? plan.audioCaptionSegments : buildCaptionSegments(scene.narration, sceneDurations[index]);
     const started = performance.now();
     let lastProgressUpdate = 0;
     onProgress(elapsedBeforeScene / totalDuration, index + 1, scenes.length);
@@ -1388,8 +1389,9 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       }
       ctx.fillStyle = '#d6c1bc'; ctx.font = `400 ${Math.round(canvas.width * .033)}px Arial`;
       if (plan.captionEnabled !== false && captionSegments.length) {
-        const activeCaption = captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end)
-          || captionSegments[captionSegments.length - 1];
+        const narrationTime = hasAudioTimedCaptions ? voiceoverElement.currentTime : elapsedSceneSeconds;
+        const activeCaption = captionSegments.find((segment) => narrationTime >= segment.start && narrationTime < segment.end);
+        if (activeCaption) {
         const captionStyle = ['clean', 'bold', 'minimal'].includes(plan.captionStyle) ? plan.captionStyle : 'clean';
         const captionSize = ['small', 'medium', 'large'].includes(plan.captionSize) ? plan.captionSize : 'medium';
         const captionScale = (captionStyle === 'bold' ? 0.035 : captionStyle === 'minimal' ? 0.024 : 0.029)
@@ -1416,6 +1418,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
         ctx.fillStyle = /^#[0-9a-f]{6}$/i.test(plan.captionColor || '') ? plan.captionColor : (captionStyle === 'bold' ? '#17100e' : '#ffffff');
         captionLines.forEach((line, lineIndex) => ctx.fillText(line, canvas.width / 2, boxY + captionFontSize * 0.4 + lineHeight * (lineIndex + 0.5)));
         ctx.restore();
+        }
       }
       const progressY = canvas.height * .87;
       ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(margin, progressY, maxTextWidth, 3); ctx.fillStyle = '#ff7046'; ctx.fillRect(margin, progressY, maxTextWidth * ((elapsedBeforeScene + progress * sceneDurations[index]) / totalDuration), 3);
