@@ -1288,14 +1288,6 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   const finished = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' })); });
   recorder.start();
-  if (voiceoverElement) {
-    voiceoverElement.currentTime = 0;
-    voiceoverElement.play().catch(() => {});
-  }
-  if (backgroundMusicElement) {
-    backgroundMusicElement.currentTime = 0;
-    backgroundMusicElement.play().catch(() => {});
-  }
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((scene, index) => {
     const assignedIndex = Number.isInteger(scene.mediaIndex) ? scene.mediaIndex : -1;
@@ -1304,6 +1296,16 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       : media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
+  // Start narration and music only after all media is ready, so audio time zero
+  // matches the first recorded video frame and caption timestamps.
+  if (voiceoverElement) {
+    voiceoverElement.currentTime = 0;
+    await voiceoverElement.play().catch(() => {});
+  }
+  if (backgroundMusicElement) {
+    backgroundMusicElement.currentTime = 0;
+    await backgroundMusicElement.play().catch(() => {});
+  }
   let elapsedBeforeScene = 0;
   let thumbnailPromise = null;
   const previousFrame = document.createElement('canvas');
