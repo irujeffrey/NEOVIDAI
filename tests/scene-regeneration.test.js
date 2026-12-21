@@ -45,3 +45,11 @@ test('narration sync control changes the rendered playback rate', () => {
   assert.match(app, /voiceoverSync === 'fit'/);
   assert.match(app, /playbackRate/);
 });
+
+test('scene motion overrides are stored and used before the project motion preset', () => {
+  const editorSource = fs.readFileSync(path.join(__dirname, '..', 'free-editor.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(editorSource, /Motion for this scene/);
+  assert.match(editorSource, /motionStyle = motionSelect.value/);
+  assert.match(app, /scene\.motionStyle/);
+});

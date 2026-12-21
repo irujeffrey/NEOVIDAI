@@ -1305,7 +1305,9 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       if (sceneMedia[index]) {
         ctx.save();
         ctx.globalAlpha = 0.78;
-        const requestedMotion = ['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(plan.motionStyle) ? plan.motionStyle : 'zoom';
+        const requestedMotion = ['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(scene.motionStyle)
+          ? scene.motionStyle
+          : (['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(plan.motionStyle) ? plan.motionStyle : 'zoom');
         const motionStyle = requestedMotion === 'random'
           ? ['zoom', 'pan-left', 'pan-right', 'static'][Math.floor(Math.random() * 4)]
           : requestedMotion;

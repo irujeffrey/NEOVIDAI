@@ -513,6 +513,23 @@
       transitionDurationLabel.append(transitionDuration);
       transitionRow.append(transitionLabel, transitionDurationLabel);
       card.append(transitionRow);
+      const motionLabel = document.createElement('label');
+      motionLabel.textContent = 'Motion for this scene';
+      const motionSelect = document.createElement('select');
+      [['', 'Use project motion'], ['zoom', 'Cinematic zoom'], ['pan-left', 'Pan left'], ['pan-right', 'Pan right'], ['static', 'Static'], ['random', 'Random mix']].forEach(([value, label]) => motionSelect.add(new Option(label, value)));
+      motionSelect.value = ['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(scene.motionStyle) ? scene.motionStyle : '';
+      motionSelect.addEventListener('change', () => {
+        const copy = { ...getPlan(), scenes: getPlan().scenes.map((item, i) => {
+          if (i !== index) return item;
+          const next = { ...item };
+          if (motionSelect.value) next.motionStyle = motionSelect.value;
+          else delete next.motionStyle;
+          return next;
+        }) };
+        updatePlan(copy);
+      });
+      motionLabel.append(motionSelect);
+      card.append(motionLabel);
       const mediaItems = (active.media || []).filter(item => item && (item.preview || item.url));
       const mediaWrap = document.createElement('label');
       mediaWrap.textContent = 'Visual for this scene';
