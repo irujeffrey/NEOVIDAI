@@ -374,6 +374,38 @@
       else note.textContent = 'Changes are active in this editor. Local saving is unavailable in this browser.';
     }).catch(error => { note.textContent = 'Changes are active, but saving failed: ' + error.message; });
   }
+  async function regenerateSceneVisual(index, button) {
+    const active = getPlan();
+    const scene = active?.scenes?.[index];
+    if (!active || !scene) return;
+    if (!window.confirm('Generate a new AI visual for this scene using Cloudflare Workers AI? Free quota limits apply. Continue only if you approve this provider usage.')) return;
+    button.disabled = true;
+    button.textContent = 'Generating…';
+    try {
+      const aspectRatio = active.format === 'landscape' ? '16:9' : active.format === 'square' ? '1:1' : '9:16';
+      const response = await fetch('/api/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          aspectRatio,
+          prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${active.title || 'video project'}. Scene ${index + 1}: ${scene.visual || 'Match the narration with a clear cinematic visual.'}. Narration context: ${scene.narration || ''}. Match the scene accurately and leave uncluttered space for captions.`
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'AI scene visual generation failed.');
+      if (!data.dataUrl || !data.dataUrl.startsWith('data:image/')) throw new Error('The image provider returned an invalid image.');
+      const media = Array.isArray(active.media) ? [...active.media] : [];
+      let mediaIndex = Number.isInteger(scene.mediaIndex) && scene.mediaIndex >= 0 ? scene.mediaIndex : index;
+      if (mediaIndex >= media.length) mediaIndex = media.length;
+      media[mediaIndex] = { type: 'image', preview: data.dataUrl, url: data.dataUrl, page: '#', author: 'Cloudflare FLUX', generated: true };
+      const scenes = active.scenes.map((item, sceneIndex) => sceneIndex === index ? { ...item, mediaIndex } : item);
+      updatePlan({ ...active, media, scenes });
+    } catch (error) {
+      editor.querySelector('#freeVoiceNote').textContent = 'Scene visual regeneration failed: ' + error.message;
+      button.disabled = false;
+      button.textContent = 'AI visual';
+    }
+  }
   function renderEditor() {
     const active = getPlan();
     list.replaceChildren();
@@ -400,6 +432,12 @@
         button.addEventListener('click',()=>{const copy={...active,scenes:[...active.scenes]};if(actionIndex===2){copy.scenes.splice(index,1)}else{const target=index+(actionIndex===0?-1:1);[copy.scenes[index],copy.scenes[target]]=[copy.scenes[target],copy.scenes[index]]}updatePlan(copy)});
         actions.append(button);
       });
+      const regenerateButton = document.createElement('button');
+      regenerateButton.type = 'button';
+      regenerateButton.textContent = 'AI visual';
+      regenerateButton.title = 'Generate a new AI visual for this scene';
+      regenerateButton.addEventListener('click', () => regenerateSceneVisual(index, regenerateButton));
+      actions.append(regenerateButton);
       top.append(heading,actions); card.append(top);
       const durationWrap=document.createElement('label');durationWrap.className='free-duration';durationWrap.textContent='Scene duration (seconds)';
       const durationInput=document.createElement('input');durationInput.type='number';durationInput.min='2';durationInput.max='30';durationInput.step='1';durationInput.value=String(Math.max(2,Math.min(30,Number(scene.durationSeconds)||5)));
