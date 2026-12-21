@@ -55,7 +55,8 @@ const mp4Link = document.createElement('a');
 mp4Link.className = 'download-link';
 mp4Link.target = '_blank';
 mp4Link.rel = 'noreferrer';
-mp4Link.textContent = 'Try Cloudinary MP4 conversion →';
+mp4Link.textContent = 'Download MP4 version →';
+mp4Link.download = 'neovidai-video.mp4';
 mp4Link.hidden = true;
 cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
@@ -1540,7 +1541,7 @@ uploadButton.addEventListener('click', async () => {
       if (!saved.ok) throw new Error(savedData.error || 'Video uploaded, but its project record could not be updated.');
       await loadProjects();
     }
-    mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4');
+    mp4Link.href = data.secure_url.replace('/video/upload/', '/video/upload/fl_attachment,f_mp4/').replace(/\.[^/.]+$/, '.mp4');
     mp4Link.hidden = false;
     if (currentPlan) {
       currentPlan = { ...currentPlan, mp4Url: mp4Link.href };

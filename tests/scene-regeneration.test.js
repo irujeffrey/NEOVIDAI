@@ -84,3 +84,10 @@ test('background music can duck under narration during rendering', () => {
   assert.match(app, /duckMusic/);
   assert.match(app, /\? 0\.3 : 1/);
 });
+
+test('Cloudinary MP4 export provides a download action', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /Download MP4 version/);
+  assert.match(app, /fl_attachment,f_mp4/);
+  assert.match(app, /mp4Link\.download/);
+});
