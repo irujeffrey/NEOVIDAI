@@ -1417,7 +1417,12 @@ renderButton.addEventListener('click', async () => {
       thumbnailDownloadLink.href = thumbnailUrl;
       thumbnailDownloadLink.hidden = false;
     }
-    uploadButton.hidden = true;
+    // A YouTube upload requires the HTTPS MP4 asset created by Cloudinary.
+    // Keep the upload action visible after rendering so the creator can create
+    // that asset before publishing.
+    uploadButton.hidden = false;
+    uploadButton.disabled = false;
+    uploadButton.textContent = '☁ Save to Cloudinary';
     renderButton.disabled = false;
     renderButton.textContent = '↻ Render again';
     let renderMessage = 'Video draft and thumbnail are ready to download.';
