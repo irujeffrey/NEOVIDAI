@@ -15,6 +15,7 @@
   const download = $('#jingleDownload');
   const styleInput = $('#jingleStyle');
   const formatInput = $('#jingleFormat');
+  const loadDraftSelect = $('#jingleLoadDraft');
   const titleInput = $('#jingleTitle');
   let scenes = [];
   let assets = [];
@@ -145,5 +146,27 @@
   voiceInput.addEventListener('change',()=>{voiceUrl=setAudioFile(voiceInput,voiceUrl,'voiceover');});
   musicInput.addEventListener('change',()=>{musicUrl=setAudioFile(musicInput,musicUrl,'background music');});
   renderBtn.addEventListener('click',()=>renderVideo().catch(err=>{status.textContent='Render could not finish: '+err.message;renderBtn.disabled=false;}));
-  $('#jingleSaveDraft').addEventListener('click',()=>{const project={name:titleInput.value||'Untitled jingle',script:scriptInput.value,style:styleInput.value,format:formatInput.value,scenes:scenes.map(s=>({text:s.text,title:s.title,visual:s.visual?.file.name||''})),savedAt:new Date().toISOString()};const key='neovidai-jingle-drafts';const all=JSON.parse(localStorage.getItem(key)||'[]');all.unshift(project);localStorage.setItem(key,JSON.stringify(all.slice(0,30)));status.textContent='Storyboard saved on this device. Re-upload media and audio when reopening.';});
+  function loadDraftOptions() {
+    const all = JSON.parse(localStorage.getItem('neovidai-jingle-drafts') || '[]');
+    loadDraftSelect.replaceChildren(new Option('Open saved storyboard…', ''));
+    all.forEach((draft, index) => loadDraftSelect.add(new Option((draft.name || 'Untitled jingle') + ' · ' + new Date(draft.savedAt).toLocaleDateString(), String(index))));
+    return all;
+  }
+  loadDraftSelect.addEventListener('change', () => {
+    const all = loadDraftOptions();
+    const draft = all[Number(loadDraftSelect.value)];
+    if (!draft) return;
+    titleInput.value = draft.name || '';
+    scriptInput.value = draft.script || '';
+    styleInput.value = draft.style || 'cinematic';
+    formatInput.value = draft.format || 'landscape';
+    assets = [];
+    scenes = (draft.scenes || []).map(scene => ({ ...scene, visual: null, durationSeconds: Math.max(1, Math.min(30, Number(scene.durationSeconds) || 4)) }));
+    renderSceneList(); renderBtn.disabled = !scenes.length;
+    if (scenes.length) drawFrame(scenes[0], 0, scenes[0].durationSeconds, 0);
+    status.textContent = 'Storyboard reopened. Re-upload its local media and audio files before rendering.';
+    loadDraftSelect.value = '';
+  });
+  $('#jingleSaveDraft').addEventListener('click',()=>{const project={name:titleInput.value||'Untitled jingle',script:scriptInput.value,style:styleInput.value,format:formatInput.value,scenes:scenes.map(s=>({text:s.text,title:s.title,visual:s.visual?.file.name||'',durationSeconds:s.durationSeconds||4})),savedAt:new Date().toISOString()};const key='neovidai-jingle-drafts';const all=JSON.parse(localStorage.getItem(key)||'[]');all.unshift(project);localStorage.setItem(key,JSON.stringify(all.slice(0,30)));loadDraftOptions();status.textContent='Storyboard saved on this device. Re-upload media and audio when reopening.';});
+  loadDraftOptions();
 })();

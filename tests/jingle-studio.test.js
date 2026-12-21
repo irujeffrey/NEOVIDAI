@@ -35,6 +35,13 @@ test('Jingle Studio supports editable per-scene timing used by rendering', () =>
   assert.match(script, /sceneDurations/);
 });
 
+test('Jingle Studio can reopen saved storyboard drafts', () => {
+  assert.match(html, /id="jingleLoadDraft"/);
+  assert.match(script, /loadDraftOptions/);
+  assert.match(script, /Storyboard reopened/);
+  assert.match(script, /durationSeconds:s\.durationSeconds/);
+});
+
 test('Jingle Studio documents the first-version voiceover and local-storage limits', () => {
   assert.match(html, /built-in text-to-speech, cloud rendering and cross-device sync are not included/);
   assert.match(script, /browser/);
