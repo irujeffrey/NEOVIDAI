@@ -209,7 +209,7 @@
     transcribeButton.disabled = true; transcribeButton.textContent = 'Transcribing actual audio…';
     try {
       const audioResponse = await fetch(active.voiceoverAudio.url); if (!audioResponse.ok) throw new Error('The narration audio could not be read. Upload it again.');
-      const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(await audioResponse.arrayBuffer()) }) });
+      const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(await audioResponse.arrayBuffer()), audioMimeType: active.voiceoverAudio.type || 'application/octet-stream' }) });
       const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
       const captions = parseVtt(data.vtt); if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
       updatePlan({ ...active, audioCaptions: captions }); narrationStatus.textContent = 'Audio transcription complete. Captions match the uploaded recording and are editable below.';
@@ -331,7 +331,7 @@
         if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
         localNarrationUrl = URL.createObjectURL(blob);
         const active = getPlan();
-        if (active) updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: 'Recorded narration' }, audioCaptions: null });
+        if (active) updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: 'Recorded narration', type: blob.type }, audioCaptions: null });
         narrationPreview.src = localNarrationUrl;
         narrationPreview.hidden = false;
         narrationStatus.textContent = 'Your narration recording is ready and will be mixed into the next WebM export.';
@@ -367,7 +367,7 @@
     }
     if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
     localNarrationUrl = URL.createObjectURL(file);
-    updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: file.name }, audioCaptions: null });
+    updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: file.name, type: file.type }, audioCaptions: null });
     narrationStatus.textContent = 'Narration track ready: ' + file.name + '. It will be mixed into the next WebM export.';
   });
   clearNarrationButton.addEventListener('click', () => {

@@ -38,14 +38,19 @@ test('transcription returns provider text and timestamps without rewriting it', 
   process.env.SUPABASE_ANON_KEY = 'test-key';
   process.env.CLOUDFLARE_ACCOUNT_ID = 'account';
   process.env.CLOUDFLARE_API_TOKEN = 'token';
-  global.fetch = async (url) => url.includes('/auth/v1/user')
-    ? new Response(JSON.stringify({ id: 'creator' }), { status: 200 })
-    : new Response(JSON.stringify({ result: { text: 'I said this twice.', vtt: 'WEBVTT\\n\\n00:00.000 --> 00:02.000\\nI said this twice.' } }), { status: 200 });
+  let cloudflareRequest;
+  global.fetch = async (url, options) => {
+    if (url.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'creator' }), { status: 200 });
+    cloudflareRequest = { url, options };
+    return new Response(JSON.stringify({ result: { text: 'I said this twice.', vtt: 'WEBVTT\\n\\n00:00.000 --> 00:02.000\\nI said this twice.' } }), { status: 200 });
+  };
   try {
-    const res = await invoke(handler, { method: 'POST', body: { action: 'transcribe', audioBase64: 'audio' }, headers: { cookie: 'neovidai_access=test-token' } });
+    const res = await invoke(handler, { method: 'POST', body: { action: 'transcribe', audioBase64: Buffer.from('audio-bytes').toString('base64'), audioMimeType: 'audio/wav' }, headers: { cookie: 'neovidai_access=test-token' } });
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.text, 'I said this twice.');
     assert.match(res.body.vtt, /00:02\.000/);
+    assert.equal(cloudflareRequest.options.headers['Content-Type'], 'audio/wav');
+    assert.deepEqual(Buffer.from(cloudflareRequest.options.body), Buffer.from('audio-bytes'));
   } finally {
     global.fetch = previousFetch;
     process.env.SUPABASE_URL = previous.url;

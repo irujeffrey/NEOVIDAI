@@ -9,15 +9,17 @@ module.exports = async function handler(req, res) {
   if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) {
     return res.status(503).json({ error: 'AI image generation is not configured. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to the Vercel project environment.' });
   }
-  const { action, prompt, aspectRatio, audioBase64 } = req.body || {};
+  const { action, prompt, aspectRatio, audioBase64, audioMimeType } = req.body || {};
   if (action === 'transcribe') {
     if (typeof audioBase64 !== 'string' || !audioBase64.trim()) return res.status(400).json({ error: 'An audio file is required for transcription.' });
     if (audioBase64.length > 35 * 1024 * 1024) return res.status(413).json({ error: 'Audio is too large for free transcription. Choose an audio file under approximately 25 MB.' });
     try {
+      const audioBytes = Buffer.from(audioBase64.trim(), 'base64');
+      if (!audioBytes.length) return res.status(400).json({ error: 'The uploaded audio could not be decoded.' });
       const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/ai/run/@cf/openai/whisper`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
-        body: JSON.stringify({ audio: audioBase64.trim() })
+        headers: { 'Content-Type': typeof audioMimeType === 'string' && audioMimeType.startsWith('audio/') ? audioMimeType : 'application/octet-stream', Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
+        body: audioBytes
       });
       const data = await response.json();
       if (!response.ok) return res.status(response.status === 429 ? 429 : 502).json({ error: data.errors?.[0]?.message || 'Cloudflare audio transcription failed.' });
