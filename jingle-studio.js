@@ -44,10 +44,22 @@
     if (!lines.length) throw new Error('Add your jingle script first.');
     const count = Math.min(8, Math.max(1, lines.length));
     const chunks = count === lines.length ? lines : Array.from({length:count}, (_,i)=>lines.slice(Math.floor(i*lines.length/count),Math.floor((i+1)*lines.length/count)).join(' '));
-    return chunks.map((text,i)=>({text, title: text.replace(/[.!?].*$/,'').split(/\s+/).slice(0,6).join(' '), visual: assets[i % Math.max(assets.length,1)] || null}));
+    return chunks.map((text,i)=>({text, title: text.replace(/[.!?].*$/,'').split(/\s+/).slice(0,6).join(' '), visual: assets[i % Math.max(assets.length,1)] || null, durationSeconds: 4}));
   }
   function renderSceneList() {
-    sceneList.innerHTML = scenes.map((s,i)=>'<article class="jingle-scene"><span class="jingle-scene-number">'+String(i+1).padStart(2,'0')+'</span><div><strong>'+escapeHtml(s.title)+'</strong><p>'+escapeHtml(s.text)+'</p><small>'+(s.visual ? escapeHtml(s.visual.file.name) : 'Abstract branded motion graphic')+'</small></div></article>').join('');
+    sceneList.replaceChildren();
+    scenes.forEach((s, i) => {
+      const article = document.createElement('article');
+      article.className = 'jingle-scene';
+      article.innerHTML = '<span class="jingle-scene-number">' + String(i + 1).padStart(2, '0') + '</span><div><strong>' + escapeHtml(s.title) + '</strong><p>' + escapeHtml(s.text) + '</p><small>' + (s.visual ? escapeHtml(s.visual.file.name) : 'Abstract branded motion graphic') + '</small></div>';
+      const timing = document.createElement('label');
+      timing.className = 'jingle-scene-timing';
+      timing.textContent = 'Duration (sec)';
+      const input = document.createElement('input');
+      input.type = 'number'; input.min = '1'; input.max = '30'; input.step = '1'; input.value = String(s.durationSeconds || 4);
+      input.addEventListener('change', () => { s.durationSeconds = Math.max(1, Math.min(30, Number(input.value) || 4)); input.value = String(s.durationSeconds); });
+      timing.append(input); article.append(timing); sceneList.append(article);
+    });
     $('#jingleStoryboard').hidden = false;
     status.textContent = scenes.length+' scenes planned. Review the storyboard, then render your draft.';
   }
@@ -108,10 +120,11 @@
     const stopped=new Promise(resolve=>recorder.onstop=resolve);
     recorder.start(250);
     await audioCtx.resume();sources.forEach(s=>s.start());
-    const total=Math.max(8,Math.min(90,voiceDuration||scenes.length*4));
-    const sceneDuration=total/scenes.length, started=performance.now();
+    const timingTotal = scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 4), 0);
+    const total=Math.max(8,Math.min(90,voiceDuration||timingTotal));
+    const started=performance.now();
     await new Promise(resolve=>{
-      function frame(now){const elapsed=(now-started)/1000,index=Math.min(scenes.length-1,Math.floor(elapsed/sceneDuration));drawFrame(scenes[index],elapsed%sceneDuration,sceneDuration,index);status.textContent='Rendering… '+Math.min(100,Math.round(elapsed/total*100))+'%';if(elapsed>=total)resolve();else requestAnimationFrame(frame);}
+      function frame(now){const elapsed=(now-started)/1000;let cursor=0,index=0;const sceneDurations=scenes.map(scene=>total*(Math.max(1,Number(scene.durationSeconds)||4)/timingTotal));while(index<sceneDurations.length-1&&elapsed>=cursor+sceneDurations[index]){cursor+=sceneDurations[index];index+=1;}const sceneDuration=sceneDurations[index];drawFrame(scenes[index],Math.max(0,elapsed-cursor),sceneDuration,index);status.textContent='Rendering… '+Math.min(100,Math.round(elapsed/total*100))+'%';if(elapsed>=total)resolve();else requestAnimationFrame(frame);}
       requestAnimationFrame(frame);
     });
     recorder.stop();await stopped;

@@ -28,6 +28,13 @@ test('Jingle Studio supports local storyboard and browser WebM rendering', () =>
   assert.match(script, /URL\.createObjectURL/);
 });
 
+test('Jingle Studio supports editable per-scene timing used by rendering', () => {
+  assert.match(script, /jingle-scene-timing/);
+  assert.match(script, /durationSeconds: 4/);
+  assert.match(script, /timingTotal/);
+  assert.match(script, /sceneDurations/);
+});
+
 test('Jingle Studio documents the first-version voiceover and local-storage limits', () => {
   assert.match(html, /built-in text-to-speech, cloud rendering and cross-device sync are not included/);
   assert.match(script, /browser/);
