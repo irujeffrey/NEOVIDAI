@@ -160,6 +160,19 @@
       status.textContent = 'Narration changed. Generate fresh captions from this audio so the transcript and timings cannot become stale.';
     }
   });
+  panel.querySelector('#freeClearNarration')?.addEventListener('click', () => {
+    activeRun += 1;
+    preview.value = '';
+    const plan = window.neovidaiPlan;
+    if (plan?.audioCaptionSegments) {
+      const next = { ...plan };
+      delete next.audioCaptionSegments;
+      delete next.audioCaptionDuration;
+      delete next.audioCaptionSourceName;
+      setPlan(next);
+    }
+    status.textContent = 'Narration removed. Audio-synchronised captions have also been cleared.';
+  });
 
   window.addEventListener('neovidai:plan-ready', () => {
     const plan = window.neovidaiPlan;
