@@ -68,3 +68,10 @@ test('media workspace supports a manual stock-media search', () => {
   assert.match(app, /searchStockMedia/);
   assert.match(app, /Switch Media source to Stock media/);
 });
+
+test('project list exposes a duplicate workflow for local and cloud projects', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /Duplicate/);
+  assert.match(app, /Could not duplicate project/);
+  assert.match(app, /status: 'script_ready'/);
+});

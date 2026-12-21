@@ -443,7 +443,42 @@ async function loadProjects() {
           await loadProjects();
         } catch (error) { showToast(error.message); removeButton.disabled = false; }
       });
-      name.append(removeButton);
+      const duplicateButton = document.createElement('button');
+      duplicateButton.type = 'button';
+      duplicateButton.className = 'project-delete';
+      duplicateButton.textContent = 'Duplicate';
+      duplicateButton.setAttribute('aria-label', 'Duplicate ' + project.title);
+      duplicateButton.addEventListener('click', async (event) => {
+        event.stopPropagation();
+        duplicateButton.disabled = true;
+        try {
+          const title = ('Copy of ' + project.title).slice(0, 180);
+          const plan = { ...(project.plan || {}), title };
+          let duplicateId = null;
+          if (currentUser) {
+            const response = await fetch('/api/projects', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ title, format: project.format, plan, status: 'script_ready' })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || 'Could not duplicate project.');
+            duplicateId = data.project?.id || null;
+          } else {
+            duplicateId = crypto.randomUUID ? crypto.randomUUID() : 'local-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+            const now = new Date().toISOString();
+            await putLocalProject({ ...project, id: duplicateId, title, plan: makeSafeProjectPlan(plan), status: 'script_ready', created_at: now, updated_at: now });
+          }
+          const savedMedia = await getLocalMedia(project.id).catch(() => []);
+          if (duplicateId && savedMedia.length) await cacheProjectMedia(duplicateId, savedMedia);
+          showToast('Project duplicated.');
+          await loadProjects();
+        } catch (error) {
+          showToast(error.message);
+          duplicateButton.disabled = false;
+        }
+      });
+      name.append(duplicateButton, removeButton);
       const projectFormat = document.createElement('span');
       projectFormat.textContent = project.format === 'short' ? 'Short · 9:16' : project.format === 'landscape' ? 'Landscape · 16:9' : 'Square · 1:1';
       const updated = document.createElement('span');
