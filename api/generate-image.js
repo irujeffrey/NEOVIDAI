@@ -5,7 +5,7 @@ module.exports = async function handler(req, res) {
   let session;
   try { session = await getUser(req, res); }
   catch (error) { return res.status(503).json({ error: error.message || 'Sign-in service unavailable.' }); }
-  if (!session) return res.status(401).json({ error: 'Sign in before generating AI scene images.' });
+  if (!session) return res.status(401).json({ error: req.body?.action === 'transcribe' ? 'Sign in before transcribing audio.' : 'Sign in before generating AI scene images.' });
   if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) {
     return res.status(503).json({ error: 'AI image generation is not configured. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to the Vercel project environment.' });
   }
