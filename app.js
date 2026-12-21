@@ -61,6 +61,8 @@ cloudinaryLink.insertAdjacentElement('afterend', mp4Link);
 const mediaGrid = document.querySelector('#mediaGrid');
 const mediaNote = document.querySelector('#mediaNote');
 const mediaSource = document.querySelector('#mediaSource');
+const mediaSearch = document.querySelector('#mediaSearch');
+const mediaSearchButton = document.querySelector('#mediaSearchButton');
 let mediaRequestId = 0;
 const publishPlatform = document.querySelector('#publishPlatform');
 const publishTitle = document.querySelector('#publishTitle');
@@ -967,6 +969,18 @@ async function loadMedia(query) {
     showToast(mediaNote.textContent);
   }
 }
+
+async function searchStockMedia() {
+  const query = mediaSearch?.value.trim();
+  if (!query) return showToast('Enter a media search phrase first.');
+  if (mediaSource?.value.startsWith('AI-generated')) return showToast('Switch Media source to Stock media before searching Pixabay.');
+  await loadMedia(query);
+}
+
+mediaSearchButton?.addEventListener('click', searchStockMedia);
+mediaSearch?.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') { event.preventDefault(); searchStockMedia(); }
+});
 
 document.querySelector('#newProjectButton').addEventListener('click', async () => {
   if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();

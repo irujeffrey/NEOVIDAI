@@ -59,3 +59,12 @@ test('rendering does not burn scene visual directions into the video', () => {
   assert.match(app, /if \(index === 0 && plan\.title\)/);
   assert.doesNotMatch(app, /index === 0 \? plan\.title : scene\.visual/);
 });
+
+test('media workspace supports a manual stock-media search', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(html, /id="mediaSearch"/);
+  assert.match(html, /id="mediaSearchButton"/);
+  assert.match(app, /searchStockMedia/);
+  assert.match(app, /Switch Media source to Stock media/);
+});
