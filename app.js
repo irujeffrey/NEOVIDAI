@@ -802,7 +802,8 @@ form.addEventListener('submit', async (event) => {
       detailLevel: detailLevel?.value || 'standard',
       format: format.options[format.selectedIndex].text,
       voice: document.querySelector('#voice').value,
-      mediaSource: document.querySelector('#mediaSource').value
+      mediaSource: document.querySelector('#mediaSource').value,
+      creativeDirection: document.querySelector('#creativeDirection').value
     })
   })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
