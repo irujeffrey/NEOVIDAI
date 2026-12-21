@@ -1325,7 +1325,9 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
         const activeCaption = captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end)
           || captionSegments[captionSegments.length - 1];
         const captionStyle = ['clean', 'bold', 'minimal'].includes(plan.captionStyle) ? plan.captionStyle : 'clean';
-        const captionScale = captionStyle === 'bold' ? 0.035 : captionStyle === 'minimal' ? 0.024 : 0.029;
+        const captionSize = ['small', 'medium', 'large'].includes(plan.captionSize) ? plan.captionSize : 'medium';
+        const captionScale = (captionStyle === 'bold' ? 0.035 : captionStyle === 'minimal' ? 0.024 : 0.029)
+          * ({ small: 0.82, medium: 1, large: 1.22 }[captionSize]);
         const captionFontSize = Math.max(18, Math.round(canvas.width * captionScale));
         ctx.save();
         ctx.font = `${captionStyle === 'minimal' ? 600 : 800} ${captionFontSize}px Arial`;
@@ -1336,7 +1338,8 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
         const boxWidth = Math.min(canvas.width * 0.9, Math.max(...captionLines.map((line) => ctx.measureText(line).width), 0) + canvas.width * 0.06);
         const boxHeight = captionLines.length * lineHeight + captionFontSize * 0.8;
         const boxX = (canvas.width - boxWidth) / 2;
-        const boxY = canvas.height * 0.75;
+        const captionPosition = ['top', 'center', 'bottom'].includes(plan.captionPosition) ? plan.captionPosition : 'bottom';
+        const boxY = canvas.height * ({ top: 0.16, center: 0.48, bottom: 0.75 }[captionPosition]);
         if (captionStyle !== 'minimal') {
           ctx.fillStyle = captionStyle === 'bold' ? 'rgba(255, 112, 70, 0.94)' : 'rgba(0, 0, 0, 0.76)';
           ctx.fillRect(boxX, boxY, boxWidth, boxHeight);
@@ -1344,7 +1347,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
           ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
           ctx.shadowBlur = Math.max(5, captionFontSize * 0.28);
         }
-        ctx.fillStyle = captionStyle === 'bold' ? '#17100e' : '#ffffff';
+        ctx.fillStyle = /^#[0-9a-f]{6}$/i.test(plan.captionColor || '') ? plan.captionColor : (captionStyle === 'bold' ? '#17100e' : '#ffffff');
         captionLines.forEach((line, lineIndex) => ctx.fillText(line, canvas.width / 2, boxY + captionFontSize * 0.4 + lineHeight * (lineIndex + 0.5)));
         ctx.restore();
       }

@@ -75,6 +75,13 @@
   const captionStyleSelect = editor.querySelector('#freeCaptionStyle');
   const motionStyleSelect = editor.querySelector('#freeMotionStyle');
   motionStyleSelect.add(new Option('Random mix', 'random'));
+  const captionControls = document.createElement('div');
+  captionControls.className = 'free-quality-row';
+  captionControls.innerHTML = '<label>Caption size<select id="freeCaptionSize"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label><label>Caption position<select id="freeCaptionPosition"><option value="top">Top</option><option value="center">Center</option><option value="bottom">Bottom</option></select></label><label>Caption text colour<input id="freeCaptionColor" type="color" value="#ffffff"></label>';
+  editor.querySelector('.free-quality-row').after(captionControls);
+  const captionSizeSelect = captionControls.querySelector('#freeCaptionSize');
+  const captionPositionSelect = captionControls.querySelector('#freeCaptionPosition');
+  const captionColorInput = captionControls.querySelector('#freeCaptionColor');
   const narrationAudioInput = editor.querySelector('#freeNarrationAudio');
   const clearNarrationButton = editor.querySelector('#freeClearNarration');
   const narrationStatus = editor.querySelector('#freeNarrationStatus');
@@ -112,6 +119,9 @@
     captionToggle.checked = active.captionEnabled !== false;
     renderQualitySelect.value = active.renderQuality === 'high' ? 'high' : 'standard';
     captionStyleSelect.value = ['clean', 'bold', 'minimal'].includes(active.captionStyle) ? active.captionStyle : 'clean';
+    captionSizeSelect.value = ['small', 'medium', 'large'].includes(active.captionSize) ? active.captionSize : 'medium';
+    captionPositionSelect.value = ['top', 'center', 'bottom'].includes(active.captionPosition) ? active.captionPosition : 'bottom';
+    captionColorInput.value = /^#[0-9a-f]{6}$/i.test(active.captionColor || '') ? active.captionColor : '#ffffff';
     motionStyleSelect.value = ['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(active.motionStyle) ? active.motionStyle : 'zoom';
     const voiceoverVolume = Math.max(0, Math.min(100, Number.isFinite(Number(active.voiceoverVolume)) ? Number(active.voiceoverVolume) : 100));
     voiceoverVolumeInput.value = String(voiceoverVolume);
@@ -156,6 +166,18 @@
   captionStyleSelect.addEventListener('change', () => {
     const active = getPlan();
     if (active) updatePlan({ ...active, captionStyle: captionStyleSelect.value });
+  });
+  captionSizeSelect.addEventListener('change', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, captionSize: captionSizeSelect.value });
+  });
+  captionPositionSelect.addEventListener('change', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, captionPosition: captionPositionSelect.value });
+  });
+  captionColorInput.addEventListener('change', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, captionColor: captionColorInput.value });
   });
   motionStyleSelect.addEventListener('change', () => {
     const active = getPlan();

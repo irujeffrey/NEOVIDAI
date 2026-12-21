@@ -25,3 +25,14 @@ test('scene editor exposes random transitions used by the renderer', () => {
   assert.match(app, /requestedTransition === 'random'/);
   assert.match(app, /const transition =/);
 });
+
+test('caption controls are applied by the video renderer', () => {
+  const editorSource = fs.readFileSync(path.join(__dirname, '..', 'free-editor.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(editorSource, /freeCaptionSize/);
+  assert.match(editorSource, /freeCaptionPosition/);
+  assert.match(editorSource, /freeCaptionColor/);
+  assert.match(app, /captionSize/);
+  assert.match(app, /captionPosition/);
+  assert.match(app, /captionColor/);
+});
