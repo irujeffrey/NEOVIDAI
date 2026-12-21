@@ -74,6 +74,7 @@
   const renderQualitySelect = editor.querySelector('#freeRenderQuality');
   const captionStyleSelect = editor.querySelector('#freeCaptionStyle');
   const motionStyleSelect = editor.querySelector('#freeMotionStyle');
+  motionStyleSelect.add(new Option('Random mix', 'random'));
   const narrationAudioInput = editor.querySelector('#freeNarrationAudio');
   const clearNarrationButton = editor.querySelector('#freeClearNarration');
   const narrationStatus = editor.querySelector('#freeNarrationStatus');
@@ -111,7 +112,7 @@
     captionToggle.checked = active.captionEnabled !== false;
     renderQualitySelect.value = active.renderQuality === 'high' ? 'high' : 'standard';
     captionStyleSelect.value = ['clean', 'bold', 'minimal'].includes(active.captionStyle) ? active.captionStyle : 'clean';
-    motionStyleSelect.value = ['zoom', 'pan-left', 'pan-right', 'static'].includes(active.motionStyle) ? active.motionStyle : 'zoom';
+    motionStyleSelect.value = ['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(active.motionStyle) ? active.motionStyle : 'zoom';
     const voiceoverVolume = Math.max(0, Math.min(100, Number.isFinite(Number(active.voiceoverVolume)) ? Number(active.voiceoverVolume) : 100));
     voiceoverVolumeInput.value = String(voiceoverVolume);
     voiceoverVolumeValue.textContent = voiceoverVolume + '%';
