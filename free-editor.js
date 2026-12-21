@@ -95,6 +95,12 @@
   voiceoverSyncLabel.textContent = 'Narration sync';
   voiceoverSyncLabel.append(voiceoverSyncSelect);
   editor.querySelector('#freeVoiceoverVolume').closest('.free-narration-row').append(voiceoverSyncLabel);
+  const duckingLabel = document.createElement('label');
+  duckingLabel.textContent = 'Lower music under narration';
+  const duckingToggle = document.createElement('input');
+  duckingToggle.type = 'checkbox';
+  duckingLabel.prepend(duckingToggle);
+  editor.querySelector('#freeBackgroundMusicMute').closest('.free-narration-row').append(duckingLabel);
   const startNarrationRecordButton = editor.querySelector('#freeStartNarrationRecord');
   const stopNarrationRecordButton = editor.querySelector('#freeStopNarrationRecord');
   const narrationPreview = editor.querySelector('#freeNarrationPreview');
@@ -135,6 +141,7 @@
     voiceoverVolumeInput.value = String(voiceoverVolume);
     voiceoverVolumeValue.textContent = voiceoverVolume + '%';
     voiceoverSyncSelect.value = active.voiceoverSync === 'fit' ? 'fit' : 'original';
+    duckingToggle.checked = active.voiceoverDucking !== false;
     narrationStatus.textContent = active.voiceoverAudio?.name
       ? 'Narration track ready: ' + active.voiceoverAudio.name + '. It will be mixed into the next WebM export.'
       : 'No narration audio uploaded. Upload a recorded or generated voice track to include it in your exported video. Audio files are local to this browser session and must be re-added after reopening a project.';
@@ -179,6 +186,10 @@
   voiceoverSyncSelect.addEventListener('change', () => {
     const active = getPlan();
     if (active) updatePlan({ ...active, voiceoverSync: voiceoverSyncSelect.value });
+  });
+  duckingToggle.addEventListener('change', () => {
+    const active = getPlan();
+    if (active) updatePlan({ ...active, voiceoverDucking: duckingToggle.checked });
   });
   captionSizeSelect.addEventListener('change', () => {
     const active = getPlan();

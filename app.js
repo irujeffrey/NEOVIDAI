@@ -1263,7 +1263,8 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     const musicSource = audioContext.createMediaElementSource(backgroundMusicElement);
     const trackGain = audioContext.createGain();
     const trackVolume = Math.max(0, Math.min(100, Number.isFinite(Number(plan.backgroundMusicVolume)) ? Number(plan.backgroundMusicVolume) : 100));
-    trackGain.gain.value = plan.backgroundMusicMuted === true ? 0 : trackVolume / 100;
+    const duckMusic = Boolean(plan.voiceoverAudio?.url && plan.voiceoverDucking !== false);
+    trackGain.gain.value = plan.backgroundMusicMuted === true ? 0 : (trackVolume / 100) * (duckMusic ? 0.3 : 1);
     musicSource.connect(trackGain);
     trackGain.connect(audioDestination);
   }

@@ -75,3 +75,12 @@ test('project list exposes a duplicate workflow for local and cloud projects', (
   assert.match(app, /Could not duplicate project/);
   assert.match(app, /status: 'script_ready'/);
 });
+
+test('background music can duck under narration during rendering', () => {
+  const editorSource = fs.readFileSync(path.join(__dirname, '..', 'free-editor.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(editorSource, /Lower music under narration/);
+  assert.match(editorSource, /voiceoverDucking/);
+  assert.match(app, /duckMusic/);
+  assert.match(app, /\? 0\.3 : 1/);
+});
