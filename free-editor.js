@@ -20,6 +20,7 @@
     .free-scene label{display:grid;gap:5px;margin-top:8px;color:var(--muted);font-size:10px}
     .free-scene input,.free-scene textarea,.free-edit-studio select{width:100%;padding:9px;border:1px solid #383740;border-radius:7px;background:#101014;color:var(--text);font:inherit;font-size:11px}
     .free-scene textarea{min-height:58px;resize:vertical}
+    .free-scene-media-preview{display:block;width:min(100%,260px);max-height:180px;object-fit:cover;margin-top:10px;border:1px solid var(--line);border-radius:7px;background:#101014}
     .free-template-panel,.free-timeline{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
     .free-template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:10px}
     .free-template{padding:12px;border:1px solid var(--line);border-radius:8px;background:#1b1b22;color:var(--text);text-align:left;cursor:pointer}
@@ -567,6 +568,14 @@
       mediaWrap.append(mediaSelect);
       card.append(mediaWrap);
       const selectedMedia = mediaSelect.value === '' ? null : mediaItems[Number(mediaSelect.value)];
+      if (selectedMedia?.preview || selectedMedia?.url) {
+        const preview = document.createElement(selectedMedia.type === 'video' ? 'video' : 'img');
+        preview.className = 'free-scene-media-preview';
+        preview.src = selectedMedia.preview || selectedMedia.url;
+        preview.alt = 'Preview of the visual assigned to scene ' + (index + 1);
+        if (selectedMedia.type === 'video') { preview.controls = true; preview.playsInline = true; }
+        card.append(preview);
+      }
       if (selectedMedia?.type === 'video') {
         const trimRow = document.createElement('div');
         trimRow.className = 'free-transition-row';

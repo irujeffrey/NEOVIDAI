@@ -91,3 +91,10 @@ test('Cloudinary MP4 export provides a download action', () => {
   assert.match(app, /fl_attachment,f_mp4/);
   assert.match(app, /mp4Link\.download/);
 });
+
+test('scene editor previews the currently assigned image or video asset', () => {
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'free-editor.js'), 'utf8');
+  assert.match(editor, /free-scene-media-preview/);
+  assert.match(editor, /Preview of the visual assigned to scene/);
+  assert.match(editor, /selectedMedia\.type === 'video' \? 'video' : 'img'/);
+});
