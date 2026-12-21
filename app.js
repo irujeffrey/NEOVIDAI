@@ -1080,6 +1080,8 @@ publishYoutubeButton?.addEventListener('click', async () => {
     currentPlan = { ...active, youtubeUrl: data.url, youtubeVideoId: data.id };
     window.neovidaiPlan = currentPlan;
     if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
+    try { await setCurrentProjectStatus('published'); }
+    catch (statusError) { youtubeChannelStatus.textContent = 'Published, but project status could not be updated: ' + statusError.message; }
     if (youtubeVideoLink) {
       youtubeVideoLink.href = data.url || '';
       youtubeVideoLink.hidden = !data.url;

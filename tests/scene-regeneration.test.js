@@ -98,3 +98,9 @@ test('scene editor previews the currently assigned image or video asset', () => 
   assert.match(editor, /Preview of the visual assigned to scene/);
   assert.match(editor, /selectedMedia\.type === 'video' \? 'video' : 'img'/);
 });
+
+test('successful YouTube publishing marks the project as published', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /setCurrentProjectStatus\('published'\)/);
+  assert.match(app, /youtubeVideoId: data\.id/);
+});
