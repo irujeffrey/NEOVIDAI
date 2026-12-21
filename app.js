@@ -1234,6 +1234,11 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   const scenes = plan.scenes || [];
   const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(30, Number(scene.durationSeconds) || 5)));
   const totalDuration = Math.max(1, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
+  const audioCaptions = Array.isArray(plan.audioCaptions)
+    ? plan.audioCaptions.filter(caption => caption && Number.isFinite(Number(caption.start)) && Number.isFinite(Number(caption.end)) && Number(caption.end) > Number(caption.start) && typeof caption.text === 'string' && caption.text.trim())
+    : [];
+  const audioCaptionEnd = audioCaptions.length ? Math.max(...audioCaptions.map(caption => Number(caption.end))) : 0;
+  const audioCaptionScale = plan.voiceoverSync === 'fit' && audioCaptionEnd > 0 ? totalDuration / audioCaptionEnd : 1;
   onProgress(0, 0, scenes.length);
   const ambientMusic = createAmbientMusic(audioContext, audioDestination, totalDuration, plan);
   let voiceoverElement = null;
@@ -1335,7 +1340,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       video.play().catch(() => {});
     }
     const sceneLength = sceneDurations[index] * 1000;
-    const captionSegments = buildCaptionSegments(scene.narration, sceneDurations[index]);
+        const captionSegments = buildCaptionSegments(scene.narration, sceneDurations[index]);
     const started = performance.now();
     let lastProgressUpdate = 0;
     onProgress(elapsedBeforeScene / totalDuration, index + 1, scenes.length);
@@ -1387,9 +1392,13 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
         titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, margin, titleY + lineIndex * titleLineHeight));
       }
       ctx.fillStyle = '#d6c1bc'; ctx.font = `400 ${Math.round(canvas.width * .033)}px Arial`;
-      if (plan.captionEnabled !== false && captionSegments.length) {
-        const activeCaption = captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end)
-          || captionSegments[captionSegments.length - 1];
+      if (plan.captionEnabled !== false && (audioCaptions.length || captionSegments.length)) {
+        const absoluteElapsed = elapsedBeforeScene + elapsedSceneSeconds;
+        const activeCaption = audioCaptions.length
+          ? audioCaptions.find((segment) => absoluteElapsed >= Number(segment.start) * audioCaptionScale && absoluteElapsed < Number(segment.end) * audioCaptionScale)
+            || (absoluteElapsed >= Number(audioCaptions[audioCaptions.length - 1].start) * audioCaptionScale ? audioCaptions[audioCaptions.length - 1] : audioCaptions[0])
+          : captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end)
+            || captionSegments[captionSegments.length - 1];
         const captionStyle = ['clean', 'bold', 'minimal'].includes(plan.captionStyle) ? plan.captionStyle : 'clean';
         const captionSize = ['small', 'medium', 'large'].includes(plan.captionSize) ? plan.captionSize : 'medium';
         const captionScale = (captionStyle === 'bold' ? 0.035 : captionStyle === 'minimal' ? 0.024 : 0.029)

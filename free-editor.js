@@ -21,6 +21,7 @@
     .free-scene input,.free-scene textarea,.free-edit-studio select{width:100%;padding:9px;border:1px solid #383740;border-radius:7px;background:#101014;color:var(--text);font:inherit;font-size:11px}
     .free-scene textarea{min-height:58px;resize:vertical}
     .free-scene-media-preview{display:block;width:min(100%,260px);max-height:180px;object-fit:cover;margin-top:10px;border:1px solid var(--line);border-radius:7px;background:#101014}
+    .audio-caption-editor{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:9px;background:#19191f}.audio-caption-editor h4{margin:0 0 6px;font-size:12px}.audio-caption-row{display:grid;grid-template-columns:90px 90px minmax(0,1fr);gap:7px;margin-top:8px}.audio-caption-row input{width:100%;padding:7px;border:1px solid #383740;border-radius:6px;background:#101014;color:var(--text);font:inherit;font-size:10px}.audio-caption-note{color:var(--muted);font-size:10px;line-height:1.5}
     .free-template-panel,.free-timeline{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
     .free-template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:10px}
     .free-template{padding:12px;border:1px solid var(--line);border-radius:8px;background:#1b1b22;color:var(--text);text-align:left;cursor:pointer}
@@ -96,6 +97,11 @@
   voiceoverSyncLabel.textContent = 'Narration sync';
   voiceoverSyncLabel.append(voiceoverSyncSelect);
   editor.querySelector('#freeVoiceoverVolume').closest('.free-narration-row').append(voiceoverSyncLabel);
+  const transcribeButton = document.createElement('button');
+  transcribeButton.type = 'button'; transcribeButton.textContent = 'Transcribe actual audio'; transcribeButton.className = 'secondary-button';
+  editor.querySelector('#freeNarrationStatus').after(transcribeButton);
+  const captionEditor = document.createElement('section'); captionEditor.className = 'audio-caption-editor';
+  editor.querySelector('#freeNarrationStatus').after(captionEditor);
   const duckingLabel = document.createElement('label');
   duckingLabel.textContent = 'Lower music under narration';
   const duckingToggle = document.createElement('input');
@@ -163,7 +169,53 @@
     backgroundMusicStatus.textContent = active.backgroundMusicAudio?.name
       ? 'Background music ready: ' + active.backgroundMusicAudio.name + '. It will loop and mix into the next WebM export.'
       : 'No background music uploaded. Add a local audio file to mix it into the exported video.';
+    renderAudioCaptions(active);
   }
+  function parseVttTimestamp(value) {
+    const parts = value.trim().split(':').map(Number);
+    return parts.length === 2 ? parts[0] * 60 + parts[1] : parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  function parseVtt(vtt) {
+    return String(vtt || '').replace(/\r/g, '').split(/\n\n+/).map(block => block.trim()).filter(Boolean).flatMap(block => {
+      const lines = block.split('\n'); const timing = lines.find(line => line.includes('-->'));
+      if (!timing) return [];
+      const match = timing.match(/(\d{2}(?::\d{2})?:\d{2}\.\d{3})\s+-->\s+(\d{2}(?::\d{2})?:\d{2}\.\d{3})/);
+      if (!match) return [];
+      const text = lines.slice(lines.indexOf(timing) + 1).join(' ').trim();
+      const start = parseVttTimestamp(match[1]); const end = parseVttTimestamp(match[2]);
+      return text && end > start ? [{ start, end, text }] : [];
+    });
+  }
+  function renderAudioCaptions(active) {
+    captionEditor.replaceChildren();
+    const heading = document.createElement('h4'); heading.textContent = 'Audio-synchronised captions'; captionEditor.append(heading);
+    const note = document.createElement('p'); note.className = 'audio-caption-note';
+    if (!active.voiceoverAudio?.url) { note.textContent = 'Upload or record narration, then transcribe the actual audio. Script text is not used for this caption track.'; captionEditor.append(note); transcribeButton.disabled = true; return; }
+    transcribeButton.disabled = false;
+    if (!Array.isArray(active.audioCaptions) || !active.audioCaptions.length) { note.textContent = 'No audio transcript yet. Generate captions from the uploaded recording to preserve the words actually spoken.'; captionEditor.append(note); return; }
+    note.textContent = 'Edit phrase text or timestamps. Playback uses this audio-derived sequence.'; captionEditor.append(note);
+    active.audioCaptions.forEach((caption, index) => {
+      const row = document.createElement('div'); row.className = 'audio-caption-row';
+      const start = document.createElement('input'); start.type = 'number'; start.step = '0.01'; start.min = '0'; start.value = String(caption.start);
+      const end = document.createElement('input'); end.type = 'number'; end.step = '0.01'; end.min = '0'; end.value = String(caption.end);
+      const text = document.createElement('input'); text.type = 'text'; text.value = caption.text;
+      const save = () => { const current = getPlan(); const next = (current.audioCaptions || []).map((item, itemIndex) => itemIndex === index ? { start: Math.max(0, Number(start.value) || 0), end: Math.max(0, Number(end.value) || 0), text: text.value } : item); updatePlan({ ...current, audioCaptions: next }); };
+      [start, end, text].forEach(input => input.addEventListener('change', save)); row.append(start, end, text); captionEditor.append(row);
+    });
+  }
+  function toBase64(buffer) { const bytes = new Uint8Array(buffer); let binary = ''; for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length))); return btoa(binary); }
+  transcribeButton.addEventListener('click', async () => {
+    const active = getPlan(); if (!active?.voiceoverAudio?.url) return;
+    transcribeButton.disabled = true; transcribeButton.textContent = 'Transcribing actual audio…';
+    try {
+      const audioResponse = await fetch(active.voiceoverAudio.url); if (!audioResponse.ok) throw new Error('The narration audio could not be read. Upload it again.');
+      const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(await audioResponse.arrayBuffer()) }) });
+      const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
+      const captions = parseVtt(data.vtt); if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
+      updatePlan({ ...active, audioCaptions: captions }); narrationStatus.textContent = 'Audio transcription complete. Captions match the uploaded recording and are editable below.';
+    } catch (error) { narrationStatus.textContent = error.message; transcribeButton.disabled = false; }
+    finally { transcribeButton.textContent = 'Transcribe actual audio'; }
+  });
   projectNameInput.addEventListener('change', () => {
     const active = getPlan();
     const name = projectNameInput.value.trim().slice(0, 180);
@@ -279,7 +331,7 @@
         if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
         localNarrationUrl = URL.createObjectURL(blob);
         const active = getPlan();
-        if (active) updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: 'Recorded narration' } });
+        if (active) updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: 'Recorded narration' }, audioCaptions: null });
         narrationPreview.src = localNarrationUrl;
         narrationPreview.hidden = false;
         narrationStatus.textContent = 'Your narration recording is ready and will be mixed into the next WebM export.';
@@ -315,7 +367,7 @@
     }
     if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
     localNarrationUrl = URL.createObjectURL(file);
-    updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: file.name } });
+    updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: file.name }, audioCaptions: null });
     narrationStatus.textContent = 'Narration track ready: ' + file.name + '. It will be mixed into the next WebM export.';
   });
   clearNarrationButton.addEventListener('click', () => {
@@ -327,7 +379,7 @@
     if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
     localNarrationUrl = null;
     narrationAudioInput.value = '';
-    if (active) updatePlan({ ...active, voiceoverAudio: null });
+    if (active) updatePlan({ ...active, voiceoverAudio: null, audioCaptions: null });
     narrationStatus.textContent = 'Narration audio removed.';
   });
   backgroundMusicInput.addEventListener('change', () => {

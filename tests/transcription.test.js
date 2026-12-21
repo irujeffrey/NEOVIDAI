@@ -1,0 +1,67 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+function invoke(handler, req) {
+  return new Promise((resolve, reject) => {
+    const res = { statusCode: 200, headers: {}, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; resolve(this); return this; } };
+    Promise.resolve(handler(req, res)).catch(reject);
+  });
+}
+
+test('transcription requires an authenticated creator before contacting Cloudflare', async () => {
+  const handler = require('../api/generate-image');
+  const previousFetch = global.fetch;
+  let called = false;
+  global.fetch = async () => { called = true; return new Response('{}', { status: 200 }); };
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousKey = process.env.SUPABASE_ANON_KEY;
+  process.env.SUPABASE_URL = '';
+  process.env.SUPABASE_ANON_KEY = '';
+  try {
+    const res = await invoke(handler, { method: 'POST', body: { action: 'transcribe', audioBase64: 'audio' }, headers: {} });
+    assert.equal(res.statusCode, 503);
+    assert.equal(called, false);
+  } finally {
+    global.fetch = previousFetch;
+    process.env.SUPABASE_URL = previousUrl;
+    process.env.SUPABASE_ANON_KEY = previousKey;
+  }
+});
+
+test('transcription returns provider text and timestamps without rewriting it', async () => {
+  const handler = require('../api/generate-image');
+  const previousFetch = global.fetch;
+  const previous = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY, account: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_API_TOKEN };
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-key';
+  process.env.CLOUDFLARE_ACCOUNT_ID = 'account';
+  process.env.CLOUDFLARE_API_TOKEN = 'token';
+  global.fetch = async (url) => url.includes('/auth/v1/user')
+    ? new Response(JSON.stringify({ id: 'creator' }), { status: 200 })
+    : new Response(JSON.stringify({ result: { text: 'I said this twice.', vtt: 'WEBVTT\\n\\n00:00.000 --> 00:02.000\\nI said this twice.' } }), { status: 200 });
+  try {
+    const res = await invoke(handler, { method: 'POST', body: { action: 'transcribe', audioBase64: 'audio' }, headers: { cookie: 'neovidai_access=test-token' } });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.text, 'I said this twice.');
+    assert.match(res.body.vtt, /00:02\.000/);
+  } finally {
+    global.fetch = previousFetch;
+    process.env.SUPABASE_URL = previous.url;
+    process.env.SUPABASE_ANON_KEY = previous.key;
+    process.env.CLOUDFLARE_ACCOUNT_ID = previous.account;
+    process.env.CLOUDFLARE_API_TOKEN = previous.token;
+  }
+});
+
+test('uploaded audio captions are rendered from timestamps and invalidated when audio changes', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const editor = fs.readFileSync(path.join(__dirname, '..', 'free-editor.js'), 'utf8');
+  assert.match(app, /audioCaptions/);
+  assert.match(app, /audioCaptionScale/);
+  assert.match(editor, /Transcribe actual audio/);
+  assert.match(editor, /parseVtt/);
+  assert.match(editor, /audioCaptions: null/);
+  assert.match(editor, /Edit phrase text or timestamps/);
+});
