@@ -1327,10 +1327,12 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, canvas.width * .25 + progress * 40, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ff9a78'; ctx.font = `500 ${Math.round(canvas.width * .028)}px monospace`; ctx.fillText(`NEOVIDAI / 00${index + 1}`, margin, canvas.height * .065);
       ctx.fillStyle = '#f5f3ef'; ctx.font = `800 ${Math.round(canvas.width * .065)}px Arial`;
-      const titleLines = wrapCanvasText(ctx, index === 0 ? plan.title : scene.visual, maxTextWidth);
-      const titleY = canvas.height * .36;
-      const titleLineHeight = canvas.width * .08;
-      titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, margin, titleY + lineIndex * titleLineHeight));
+      if (index === 0 && plan.title) {
+        const titleLines = wrapCanvasText(ctx, plan.title, maxTextWidth);
+        const titleY = canvas.height * .36;
+        const titleLineHeight = canvas.width * .08;
+        titleLines.slice(0, 4).forEach((line, lineIndex) => ctx.fillText(line, margin, titleY + lineIndex * titleLineHeight));
+      }
       ctx.fillStyle = '#d6c1bc'; ctx.font = `400 ${Math.round(canvas.width * .033)}px Arial`;
       if (plan.captionEnabled !== false && captionSegments.length) {
         const activeCaption = captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end)

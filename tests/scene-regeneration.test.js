@@ -53,3 +53,9 @@ test('scene motion overrides are stored and used before the project motion prese
   assert.match(editorSource, /motionStyle = motionSelect.value/);
   assert.match(app, /scene\.motionStyle/);
 });
+
+test('rendering does not burn scene visual directions into the video', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /if \(index === 0 && plan\.title\)/);
+  assert.doesNotMatch(app, /index === 0 \? plan\.title : scene\.visual/);
+});
