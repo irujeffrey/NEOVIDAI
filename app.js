@@ -803,7 +803,8 @@ form.addEventListener('submit', async (event) => {
       format: format.options[format.selectedIndex].text,
       voice: document.querySelector('#voice').value,
       mediaSource: document.querySelector('#mediaSource').value,
-      creativeDirection: document.querySelector('#creativeDirection').value
+      creativeDirection: document.querySelector('#creativeDirection').value,
+      visualContinuity: document.querySelector('#visualContinuity').value.trim()
     })
   })
     .then(async (response) => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Generation failed.'); return data; })
@@ -917,7 +918,7 @@ async function loadMedia(query) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               aspectRatio,
-              prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${currentPlan.title}. Scene ${index + 1}: ${scene.visual}. Narration context: ${scene.narration}. Match the scene accurately, use a clear cinematic composition, and leave uncluttered space for captions.`
+              prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${currentPlan.title}. Visual continuity brief: ${currentPlan.visualContinuity || 'Maintain a coherent visual style across the story.'}. Scene ${index + 1}: ${scene.visual}. Narration context: ${scene.narration}. Match the scene accurately, keep recurring characters and locations consistent with the continuity brief, use a clear cinematic composition, and leave uncluttered space for captions.`
             })
           });
           const data = await response.json();

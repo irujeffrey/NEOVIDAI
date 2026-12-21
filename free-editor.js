@@ -388,7 +388,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           aspectRatio,
-          prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${active.title || 'video project'}. Scene ${index + 1}: ${scene.visual || 'Match the narration with a clear cinematic visual.'}. Narration context: ${scene.narration || ''}. Match the scene accurately and leave uncluttered space for captions.`
+          prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${active.title || 'video project'}. Visual continuity brief: ${active.visualContinuity || 'Maintain a coherent visual style across the story.'}. Scene ${index + 1}: ${scene.visual || 'Match the narration with a clear cinematic visual.'}. Narration context: ${scene.narration || ''}. Match recurring characters and locations consistently with the continuity brief, and leave uncluttered space for captions.`
         })
       });
       const data = await response.json().catch(() => ({}));

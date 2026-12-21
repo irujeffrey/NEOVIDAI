@@ -11,7 +11,7 @@ function depthDuration(detailLevel) {
   return { quick: '45–60 seconds', standard: '1–2 minutes', deep: '3–5 minutes', full: 'As long as needed for the topic' }[detailLevel] || '1–2 minutes';
 }
 
-function topicDemoPlan(topic, format, voice, mediaSource, detailLevel, creativeDirection) {
+function topicDemoPlan(topic, format, voice, mediaSource, detailLevel, creativeDirection, visualContinuity) {
   const blueprints = [
     ['Opening context and hook', `Most people miss the real story behind ${topic.toLowerCase()}.`],
     ['Core definition and background', `First, understand what ${topic.toLowerCase()} really means and why it matters.`],
@@ -31,7 +31,7 @@ function topicDemoPlan(topic, format, voice, mediaSource, detailLevel, creativeD
     title: topic,
     hook: `What if the way you think about ${topic.toLowerCase()} is completely wrong?`,
     duration: depthDuration(detailLevel),
-    voice, format, mediaSource, creativeDirection, scenes,
+    voice, format, mediaSource, creativeDirection, visualContinuity, scenes,
     captions: scenes.map((scene) => scene.narration),
     status: 'demo',
     sourceMode: 'topic',
@@ -39,7 +39,7 @@ function topicDemoPlan(topic, format, voice, mediaSource, detailLevel, creativeD
   };
 }
 
-function scriptDemoPlan(script, format, voice, mediaSource, detailLevel, creativeDirection) {
+function scriptDemoPlan(script, format, voice, mediaSource, detailLevel, creativeDirection, visualContinuity) {
   const sceneCount = Math.max(1, Math.min(40, Math.max(Math.ceil(script.length / 260), depthSceneCount(script, detailLevel))));
   const targetChunkLength = Math.ceil(script.length / sceneCount);
   const words = script.trim().split(/\s+/);
@@ -65,7 +65,7 @@ function scriptDemoPlan(script, format, voice, mediaSource, detailLevel, creativ
     title: 'Script-based video',
     hook: scenes[0]?.narration || 'Your script is ready to become a video.',
     duration: 'Based on script length',
-    voice, format, mediaSource, creativeDirection, scenes,
+    voice, format, mediaSource, creativeDirection, visualContinuity, scenes,
     captions: scenes.map((scene) => scene.narration),
     status: 'demo',
     sourceMode: 'script',
@@ -76,7 +76,7 @@ function scriptDemoPlan(script, format, voice, mediaSource, detailLevel, creativ
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed.' });
-  const { topic, script, inputMode, detailLevel = 'standard', format, voice, mediaSource, creativeDirection = 'cinematic' } = req.body || {};
+  const { topic, script, inputMode, detailLevel = 'standard', format, voice, mediaSource, creativeDirection = 'cinematic', visualContinuity = '' } = req.body || {};
   const mode = inputMode === 'script' ? 'script' : 'topic';
   const source = mode === 'script' ? script : topic;
   if (typeof source !== 'string' || source.trim().length < 3) {
@@ -96,10 +96,13 @@ module.exports = async function handler(req, res) {
   if (!['cinematic', 'documentary', 'energetic', 'clean'].includes(creativeDirection)) {
     return res.status(400).json({ error: 'Choose a valid creative direction.' });
   }
+  if (typeof visualContinuity !== 'string' || visualContinuity.length > 1000) {
+    return res.status(413).json({ error: 'Keep the visual continuity brief under 1000 characters.' });
+  }
   if (!process.env.GEMINI_API_KEY) {
     return res.status(200).json(mode === 'script'
-      ? scriptDemoPlan(trimmed, format, voice, mediaSource, detailLevel, creativeDirection)
-      : topicDemoPlan(trimmed, format, voice, mediaSource, detailLevel, creativeDirection));
+      ? scriptDemoPlan(trimmed, format, voice, mediaSource, detailLevel, creativeDirection, visualContinuity.trim())
+      : topicDemoPlan(trimmed, format, voice, mediaSource, detailLevel, creativeDirection, visualContinuity.trim()));
   }
 
   const { getUser } = require('./_lib/supabase');
@@ -115,8 +118,8 @@ module.exports = async function handler(req, res) {
       : depthSceneCount(trimmed, detailLevel);
     const duration = depthDuration(detailLevel);
     const prompt = mode === 'script'
-      ? `Turn the following creator-supplied script into a video plan with exactly ${targetScenes} scenes. Preserve every part of the script: do not summarize, omit, reorder, or invent narration. Split the original wording across scenes as needed; the combined scene narration must contain the complete script. Use a ${creativeDirection} creative direction consistently in the visual directions, pacing and transitions. Create a matching visual for each section and captions that follow the spoken words. SCRIPT:\n---\n${trimmed}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","creativeDirection":"string","scenes":[{"time":"string","visual":"string","narration":"string","durationSeconds":5}],"captions":["string"]}.`
-      : `Create a comprehensive video plan for this topic: ${trimmed}. Detail level: ${detailLevel}. Target duration: ${duration}. Use exactly ${targetScenes} scenes; do not force the topic into four scenes. Use a ${creativeDirection} creative direction consistently in the visual directions, pacing and transitions. Cover context, important details, examples, misconceptions, practical takeaways and conclusion as appropriate. Do not invent unsupported claims. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","creativeDirection":"string","scenes":[{"time":"string","visual":"string","narration":"string","durationSeconds":5}],"captions":["string"]}.`;
+      ? `Turn the following creator-supplied script into a video plan with exactly ${targetScenes} scenes. Preserve every part of the script: do not summarize, omit, reorder, or invent narration. Split the original wording across scenes as needed; the combined scene narration must contain the complete script. Use a ${creativeDirection} creative direction consistently in the visual directions, pacing and transitions. Visual continuity brief: ${visualContinuity.trim() || 'Keep recurring characters, locations and visual style consistent across scenes.'}. Create a matching visual for each section and captions that follow the spoken words. SCRIPT:\n---\n${trimmed}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","creativeDirection":"string","visualContinuity":"string","scenes":[{"time":"string","visual":"string","narration":"string","durationSeconds":5}],"captions":["string"]}.`
+      : `Create a comprehensive video plan for this topic: ${trimmed}. Detail level: ${detailLevel}. Target duration: ${duration}. Use exactly ${targetScenes} scenes; do not force the topic into four scenes. Use a ${creativeDirection} creative direction consistently in the visual directions, pacing and transitions. Visual continuity brief: ${visualContinuity.trim() || 'Keep recurring characters, locations and visual style consistent across scenes.'}. Cover context, important details, examples, misconceptions, practical takeaways and conclusion as appropriate. Do not invent unsupported claims. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","creativeDirection":"string","visualContinuity":"string","scenes":[{"time":"string","visual":"string","narration":"string","durationSeconds":5}],"captions":["string"]}.`;
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -137,6 +140,7 @@ module.exports = async function handler(req, res) {
       ...plan,
       status: 'ready',
       creativeDirection,
+      visualContinuity: visualContinuity.trim(),
       sourceMode: mode,
       sourceText: trimmed,
       ...(mode === 'script' ? { sourceScript: trimmed } : {})

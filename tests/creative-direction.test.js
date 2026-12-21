@@ -26,3 +26,14 @@ test('video planning rejects unsupported creative directions', async () => {
   });
   assert.equal(res.statusCode, 400);
 });
+
+test('video planning preserves the visual continuity brief', async () => {
+  const handler = require('../api/generate');
+  const brief = 'Keep the same red jacket and seaside village in every scene.';
+  const res = await invoke(handler, {
+    method: 'POST',
+    body: { topic: 'A coastal mystery', detailLevel: 'standard', format: 'short', voice: 'Narrator', mediaSource: 'AI-generated visuals', visualContinuity: brief }
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.visualContinuity, brief);
+});
