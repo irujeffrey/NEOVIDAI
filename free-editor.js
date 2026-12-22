@@ -76,6 +76,7 @@
   const renderQualitySelect = editor.querySelector('#freeRenderQuality');
   const captionStyleSelect = editor.querySelector('#freeCaptionStyle');
   const motionStyleSelect = editor.querySelector('#freeMotionStyle');
+  [['zoom-in', 'Zoom in'], ['zoom-out', 'Zoom out'], ['pan-up', 'Pan up'], ['pan-down', 'Pan down']].forEach(([value, label]) => motionStyleSelect.add(new Option(label, value)));
   motionStyleSelect.add(new Option('Random mix', 'random'));
   const captionControls = document.createElement('div');
   captionControls.className = 'free-quality-row';
@@ -133,7 +134,7 @@
   }
   function renderMusicControls(active) {
     const volume = Math.max(0, Math.min(100, Number.isFinite(Number(active.musicVolume)) ? Number(active.musicVolume) : 100));
-    const muted = active.musicMuted === true;
+    const muted = active.musicMuted !== false;
     musicVolumeInput.value = String(volume);
     musicVolumeValue.textContent = volume + '%';
     musicMuteButton.textContent = muted ? 'Unmute ambient tones' : 'Mute ambient tones';
@@ -144,7 +145,7 @@
     captionSizeSelect.value = ['small', 'medium', 'large'].includes(active.captionSize) ? active.captionSize : 'medium';
     captionPositionSelect.value = ['top', 'center', 'bottom'].includes(active.captionPosition) ? active.captionPosition : 'bottom';
     captionColorInput.value = /^#[0-9a-f]{6}$/i.test(active.captionColor || '') ? active.captionColor : '#ffffff';
-    motionStyleSelect.value = ['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(active.motionStyle) ? active.motionStyle : 'zoom';
+    motionStyleSelect.value = ['zoom', 'zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'static', 'random'].includes(active.motionStyle) ? active.motionStyle : 'zoom-in';
     const voiceoverVolume = Math.max(0, Math.min(100, Number.isFinite(Number(active.voiceoverVolume)) ? Number(active.voiceoverVolume) : 100));
     voiceoverVolumeInput.value = String(voiceoverVolume);
     voiceoverVolumeValue.textContent = voiceoverVolume + '%';
@@ -230,7 +231,7 @@
   }
   async function compactAudioChunksForTranscription(buffer) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return [{ buffer, offset: 0 }];
+    if (!AudioContextClass) return { duration: 0, chunks: [{ buffer, offset: 0 }] };
     const context = new AudioContextClass();
     try {
       const decoded = await context.decodeAudioData(buffer.slice(0)); const sampleRate = 16000;
@@ -242,12 +243,12 @@
       }
       const chunkSize = sampleRate * 20; const chunks = [];
       for (let offset = 0; offset < samples.length; offset += chunkSize) chunks.push({ buffer: encodeMonoWav(samples.slice(offset, offset + chunkSize), sampleRate), offset: offset / sampleRate });
-      return chunks;
+      return { duration: decoded.duration, chunks };
     } finally { await context.close(); }
   }
   window.neovidaiTranscribeAudio = async (file) => {
-    const chunks = await compactAudioChunksForTranscription(await file.arrayBuffer()); const captions = []; const textParts = [];
-    for (const chunk of chunks) {
+    const prepared = await compactAudioChunksForTranscription(await file.arrayBuffer()); const captions = []; const textParts = [];
+    for (const chunk of prepared.chunks) {
       const response = await fetch('/api/generate-image', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(chunk.buffer), audioMimeType: 'audio/wav' }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
@@ -256,7 +257,7 @@
       captions.push(...chunkCaptions.map((caption) => ({ ...caption, start: caption.start + chunk.offset, end: caption.end + chunk.offset })));
       textParts.push(data.text || chunkCaptions.map((caption) => caption.text).join(' '));
     }
-    return { text: textParts.join(' ').trim(), captions };
+    return { text: textParts.join(' ').trim(), captions, duration: prepared.duration };
   };
   transcribeButton.addEventListener('click', async () => {
     const active = getPlan(); if (!active?.voiceoverAudio?.url) return;
@@ -334,7 +335,7 @@
   });
   musicMuteButton.addEventListener('click', () => {
     const active = getPlan();
-    if (active) updatePlan({ ...active, musicMuted: active.musicMuted !== true });
+    if (active) updatePlan({ ...active, musicMuted: active.musicMuted !== false });
   });
   voiceoverVolumeInput.addEventListener('input', () => {
     const active = getPlan();
@@ -642,8 +643,8 @@
       const motionLabel = document.createElement('label');
       motionLabel.textContent = 'Motion for this scene';
       const motionSelect = document.createElement('select');
-      [['', 'Use project motion'], ['zoom', 'Cinematic zoom'], ['pan-left', 'Pan left'], ['pan-right', 'Pan right'], ['static', 'Static'], ['random', 'Random mix']].forEach(([value, label]) => motionSelect.add(new Option(label, value)));
-      motionSelect.value = ['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(scene.motionStyle) ? scene.motionStyle : '';
+      [['', 'Use project motion'], ['zoom', 'Cinematic zoom'], ['zoom-in', 'Zoom in'], ['zoom-out', 'Zoom out'], ['pan-left', 'Pan left'], ['pan-right', 'Pan right'], ['pan-up', 'Pan up'], ['pan-down', 'Pan down'], ['static', 'Static'], ['random', 'Random mix']].forEach(([value, label]) => motionSelect.add(new Option(label, value)));
+      motionSelect.value = ['zoom', 'zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'static', 'random'].includes(scene.motionStyle) ? scene.motionStyle : '';
       motionSelect.addEventListener('change', () => {
         const copy = { ...getPlan(), scenes: getPlan().scenes.map((item, i) => {
           if (i !== index) return item;

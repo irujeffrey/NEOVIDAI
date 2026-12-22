@@ -805,6 +805,13 @@ function updateInputMode() {
   if (topicLabel) topicLabel.textContent = mode === 'script' ? 'Complete video script' : mode === 'audio' ? 'Audio source' : 'Video topic';
   updatePreview();
 }
+function fitScenesToAudioDuration(scenes, durationSeconds) {
+  const duration = Math.max(2, Number(durationSeconds) || 0);
+  if (!Array.isArray(scenes) || !scenes.length || !duration) return scenes;
+  const weights = scenes.map((scene) => Math.max(1, String(scene.narration || '').trim().split(/\s+/).filter(Boolean).length));
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  return scenes.map((scene, index) => ({ ...scene, durationSeconds: Number((duration * weights[index] / totalWeight).toFixed(2)) }));
+}
 inputMode?.addEventListener('change', updateInputMode);
 updateInputMode();
 format.addEventListener('change', () => {
@@ -867,7 +874,12 @@ form.addEventListener('submit', async (event) => {
       plan.sourceMode = mode;
       plan.sourceText = value;
       if (mode !== 'topic') plan.sourceScript = value;
-      if (audioTranscript) plan.audioCaptions = audioTranscript.captions;
+      if (audioTranscript) {
+        plan.audioCaptions = audioTranscript.captions;
+        plan.audioDurationSeconds = audioTranscript.duration;
+        plan.scenes = fitScenesToAudioDuration(plan.scenes, audioTranscript.duration);
+        plan.duration = `${Math.round(audioTranscript.duration)} seconds · narration length`;
+      }
       currentPlan = plan;
       renderPlan(plan);
       planPanel.hidden = false;
@@ -1184,7 +1196,7 @@ function loadRenderMedia(item) {
   });
 }
 
-function drawCoverMedia(ctx, media, width, height, offset = 0, zoom = 0) {
+function drawCoverMedia(ctx, media, width, height, offset = 0, zoom = 0, offsetY = 0) {
   if (!media?.source) return false;
   const source = media.source;
   const sourceWidth = source.videoWidth || source.naturalWidth || source.width;
@@ -1194,7 +1206,7 @@ function drawCoverMedia(ctx, media, width, height, offset = 0, zoom = 0) {
   const drawWidth = sourceWidth * scale;
   const drawHeight = sourceHeight * scale;
   const x = (width - drawWidth) / 2 + offset;
-  const y = (height - drawHeight) / 2;
+  const y = (height - drawHeight) / 2 + offsetY;
   ctx.drawImage(source, x, y, drawWidth, drawHeight);
   return true;
 }
@@ -1202,7 +1214,7 @@ function drawCoverMedia(ctx, media, width, height, offset = 0, zoom = 0) {
 function createAmbientMusic(audioContext, destination, duration, plan = {}) {
   const musicGain = audioContext.createGain();
   const volumePercent = Math.max(0, Math.min(100, Number.isFinite(Number(plan.musicVolume)) ? Number(plan.musicVolume) : 100));
-  const peakGain = plan.musicMuted === true ? 0.0001 : 0.035 * (volumePercent / 100);
+  const peakGain = plan.musicMuted !== false ? 0.0001 : 0.035 * (volumePercent / 100);
   musicGain.gain.setValueAtTime(0.0001, audioContext.currentTime);
   if (peakGain > 0.0001) {
     musicGain.gain.exponentialRampToValueAtTime(peakGain, audioContext.currentTime + 1.2);
@@ -1382,15 +1394,17 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       if (sceneMedia[index]) {
         ctx.save();
         ctx.globalAlpha = 0.78;
-        const requestedMotion = ['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(scene.motionStyle)
+        const motionOptions = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'static'];
+        const requestedMotion = [...motionOptions, 'random'].includes(scene.motionStyle)
           ? scene.motionStyle
-          : (['zoom', 'pan-left', 'pan-right', 'static', 'random'].includes(plan.motionStyle) ? plan.motionStyle : 'zoom');
+          : ([...motionOptions, 'random'].includes(plan.motionStyle) ? plan.motionStyle : 'zoom-in');
         const motionStyle = requestedMotion === 'random'
-          ? ['zoom', 'pan-left', 'pan-right', 'static'][Math.floor(Math.random() * 4)]
+          ? motionOptions[Math.floor(Math.random() * motionOptions.length)]
           : requestedMotion;
         const motionOffset = motionStyle === 'pan-left' ? -progress * 64 : motionStyle === 'pan-right' ? progress * 64 : 0;
-        const motionZoom = motionStyle === 'zoom' ? progress * 0.055 : 0;
-        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, motionOffset, motionZoom);
+        const motionOffsetY = motionStyle === 'pan-up' ? -progress * 64 : motionStyle === 'pan-down' ? progress * 64 : 0;
+        const motionZoom = motionStyle === 'zoom-in' ? progress * 0.055 : motionStyle === 'zoom-out' ? (1 - progress) * 0.055 : 0;
+        drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, motionOffset, motionZoom, motionOffsetY);
         ctx.restore();
         const imageShade = ctx.createLinearGradient(0, 0, 0, canvas.height);
         imageShade.addColorStop(0, 'rgba(10, 8, 12, .34)');

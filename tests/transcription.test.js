@@ -73,6 +73,7 @@ test('uploaded audio captions are rendered from timestamps and invalidated when 
   assert.match(editor, /selectedAudio/);
   assert.match(editor, /compactAudioChunksForTranscription/);
   assert.match(editor, /chunkSize = sampleRate \* 20/);
+  assert.match(editor, /duration: decoded\.duration/);
   assert.match(editor, /encodeMonoWav/);
   assert.match(editor, /audio\/wav/);
   const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
