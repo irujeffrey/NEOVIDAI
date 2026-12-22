@@ -12,6 +12,13 @@ test('scene editor can regenerate one AI visual without rebuilding the project',
   assert.match(editor, /AI visual/);
 });
 
+test('scene editor exposes an honest provider-backed AI video clip action', () => {
+  assert.match(editor, /generateSceneVideoClip/);
+  assert.match(editor, /\/api\/generate-video/);
+  assert.match(editor, /AI video clip/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'api', 'generate-video.js'), 'utf8'), /No free text-to-video provider is configured/);
+});
+
 test('scene editor exposes a random motion preset used by the renderer', () => {
   assert.match(editor, /new Option\('Random mix', 'random'\)/);
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');

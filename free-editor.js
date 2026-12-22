@@ -590,6 +590,21 @@
       button.textContent = 'AI visual';
     }
   }
+  async function generateSceneVideoClip(index, button) {
+    const active = getPlan(); const scene = active?.scenes?.[index];
+    if (!active || !scene) return;
+    button.disabled = true; button.textContent = 'Checking…';
+    try {
+      const response = await fetch('/api/generate-video', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: active.title, scene: { visual: scene.visual, narration: scene.narration }, sourceMedia: scene.mediaIndex }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'AI video clip generation is unavailable.');
+      if (!data.videoUrl) throw new Error('The video provider returned no clip.');
+      const media = Array.isArray(active.media) ? [...active.media, { type: 'video', preview: data.videoUrl, url: data.videoUrl, author: 'AI video provider' }] : [{ type: 'video', preview: data.videoUrl, url: data.videoUrl, author: 'AI video provider' }];
+      updatePlan({ ...active, media, scenes: active.scenes.map((item, sceneIndex) => sceneIndex === index ? { ...item, mediaIndex: media.length - 1 } : item) });
+    } catch (error) {
+      editor.querySelector('#freeVoiceNote').textContent = error.message;
+    } finally { button.disabled = false; button.textContent = 'AI video clip'; }
+  }
   function renderEditor() {
     const active = getPlan();
     list.replaceChildren();
@@ -623,6 +638,10 @@
       regenerateButton.title = 'Generate a new AI visual for this scene';
       regenerateButton.addEventListener('click', () => regenerateSceneVisual(index, regenerateButton));
       actions.append(regenerateButton);
+      const clipButton = document.createElement('button');
+      clipButton.type = 'button'; clipButton.textContent = 'AI video clip'; clipButton.title = 'Request a provider-backed AI video clip for this scene';
+      clipButton.addEventListener('click', () => generateSceneVideoClip(index, clipButton));
+      actions.append(clipButton);
       top.append(heading,actions); card.append(top);
       const durationWrap=document.createElement('label');durationWrap.className='free-duration';durationWrap.textContent='Scene duration (seconds)';
       const durationInput=document.createElement('input');durationInput.type='number';durationInput.min='2';durationInput.max='30';durationInput.step='1';durationInput.value=String(Math.max(2,Math.min(30,Number(scene.durationSeconds)||5)));

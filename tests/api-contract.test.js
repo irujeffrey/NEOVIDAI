@@ -22,6 +22,12 @@ test('generate rejects unsupported methods', async () => {
   assert.equal(res.statusCode, 405);
 });
 
+test('AI video endpoint exposes an honest free-provider boundary', async () => {
+  const handler = require('../api/generate-video');
+  const res = await invoke(handler, { method: 'GET' });
+  assert.equal(res.statusCode, 405);
+});
+
 test('generate rejects missing and oversized topics', async () => {
   const handler = require('../api/generate');
   const missing = await invoke(handler, { method: 'POST', body: {} });
