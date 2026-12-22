@@ -490,7 +490,7 @@ async function loadProjects() {
       updated.textContent = project.updated_at ? new Date(project.updated_at).toLocaleString() : 'Recently';
       const status = document.createElement('span');
       status.className = 'status-pill green';
-      status.textContent = ({ script_ready: 'Script ready', rendered: 'Rendered', published: 'Published', archived: 'Archived' })[project.status] || 'Draft';
+      status.textContent = ({ script_ready: 'Script ready', rendering: 'Rendering', rendered: 'Rendered', render_failed: 'Render failed', published: 'Published', archived: 'Archived' })[project.status] || 'Draft';
       row.append(name, projectFormat, updated, status);
       row.tabIndex = 0;
       row.addEventListener('click', async () => {
@@ -1507,6 +1507,7 @@ renderButton.addEventListener('click', async () => {
   renderButton.textContent = '◌ Rendering draft…';
   try {
     if (projectSavePromise) await projectSavePromise;
+    await setCurrentProjectStatus('rendering');
     const planToRender = currentPlan;
     clearRenderedDraft();
     const renderResult = await renderVisualDraft(planToRender, (progress, scene, totalScenes) => {
@@ -1546,6 +1547,7 @@ renderButton.addEventListener('click', async () => {
     catch (error) { renderMessage = 'Video rendered, but project status could not be updated: ' + error.message; }
     showToast(renderMessage);
   } catch (error) {
+    try { await setCurrentProjectStatus('render_failed'); } catch {}
     renderButton.disabled = false;
     renderButton.textContent = '▶ Render free video draft';
     showToast(error.message);

@@ -159,6 +159,7 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .project-empty { display: block; padding-block: 22px; color: var(--muted); }
 .project-table .table-row:not(.table-head) { cursor: pointer; }
 .project-table .table-row:not(.table-head):hover { background: rgba(255,255,255,.025); }
+.project-table .table-row:not(.table-head) .amber { color: #eab66d; }
 @media (max-width: 680px) { .auth-card { padding: 26px 20px; } .auth-dialog { margin: auto; } }
 
 .project-search-label{display:block;margin:0 0 7px;color:var(--muted);font-size:10px}

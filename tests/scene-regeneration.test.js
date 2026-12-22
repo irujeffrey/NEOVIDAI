@@ -111,3 +111,10 @@ test('successful YouTube publishing marks the project as published', () => {
   assert.match(app, /setCurrentProjectStatus\('published'\)/);
   assert.match(app, /youtubeVideoId: data\.id/);
 });
+
+test('render workflow records rendering and failed-render project states', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /setCurrentProjectStatus\('rendering'\)/);
+  assert.match(app, /setCurrentProjectStatus\('render_failed'\)/);
+  assert.match(app, /render_failed: 'Render failed'/);
+});
