@@ -118,3 +118,12 @@ test('render workflow records rendering and failed-render project states', () =>
   assert.match(app, /setCurrentProjectStatus\('render_failed'\)/);
   assert.match(app, /render_failed: 'Render failed'/);
 });
+
+test('render history is stored and displayed for recent attempts', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.match(app, /recordRenderHistory/);
+  assert.match(app, /renderHistory: \[/);
+  assert.match(index, /id="renderHistory"/);
+  assert.match(index, /Render history/);
+});

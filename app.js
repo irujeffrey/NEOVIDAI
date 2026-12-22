@@ -34,6 +34,8 @@ const planVoice = document.querySelector('#planVoice');
 const planMedia = document.querySelector('#planMedia');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
+const renderHistory = document.querySelector('#renderHistory');
+const renderHistoryList = document.querySelector('#renderHistoryList');
 const downloadLink = document.querySelector('#downloadLink');
 const thumbnailPreview = document.createElement('img');
 thumbnailPreview.className = 'thumbnail-preview';
@@ -351,6 +353,7 @@ function renderPlan(plan) {
   planDuration.textContent = plan.duration || '';
   planVoice.textContent = plan.voice || '';
   planMedia.textContent = plan.mediaSource || '';
+  renderRenderHistory(plan);
   sceneList.replaceChildren();
   (Array.isArray(plan.scenes) ? plan.scenes : []).forEach((scene, index) => {
     const item = document.createElement('article');
@@ -377,6 +380,28 @@ function renderPlan(plan) {
     youtubeVideoLink.href = plan?.youtubeUrl || '';
     youtubeVideoLink.hidden = !plan?.youtubeUrl;
   }
+}
+
+function renderRenderHistory(plan) {
+  if (!renderHistory || !renderHistoryList) return;
+  const history = Array.isArray(plan?.renderHistory) ? plan.renderHistory.slice(0, 8) : [];
+  renderHistory.hidden = history.length === 0;
+  renderHistoryList.replaceChildren();
+  history.forEach((entry) => {
+    const item = document.createElement('div'); item.className = 'render-history-item ' + (entry.status === 'failed' ? 'failed' : 'success');
+    const label = document.createElement('span'); label.textContent = entry.status === 'failed' ? 'Render failed' : entry.status === 'started' ? 'Render started' : 'Render completed';
+    const detail = document.createElement('small'); detail.textContent = new Date(entry.at).toLocaleString() + (entry.duration ? ' · ' + entry.duration + ' sec' : '') + (entry.error ? ' · ' + entry.error : '');
+    item.append(label, detail); renderHistoryList.append(item);
+  });
+}
+
+async function recordRenderHistory(status, errorMessage = '') {
+  if (!currentPlan) return;
+  const entry = { status, at: new Date().toISOString(), duration: Number(currentPlan.audioDurationSeconds) || undefined, error: status === 'failed' ? String(errorMessage).slice(0, 180) : undefined };
+  currentPlan = { ...currentPlan, renderHistory: [entry, ...(Array.isArray(currentPlan.renderHistory) ? currentPlan.renderHistory : [])].slice(0, 8) };
+  window.neovidaiPlan = currentPlan;
+  renderRenderHistory(currentPlan);
+  if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
 }
 
 function updateAccount(user) {
@@ -1507,6 +1532,7 @@ renderButton.addEventListener('click', async () => {
   renderButton.textContent = '◌ Rendering draft…';
   try {
     if (projectSavePromise) await projectSavePromise;
+    await recordRenderHistory('started');
     await setCurrentProjectStatus('rendering');
     const planToRender = currentPlan;
     clearRenderedDraft();
@@ -1545,9 +1571,11 @@ renderButton.addEventListener('click', async () => {
     let renderMessage = 'Video draft and thumbnail are ready to download.';
     try { await setCurrentProjectStatus('rendered'); }
     catch (error) { renderMessage = 'Video rendered, but project status could not be updated: ' + error.message; }
+    await recordRenderHistory('completed');
     showToast(renderMessage);
   } catch (error) {
     try { await setCurrentProjectStatus('render_failed'); } catch {}
+    try { await recordRenderHistory('failed', error.message); } catch {}
     renderButton.disabled = false;
     renderButton.textContent = '▶ Render free video draft';
     showToast(error.message);
