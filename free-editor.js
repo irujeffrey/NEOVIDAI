@@ -118,6 +118,7 @@
   const backgroundMusicVolumeValue = editor.querySelector('#freeBackgroundMusicVolumeValue');
   const backgroundMusicMuteButton = editor.querySelector('#freeBackgroundMusicMute');
   let localNarrationUrl = null;
+  let localNarrationBlob = null;
   let localBackgroundMusicUrl = null;
   let narrationRecorder = null;
   let narrationStream = null;
@@ -221,8 +222,15 @@
     const active = getPlan(); if (!active?.voiceoverAudio?.url) return;
     transcribeButton.disabled = true; transcribeButton.textContent = 'Transcribing actual audio…';
     try {
-      const audioResponse = await fetch(active.voiceoverAudio.url); if (!audioResponse.ok) throw new Error('The narration audio could not be read. Upload it again.');
-      const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(await audioResponse.arrayBuffer()), audioMimeType: active.voiceoverAudio.type || 'application/octet-stream' }) });
+      const selectedAudio = narrationAudioInput.files?.[0] || localNarrationBlob;
+      let audioBuffer;
+      if (selectedAudio) audioBuffer = await selectedAudio.arrayBuffer();
+      else {
+        const audioResponse = await fetch(active.voiceoverAudio.url);
+        if (!audioResponse.ok) throw new Error('This local narration is no longer available. Upload the audio file again, then transcribe it.');
+        audioBuffer = await audioResponse.arrayBuffer();
+      }
+      const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(audioBuffer), audioMimeType: active.voiceoverAudio.type || 'application/octet-stream' }) });
       const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
       const captions = parseVtt(data.vtt).length ? parseVtt(data.vtt) : parseWordTimestamps(data.words);
       if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
@@ -344,6 +352,7 @@
         }
         if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
         localNarrationUrl = URL.createObjectURL(blob);
+        localNarrationBlob = blob;
         const active = getPlan();
         if (active) updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: 'Recorded narration', type: blob.type }, audioCaptions: null });
         narrationPreview.src = localNarrationUrl;
@@ -381,6 +390,7 @@
     }
     if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
     localNarrationUrl = URL.createObjectURL(file);
+    localNarrationBlob = file;
     updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: file.name, type: file.type }, audioCaptions: null });
     narrationStatus.textContent = 'Narration track ready: ' + file.name + '. It will be mixed into the next WebM export.';
   });
@@ -392,6 +402,7 @@
     narrationPreview.hidden = true;
     if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
     localNarrationUrl = null;
+    localNarrationBlob = null;
     narrationAudioInput.value = '';
     if (active) updatePlan({ ...active, voiceoverAudio: null, audioCaptions: null });
     narrationStatus.textContent = 'Narration audio removed.';
@@ -735,7 +746,7 @@
   if('speechSynthesis'in window){loadVoices();window.speechSynthesis.onvoiceschanged=loadVoices}
   editor.querySelector('#freeSpeak').addEventListener('click',()=>{const p=getPlan();if(!p||!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const text=(p.scenes||[]).map(s=>s.narration).filter(Boolean).join(' ');if(!text){editor.querySelector('#freeVoiceNote').textContent='Add narration to at least one scene first.';return}const utterance=new SpeechSynthesisUtterance(text);const selected=voiceSelect.value;if(selected!==''&&voices[Number(selected)])utterance.voice=voices[Number(selected)];utterance.rate=1;window.speechSynthesis.speak(utterance);editor.querySelector('#freeVoiceNote').textContent='Playing a device-generated preview. Voice availability and sound quality depend on your browser and operating system.'});
   editor.querySelector('#freeStopSpeak').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel()});
-  window.addEventListener('neovidai:plan-ready',()=>{stopNarrationRecording(true);if(autoSaveTimer)window.clearTimeout(autoSaveTimer);autoSaveTimer=null;plan=getPlan();localMediaUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));localMediaInput.value='';if(localNarrationUrl&&plan.voiceoverAudio?.url!==localNarrationUrl){URL.revokeObjectURL(localNarrationUrl);localNarrationUrl=null;narrationAudioInput.value=''}if(localBackgroundMusicUrl&&plan.backgroundMusicAudio?.url!==localBackgroundMusicUrl){URL.revokeObjectURL(localBackgroundMusicUrl);localBackgroundMusicUrl=null;backgroundMusicInput.value=''}renderEditor()});
+  window.addEventListener('neovidai:plan-ready',()=>{stopNarrationRecording(true);if(autoSaveTimer)window.clearTimeout(autoSaveTimer);autoSaveTimer=null;plan=getPlan();localMediaUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));localMediaInput.value='';if(localNarrationUrl&&plan.voiceoverAudio?.url!==localNarrationUrl){URL.revokeObjectURL(localNarrationUrl);localNarrationUrl=null;localNarrationBlob=null;narrationAudioInput.value=''}if(localBackgroundMusicUrl&&plan.backgroundMusicAudio?.url!==localBackgroundMusicUrl){URL.revokeObjectURL(localBackgroundMusicUrl);localBackgroundMusicUrl=null;backgroundMusicInput.value=''}renderEditor()});
   window.addEventListener('neovidai:plan-updated',()=>{plan=getPlan()});
   window.addEventListener('neovidai:media-ready',()=>{plan=getPlan();renderEditor()});
   const observer=new MutationObserver(()=>{if(!panel.hidden&&window.neovidaiPlan){plan=window.neovidaiPlan;renderEditor()}});
