@@ -71,6 +71,9 @@ test('uploaded audio captions are rendered from timestamps and invalidated when 
   assert.match(editor, /data\.words/);
   assert.match(editor, /localNarrationBlob/);
   assert.match(editor, /selectedAudio/);
+  assert.match(editor, /compactAudioForTranscription/);
+  assert.match(editor, /encodeMonoWav/);
+  assert.match(editor, /audio\/wav/);
   assert.match(editor, /audioCaptions: null/);
   assert.match(editor, /Edit phrase text or timestamps/);
 });

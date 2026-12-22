@@ -218,6 +218,31 @@
     });
   }
   function toBase64(buffer) { const bytes = new Uint8Array(buffer); let binary = ''; for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length))); return btoa(binary); }
+  function writeWavString(view, offset, value) { for (let index = 0; index < value.length; index += 1) view.setUint8(offset + index, value.charCodeAt(index)); }
+  function encodeMonoWav(samples, sampleRate) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2); const view = new DataView(buffer);
+    writeWavString(view, 0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); writeWavString(view, 8, 'WAVE');
+    writeWavString(view, 12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+    writeWavString(view, 36, 'data'); view.setUint32(40, samples.length * 2, true);
+    samples.forEach((sample, index) => { const value = Math.max(-1, Math.min(1, sample)); view.setInt16(44 + index * 2, value < 0 ? value * 32768 : value * 32767, true); });
+    return buffer;
+  }
+  async function compactAudioForTranscription(buffer) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return buffer;
+    const context = new AudioContextClass();
+    try {
+      const decoded = await context.decodeAudioData(buffer.slice(0)); const sampleRate = 16000;
+      const sampleCount = Math.max(1, Math.ceil(decoded.duration * sampleRate)); const samples = new Float32Array(sampleCount);
+      for (let index = 0; index < sampleCount; index += 1) {
+        const sourceIndex = Math.min(decoded.length - 1, Math.floor(index * decoded.sampleRate / sampleRate)); let total = 0;
+        for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) total += decoded.getChannelData(channel)[sourceIndex] || 0;
+        samples[index] = total / decoded.numberOfChannels;
+      }
+      return encodeMonoWav(samples, sampleRate);
+    } finally { await context.close(); }
+  }
   transcribeButton.addEventListener('click', async () => {
     const active = getPlan(); if (!active?.voiceoverAudio?.url) return;
     transcribeButton.disabled = true; transcribeButton.textContent = 'Transcribing actual audio…';
@@ -230,7 +255,8 @@
         if (!audioResponse.ok) throw new Error('This local narration is no longer available. Upload the audio file again, then transcribe it.');
         audioBuffer = await audioResponse.arrayBuffer();
       }
-      const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(audioBuffer), audioMimeType: active.voiceoverAudio.type || 'application/octet-stream' }) });
+      const compactAudio = await compactAudioForTranscription(audioBuffer);
+      const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(compactAudio), audioMimeType: 'audio/wav' }) });
       const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
       const captions = parseVtt(data.vtt).length ? parseVtt(data.vtt) : parseWordTimestamps(data.words);
       if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
