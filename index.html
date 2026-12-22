@@ -137,7 +137,7 @@
         <section class="projects-section" id="jingle-studio">
           <div class="section-heading"><div><p class="eyebrow">Audio-led creative production</p><h2>Jingle Studio</h2></div><span class="status-pill">Free browser-based editor</span></div>
           <p class="jingle-intro">Turn your script, voiceover, soundtrack and supplied images or footage into a polished promotional video. NEOVIDAI plans the scenes, creates branded kinetic typography and renders a reviewable draft locally in your browser.</p>
-          <p class="jingle-scope-note">Current scope: upload a recorded voiceover; built-in text-to-speech, cloud rendering and cross-device sync are not included in this first version.</p>
+          <p class="jingle-scope-note">Free voice preview is available through the voices installed on your device. It is a preview only: upload or record narration when you need audio embedded in the rendered video.</p>
           <div class="jingle-workspace">
             <form id="jingleForm">
               <div class="jingle-grid">
@@ -148,6 +148,7 @@
                     <div><label for="jingleVoice">Voiceover audio</label><input id="jingleVoice" type="file" accept="audio/*"><small class="jingle-file-help">Upload recorded narration (MP3, WAV, M4A, etc.).</small></div>
                     <div><label for="jingleMusic">Background music</label><input id="jingleMusic" type="file" accept="audio/*"><small class="jingle-file-help">Music is mixed beneath the voiceover.</small></div>
                   </div>
+                  <div class="jingle-tts-panel"><strong>Device voice preview</strong><small class="jingle-file-help">Uses your browser's installed speech voices. This preview is not a downloadable or embedded audio track.</small><div class="jingle-two-col"><label for="jingleTtsVoice">Voice<select id="jingleTtsVoice"><option value="">Default device voice</option></select></label><label for="jingleTtsRate">Speed<output id="jingleTtsRateValue">1.0×</output><input id="jingleTtsRate" type="range" min="0.6" max="1.6" step="0.1" value="1"></label></div><label for="jingleTtsVolume">Preview volume<output id="jingleTtsVolumeValue">100%</output><input id="jingleTtsVolume" type="range" min="0" max="1" step="0.05" value="1"></label><div class="jingle-output-actions"><button class="secondary-button" id="jingleTtsPreview" type="button">▶ Preview script narration</button><button class="secondary-button" id="jingleTtsStop" type="button">■ Stop preview</button></div></div>
                   <label for="jingleVisuals">Images and video footage</label><input id="jingleVisuals" type="file" accept="image/*,video/*" multiple><small class="jingle-file-help">Add multiple brand photos, product shots, event images or video clips. Files are processed locally in this browser.</small>
                   <div class="jingle-two-col">
                     <div><label for="jingleStyle">Creative direction</label><select id="jingleStyle"><option value="cinematic">Cinematic / dramatic</option><option value="corporate">Corporate / premium</option><option value="church">Church / ministry</option><option value="energetic">Energetic / event promo</option><option value="clean">Minimal / modern</option></select></div>

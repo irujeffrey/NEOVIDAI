@@ -42,7 +42,14 @@ test('Jingle Studio can reopen saved storyboard drafts', () => {
   assert.match(script, /durationSeconds:s\.durationSeconds/);
 });
 
-test('Jingle Studio documents the first-version voiceover and local-storage limits', () => {
-  assert.match(html, /built-in text-to-speech, cloud rendering and cross-device sync are not included/);
+test('Jingle Studio documents device voice preview and local-storage limits', () => {
+  assert.match(html, /Free voice preview is available/);
   assert.match(script, /browser/);
+});
+
+test('Jingle Studio provides device voice selection and narration controls', () => {
+  for (const id of ['jingleTtsVoice', 'jingleTtsRate', 'jingleTtsVolume', 'jingleTtsPreview', 'jingleTtsStop']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(script, /speechSynthesis/);
+  assert.match(script, /Previewing the jingle script/);
+  assert.match(script, /not embedded in the export/);
 });

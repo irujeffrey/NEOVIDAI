@@ -17,13 +17,50 @@
   const formatInput = $('#jingleFormat');
   const loadDraftSelect = $('#jingleLoadDraft');
   const titleInput = $('#jingleTitle');
+  const ttsVoiceSelect = $('#jingleTtsVoice');
+  const ttsRateInput = $('#jingleTtsRate');
+  const ttsRateValue = $('#jingleTtsRateValue');
+  const ttsVolumeInput = $('#jingleTtsVolume');
+  const ttsVolumeValue = $('#jingleTtsVolumeValue');
+  const ttsPreviewButton = $('#jingleTtsPreview');
+  const ttsStopButton = $('#jingleTtsStop');
   let scenes = [];
   let assets = [];
   let voiceUrl = '';
   let musicUrl = '';
   let renderUrl = '';
+  let deviceVoices = [];
 
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function loadDeviceVoices() {
+    if (!('speechSynthesis' in window) || !ttsVoiceSelect) return;
+    deviceVoices = window.speechSynthesis.getVoices();
+    const previous = ttsVoiceSelect.value;
+    ttsVoiceSelect.replaceChildren(new Option('Default device voice', ''));
+    deviceVoices.forEach((voice, index) => ttsVoiceSelect.add(new Option(voice.name + ' (' + voice.lang + ')', String(index))));
+    ttsVoiceSelect.value = previous;
+  }
+  function previewScriptNarration() {
+    if (!('speechSynthesis' in window)) { status.textContent = 'This browser does not provide device speech synthesis.'; return; }
+    const text = (scenes.length ? scenes.map(scene => scene.text).join(' ') : scriptInput.value).trim();
+    if (!text) { status.textContent = 'Add a jingle script or build the storyboard first.'; return; }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const selected = Number(ttsVoiceSelect?.value);
+    if (Number.isInteger(selected) && deviceVoices[selected]) utterance.voice = deviceVoices[selected];
+    utterance.rate = Number(ttsRateInput?.value) || 1;
+    utterance.volume = Number(ttsVolumeInput?.value) || 0;
+    utterance.onstart = () => { status.textContent = 'Previewing the jingle script with your device voice. This audio is not embedded in the export.'; };
+    utterance.onend = () => { status.textContent = 'Voice preview finished. Upload or record narration to embed audio in the rendered video.'; };
+    utterance.onerror = () => { status.textContent = 'Device voice preview could not start. Try another installed voice.'; };
+    window.speechSynthesis.speak(utterance);
+  }
+  loadDeviceVoices();
+  if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = loadDeviceVoices;
+  ttsPreviewButton?.addEventListener('click', previewScriptNarration);
+  ttsStopButton?.addEventListener('click', () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); status.textContent = 'Voice preview stopped.'; });
+  ttsRateInput?.addEventListener('input', () => { ttsRateValue.textContent = Number(ttsRateInput.value).toFixed(1) + '×'; });
+  ttsVolumeInput?.addEventListener('input', () => { ttsVolumeValue.textContent = Math.round(Number(ttsVolumeInput.value) * 100) + '%'; });
   const loadFiles = async (files) => {
     if (files.length > 12) throw new Error('Choose up to 12 images or videos.');
     if (files.some(file => file.size > 100 * 1024 * 1024)) throw new Error('Each image or video must be 100 MB or smaller.');
