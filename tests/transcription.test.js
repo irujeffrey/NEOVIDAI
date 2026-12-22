@@ -76,6 +76,7 @@ test('uploaded audio captions are rendered from timestamps and invalidated when 
   assert.match(editor, /audio\/wav/);
   const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.match(index, /value="audio">Audio-synchronised captions/);
+  assert.match(index, /audioSourceStatus/);
   assert.match(editor, /neovidaiTranscribeAudio/);
   assert.match(app, /audio-source-ready/);
   assert.match(editor, /audioCaptions: null/);

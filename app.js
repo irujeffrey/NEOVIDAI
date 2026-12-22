@@ -5,6 +5,7 @@ const scriptInput = document.querySelector('#script');
 const scriptInputWrap = document.querySelector('#scriptInputWrap');
 const audioInputWrap = document.querySelector('#audioInputWrap');
 const audioSource = document.querySelector('#audioSource');
+const audioSourceStatus = document.querySelector('#audioSourceStatus');
 const topicInputWrap = document.querySelector('#topicInputWrap');
 const topicLabel = document.querySelector('#topicLabel');
 const detailLevel = document.querySelector('#detailLevel');
@@ -825,10 +826,12 @@ form.addEventListener('submit', async (event) => {
     const file = audioSource?.files?.[0];
     if (!file) { showToast('Choose an audio file first.'); audioSource?.focus(); return; }
     if (typeof window.neovidaiTranscribeAudio !== 'function') { showToast('Audio transcription is still loading. Refresh and try again.'); return; }
+    if (audioSourceStatus) audioSourceStatus.textContent = 'Transcribing the actual spoken audio…';
     try {
       audioTranscript = await window.neovidaiTranscribeAudio(file);
       value = audioTranscript.text.trim();
-    } catch (error) { showToast(error.message); return; }
+      if (audioSourceStatus) audioSourceStatus.textContent = 'Audio transcript ready. Building the video plan…';
+    } catch (error) { if (audioSourceStatus) audioSourceStatus.textContent = 'Audio transcription failed: ' + error.message; showToast(error.message); return; }
   }
   if (!value) {
     (mode === 'script' ? scriptInput : topic)?.focus();
