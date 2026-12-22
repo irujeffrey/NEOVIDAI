@@ -228,9 +228,9 @@
     samples.forEach((sample, index) => { const value = Math.max(-1, Math.min(1, sample)); view.setInt16(44 + index * 2, value < 0 ? value * 32768 : value * 32767, true); });
     return buffer;
   }
-  async function compactAudioForTranscription(buffer) {
+  async function compactAudioChunksForTranscription(buffer) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return buffer;
+    if (!AudioContextClass) return [{ buffer, offset: 0 }];
     const context = new AudioContextClass();
     try {
       const decoded = await context.decodeAudioData(buffer.slice(0)); const sampleRate = 16000;
@@ -240,18 +240,23 @@
         for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) total += decoded.getChannelData(channel)[sourceIndex] || 0;
         samples[index] = total / decoded.numberOfChannels;
       }
-      return encodeMonoWav(samples, sampleRate);
+      const chunkSize = sampleRate * 20; const chunks = [];
+      for (let offset = 0; offset < samples.length; offset += chunkSize) chunks.push({ buffer: encodeMonoWav(samples.slice(offset, offset + chunkSize), sampleRate), offset: offset / sampleRate });
+      return chunks;
     } finally { await context.close(); }
   }
   window.neovidaiTranscribeAudio = async (file) => {
-    const buffer = await file.arrayBuffer();
-    const compactAudio = await compactAudioForTranscription(buffer);
-    const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(compactAudio), audioMimeType: 'audio/wav' }) });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
-    const captions = parseVtt(data.vtt).length ? parseVtt(data.vtt) : parseWordTimestamps(data.words);
-    if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
-    return { text: data.text || captions.map((caption) => caption.text).join(' '), captions };
+    const chunks = await compactAudioChunksForTranscription(await file.arrayBuffer()); const captions = []; const textParts = [];
+    for (const chunk of chunks) {
+      const response = await fetch('/api/generate-image', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(chunk.buffer), audioMimeType: 'audio/wav' }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
+      const chunkCaptions = parseVtt(data.vtt).length ? parseVtt(data.vtt) : parseWordTimestamps(data.words);
+      if (!chunkCaptions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
+      captions.push(...chunkCaptions.map((caption) => ({ ...caption, start: caption.start + chunk.offset, end: caption.end + chunk.offset })));
+      textParts.push(data.text || chunkCaptions.map((caption) => caption.text).join(' '));
+    }
+    return { text: textParts.join(' ').trim(), captions };
   };
   transcribeButton.addEventListener('click', async () => {
     const active = getPlan(); if (!active?.voiceoverAudio?.url) return;
