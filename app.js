@@ -3,6 +3,8 @@ const topic = document.querySelector('#topic');
 const inputMode = document.querySelector('#inputMode');
 const scriptInput = document.querySelector('#script');
 const scriptInputWrap = document.querySelector('#scriptInputWrap');
+const audioInputWrap = document.querySelector('#audioInputWrap');
+const audioSource = document.querySelector('#audioSource');
 const topicInputWrap = document.querySelector('#topicInputWrap');
 const topicLabel = document.querySelector('#topicLabel');
 const detailLevel = document.querySelector('#detailLevel');
@@ -797,7 +799,8 @@ function updateInputMode() {
   const mode = inputMode?.value || 'topic';
   if (topicInputWrap) topicInputWrap.hidden = mode !== 'topic';
   if (scriptInputWrap) scriptInputWrap.hidden = mode !== 'script';
-  if (topicLabel) topicLabel.textContent = mode === 'script' ? 'Complete video script' : 'Video topic';
+  if (audioInputWrap) audioInputWrap.hidden = mode !== 'audio';
+  if (topicLabel) topicLabel.textContent = mode === 'script' ? 'Complete video script' : mode === 'audio' ? 'Audio source' : 'Video topic';
   updatePreview();
 }
 inputMode?.addEventListener('change', updateInputMode);
@@ -815,11 +818,21 @@ format.addEventListener('change', () => {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const mode = inputMode?.value === 'script' ? 'script' : 'topic';
-  const value = (mode === 'script' ? scriptInput?.value : topic.value).trim();
+  const mode = ['script', 'audio'].includes(inputMode?.value) ? inputMode.value : 'topic';
+  let value = (mode === 'script' ? scriptInput?.value : topic.value).trim();
+  let audioTranscript = null;
+  if (mode === 'audio') {
+    const file = audioSource?.files?.[0];
+    if (!file) { showToast('Choose an audio file first.'); audioSource?.focus(); return; }
+    if (typeof window.neovidaiTranscribeAudio !== 'function') { showToast('Audio transcription is still loading. Refresh and try again.'); return; }
+    try {
+      audioTranscript = await window.neovidaiTranscribeAudio(file);
+      value = audioTranscript.text.trim();
+    } catch (error) { showToast(error.message); return; }
+  }
   if (!value) {
     (mode === 'script' ? scriptInput : topic)?.focus();
-    showToast(mode === 'script' ? 'Paste your video script first.' : 'Give your video a topic to get started.');
+    showToast(mode === 'script' ? 'Paste your video script first.' : 'The audio did not contain a usable transcript.');
     return;
   }
   if (currentUser && !window.confirm('Live Gemini planning may use your configured API quota. Provider charges may apply if your free allowance is exceeded. NEOVIDAI will not upgrade your plan. Continue only if you approve this provider usage.')) return;
@@ -834,9 +847,9 @@ form.addEventListener('submit', async (event) => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      inputMode: mode,
+      inputMode: mode === 'topic' ? 'topic' : 'script',
       topic: mode === 'topic' ? value : '',
-      script: mode === 'script' ? value : '',
+      script: mode === 'topic' ? '' : value,
       detailLevel: detailLevel?.value || 'standard',
       format: format.options[format.selectedIndex].text,
       voice: document.querySelector('#voice').value,
@@ -849,11 +862,13 @@ form.addEventListener('submit', async (event) => {
     .then((plan) => {
       plan.sourceMode = mode;
       plan.sourceText = value;
-      if (mode === 'script') plan.sourceScript = value;
+      if (mode !== 'topic') plan.sourceScript = value;
+      if (audioTranscript) plan.audioCaptions = audioTranscript.captions;
       currentPlan = plan;
       renderPlan(plan);
       planPanel.hidden = false;
       loadMedia(plan.title || value.slice(0, 100));
+      if (audioTranscript) window.dispatchEvent(new CustomEvent('neovidai:audio-source-ready', { detail: { file: audioSource.files[0] } }));
       projectSavePromise = saveProject(plan, plan.title || value.slice(0, 180)).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
       showToast(!currentUser
         ? (plan.status === 'demo' ? 'Demo plan created and saved on this device. Add GEMINI_API_KEY for live AI generation.' : 'Your plan was created and saved on this device.')

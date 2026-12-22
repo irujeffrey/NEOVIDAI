@@ -54,7 +54,7 @@
 
             <form id="videoForm">
               <label class="select-label" for="inputMode">Starting point
-                <select id="inputMode"><option value="topic">Write a topic</option><option value="script">Paste a complete script</option></select>
+                <select id="inputMode"><option value="topic">Write a topic</option><option value="script">Paste a complete script</option><option value="audio">Audio-synchronised captions</option></select>
               </label>
               <label for="topic" id="topicLabel">Video topic</label>
               <div class="topic-input-wrap" id="topicInputWrap">
@@ -64,6 +64,11 @@
               <div class="topic-input-wrap" id="scriptInputWrap" hidden>
                 <textarea id="script" rows="7" placeholder="Paste your complete script. NEOVIDAI will preserve the wording and divide it into scenes."></textarea>
                 <span class="input-hint">Script input</span>
+              </div>
+              <div class="topic-input-wrap" id="audioInputWrap" hidden>
+                <label for="audioSource">Upload narration audio</label>
+                <input id="audioSource" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac">
+                <span class="input-hint">NEOVIDAI will transcribe the words actually spoken and use them as the script.</span>
               </div>
               <div class="form-row">
                 <label class="select-label">Format

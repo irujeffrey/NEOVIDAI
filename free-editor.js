@@ -243,6 +243,16 @@
       return encodeMonoWav(samples, sampleRate);
     } finally { await context.close(); }
   }
+  window.neovidaiTranscribeAudio = async (file) => {
+    const buffer = await file.arrayBuffer();
+    const compactAudio = await compactAudioForTranscription(buffer);
+    const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(compactAudio), audioMimeType: 'audio/wav' }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
+    const captions = parseVtt(data.vtt).length ? parseVtt(data.vtt) : parseWordTimestamps(data.words);
+    if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
+    return { text: data.text || captions.map((caption) => caption.text).join(' '), captions };
+  };
   transcribeButton.addEventListener('click', async () => {
     const active = getPlan(); if (!active?.voiceoverAudio?.url) return;
     transcribeButton.disabled = true; transcribeButton.textContent = 'Transcribing actual audio…';
@@ -255,12 +265,8 @@
         if (!audioResponse.ok) throw new Error('This local narration is no longer available. Upload the audio file again, then transcribe it.');
         audioBuffer = await audioResponse.arrayBuffer();
       }
-      const compactAudio = await compactAudioForTranscription(audioBuffer);
-      const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(compactAudio), audioMimeType: 'audio/wav' }) });
-      const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
-      const captions = parseVtt(data.vtt).length ? parseVtt(data.vtt) : parseWordTimestamps(data.words);
-      if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
-      updatePlan({ ...active, audioCaptions: captions }); narrationStatus.textContent = 'Audio transcription complete. Captions match the uploaded recording and are editable below.';
+      const result = await window.neovidaiTranscribeAudio(new Blob([audioBuffer], { type: active.voiceoverAudio.type || 'audio/wav' }));
+      updatePlan({ ...active, audioCaptions: result.captions }); narrationStatus.textContent = 'Audio transcription complete. Captions match the uploaded recording and are editable below.';
     } catch (error) { narrationStatus.textContent = error.message; transcribeButton.disabled = false; }
     finally { transcribeButton.textContent = 'Transcribe actual audio'; }
   });
@@ -773,6 +779,15 @@
   editor.querySelector('#freeSpeak').addEventListener('click',()=>{const p=getPlan();if(!p||!('speechSynthesis'in window))return;window.speechSynthesis.cancel();const text=(p.scenes||[]).map(s=>s.narration).filter(Boolean).join(' ');if(!text){editor.querySelector('#freeVoiceNote').textContent='Add narration to at least one scene first.';return}const utterance=new SpeechSynthesisUtterance(text);const selected=voiceSelect.value;if(selected!==''&&voices[Number(selected)])utterance.voice=voices[Number(selected)];utterance.rate=1;window.speechSynthesis.speak(utterance);editor.querySelector('#freeVoiceNote').textContent='Playing a device-generated preview. Voice availability and sound quality depend on your browser and operating system.'});
   editor.querySelector('#freeStopSpeak').addEventListener('click',()=>{if('speechSynthesis'in window)window.speechSynthesis.cancel()});
   window.addEventListener('neovidai:plan-ready',()=>{stopNarrationRecording(true);if(autoSaveTimer)window.clearTimeout(autoSaveTimer);autoSaveTimer=null;plan=getPlan();localMediaUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));localMediaInput.value='';if(localNarrationUrl&&plan.voiceoverAudio?.url!==localNarrationUrl){URL.revokeObjectURL(localNarrationUrl);localNarrationUrl=null;localNarrationBlob=null;narrationAudioInput.value=''}if(localBackgroundMusicUrl&&plan.backgroundMusicAudio?.url!==localBackgroundMusicUrl){URL.revokeObjectURL(localBackgroundMusicUrl);localBackgroundMusicUrl=null;backgroundMusicInput.value=''}renderEditor()});
+  window.addEventListener('neovidai:audio-source-ready', (event) => {
+    const file = event.detail?.file; const active = getPlan();
+    if (!file || !active) return;
+    if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
+    localNarrationBlob = file; localNarrationUrl = URL.createObjectURL(file);
+    updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: file.name, type: file.type }, audioCaptions: active.audioCaptions || null });
+    narrationStatus.textContent = 'Audio narration attached. Captions use the words and timing from this recording.';
+    renderEditor();
+  });
   window.addEventListener('neovidai:plan-updated',()=>{plan=getPlan()});
   window.addEventListener('neovidai:media-ready',()=>{plan=getPlan();renderEditor()});
   const observer=new MutationObserver(()=>{if(!panel.hidden&&window.neovidaiPlan){plan=window.neovidaiPlan;renderEditor()}});
