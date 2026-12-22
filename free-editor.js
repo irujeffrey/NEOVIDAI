@@ -241,15 +241,20 @@
         for (let channel = 0; channel < decoded.numberOfChannels; channel += 1) total += decoded.getChannelData(channel)[sourceIndex] || 0;
         samples[index] = total / decoded.numberOfChannels;
       }
-      const chunkSize = sampleRate * 20; const chunks = [];
+      const chunkSize = sampleRate * 8; const chunks = [];
       for (let offset = 0; offset < samples.length; offset += chunkSize) chunks.push({ buffer: encodeMonoWav(samples.slice(offset, offset + chunkSize), sampleRate), offset: offset / sampleRate });
       return { duration: decoded.duration, chunks };
     } finally { await context.close(); }
   }
   window.neovidaiTranscribeAudio = async (file) => {
     const prepared = await compactAudioChunksForTranscription(await file.arrayBuffer()); const captions = []; const textParts = [];
-    for (const chunk of prepared.chunks) {
-      const response = await fetch('/api/generate-image', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(chunk.buffer), audioMimeType: 'audio/wav' }) });
+    for (const [chunkIndex, chunk] of prepared.chunks.entries()) {
+      let response;
+      try {
+        response = await fetch('/api/generate-image', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(chunk.buffer), audioMimeType: 'audio/wav' }) });
+      } catch (error) {
+        throw new Error(`Transcription request failed on audio segment ${chunkIndex + 1}/${prepared.chunks.length}. Please retry this audio. ${error.message || ''}`.trim());
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
       const chunkCaptions = parseVtt(data.vtt).length ? parseVtt(data.vtt) : parseWordTimestamps(data.words);
