@@ -53,3 +53,12 @@ test('Jingle Studio provides device voice selection and narration controls', () 
   assert.match(script, /Previewing the jingle script/);
   assert.match(script, /not embedded in the export/);
 });
+
+test('Jingle Studio provides a local multitrack audio timeline', () => {
+  assert.match(html, /id="jingleWaveform"/);
+  assert.match(html, /id="jingleAudioTracks"/);
+  assert.match(script, /tracks = \{ narration/);
+  assert.match(script, /drawWaveform/);
+  assert.match(script, /Previewing the audio mix/);
+  assert.match(script, /tracks\.effects/);
+});

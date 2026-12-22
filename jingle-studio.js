@@ -6,6 +6,7 @@
   const voiceInput = $('#jingleVoice');
   const musicInput = $('#jingleMusic');
   const visualsInput = $('#jingleVisuals');
+  const effectsInput = document.createElement('input'); effectsInput.type = 'file'; effectsInput.accept = 'audio/*'; effectsInput.multiple = true;
   const status = $('#jingleStatus');
   const sceneList = $('#jingleScenes');
   const preview = $('#jinglePreview');
@@ -24,14 +25,37 @@
   const ttsVolumeValue = $('#jingleTtsVolumeValue');
   const ttsPreviewButton = $('#jingleTtsPreview');
   const ttsStopButton = $('#jingleTtsStop');
+  const waveform = $('#jingleWaveform');
+  const audioTracks = $('#jingleAudioTracks');
+  const audioPlayButton = $('#jingleAudioPlay');
+  const audioStopButton = $('#jingleAudioStop');
   let scenes = [];
   let assets = [];
   let voiceUrl = '';
   let musicUrl = '';
+  let effects = [];
   let renderUrl = '';
+  const tracks = { narration: { label: 'Narration', url: '', volume: 1, muted: false, solo: false, offset: 0, trimStart: 0, trimEnd: 0, fadeIn: 0, fadeOut: 0, loop: false }, music: { label: 'Background music', url: '', volume: .22, muted: false, solo: false, offset: 0, trimStart: 0, trimEnd: 0, fadeIn: 0, fadeOut: 0, loop: true }, effects: { label: 'Sound effects', url: '', volume: .35, muted: false, solo: false, offset: 0, trimStart: 0, trimEnd: 0, fadeIn: 0, fadeOut: 0, loop: false } };
+  let previewAudio = [];
   let deviceVoices = [];
 
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  function drawWaveform(buffer) {
+    if (!waveform) return;
+    const context = waveform.getContext('2d'); const width = waveform.width = Math.max(300, waveform.clientWidth || 600); const height = waveform.height = 72;
+    context.clearRect(0, 0, width, height); context.fillStyle = '#101014'; context.fillRect(0, 0, width, height); context.strokeStyle = '#ff7046'; context.beginPath();
+    if (!buffer) { context.moveTo(0, height / 2); context.lineTo(width, height / 2); context.stroke(); return; }
+    const data = buffer.getChannelData(0); const step = Math.max(1, Math.floor(data.length / width));
+    for (let x = 0; x < width; x++) { let peak = 0; for (let i = 0; i < step && x * step + i < data.length; i++) peak = Math.max(peak, Math.abs(data[x * step + i])); context.moveTo(x, height / 2 - peak * height * .42); context.lineTo(x, height / 2 + peak * height * .42); } context.stroke();
+  }
+  function renderAudioTracks() {
+    if (!audioTracks) return; audioTracks.replaceChildren();
+    Object.entries(tracks).forEach(([key, track]) => { const row = document.createElement('div'); row.className = 'jingle-audio-track'; const title = document.createElement('strong'); title.textContent = track.label; const file = document.createElement('input'); file.type = 'file'; file.accept = 'audio/*'; if (key === 'effects') file.multiple = true; file.addEventListener('change', () => { const selected = file.files?.[0]; if (!selected) return; if (selected.size > 100 * 1024 * 1024) { status.textContent = 'Audio clips must be 100 MB or smaller.'; return; } const url = URL.createObjectURL(selected); if (track.url) URL.revokeObjectURL(track.url); track.url = url; if (key === 'narration') voiceUrl = url; if (key === 'music') musicUrl = url; track.label = selected.name; loadWaveform(url); renderAudioTracks(); }); const volume = document.createElement('input'); volume.type = 'range'; volume.min = 0; volume.max = 1; volume.step = .05; volume.value = track.volume; volume.title = 'Volume'; volume.addEventListener('input', () => { track.volume = Number(volume.value); }); const offset = document.createElement('input'); offset.type = 'number'; offset.min = 0; offset.step = .1; offset.value = track.offset; offset.title = 'Start offset in seconds'; offset.addEventListener('change', () => { track.offset = Math.max(0, Number(offset.value) || 0); }); const trim = document.createElement('input'); trim.type = 'number'; trim.min = 0; trim.step = .1; trim.placeholder = 'Trim start'; trim.value = track.trimStart || ''; trim.addEventListener('change', () => { track.trimStart = Math.max(0, Number(trim.value) || 0); }); const mute = document.createElement('button'); mute.type = 'button'; mute.textContent = track.muted ? 'Unmute' : 'Mute'; mute.addEventListener('click', () => { track.muted = !track.muted; renderAudioTracks(); }); const solo = document.createElement('button'); solo.type = 'button'; solo.textContent = track.solo ? 'Solo on' : 'Solo'; solo.addEventListener('click', () => { track.solo = !track.solo; renderAudioTracks(); }); row.append(title, file, volume, offset, trim, mute, solo); audioTracks.append(row); });
+  }
+  async function loadWaveform(url) { try { const response = await fetch(url); const context = new (window.AudioContext || window.webkitAudioContext)(); const buffer = await context.decodeAudioData(await response.arrayBuffer()); drawWaveform(buffer); await context.close(); } catch { drawWaveform(null); } }
+  function stopAudioMix() { previewAudio.forEach((audio) => { audio.pause(); audio.currentTime = 0; }); previewAudio = []; }
+  function playAudioMix() { stopAudioMix(); const soloActive = Object.values(tracks).some((track) => track.solo); Object.values(tracks).forEach((track) => { if (!track.url || track.muted || (soloActive && !track.solo)) return; const audio = new Audio(track.url); audio.volume = track.volume; audio.loop = track.loop; audio.currentTime = track.trimStart || 0; audio.play().catch(() => false); previewAudio.push(audio); }); status.textContent = previewAudio.length ? 'Previewing the audio mix. Use Stop to end playback.' : 'Add an audio track before previewing the mix.'; }
+  renderAudioTracks(); drawWaveform(null); audioPlayButton?.addEventListener('click', playAudioMix); audioStopButton?.addEventListener('click', () => { stopAudioMix(); status.textContent = 'Audio mix preview stopped.'; });
   function loadDeviceVoices() {
     if (!('speechSynthesis' in window) || !ttsVoiceSelect) return;
     deviceVoices = window.speechSynthesis.getVoices();
@@ -148,8 +172,9 @@
       source.buffer=buffer;gain.gain.value=volume;source.connect(gain).connect(destination);sources.push(source);
       return buffer.duration;
     }
-    const voiceDuration = await addAudio(voiceUrl,1);
-    await addAudio(musicUrl,.22);
+    const voiceDuration = await addAudio(voiceUrl, tracks.narration.muted ? 0 : tracks.narration.volume);
+    await addAudio(musicUrl, tracks.music.muted ? 0 : tracks.music.volume);
+    await addAudio(tracks.effects.url, tracks.effects.muted ? 0 : tracks.effects.volume);
     const stream=canvas.captureStream(30);
     destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
     const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
@@ -180,8 +205,8 @@
     if (previousUrl) URL.revokeObjectURL(previousUrl);
     return file ? URL.createObjectURL(file) : '';
   }
-  voiceInput.addEventListener('change',()=>{voiceUrl=setAudioFile(voiceInput,voiceUrl,'voiceover');});
-  musicInput.addEventListener('change',()=>{musicUrl=setAudioFile(musicInput,musicUrl,'background music');});
+  voiceInput.addEventListener('change',()=>{voiceUrl=setAudioFile(voiceInput,voiceUrl,'voiceover');tracks.narration.url=voiceUrl;loadWaveform(voiceUrl);renderAudioTracks();});
+  musicInput.addEventListener('change',()=>{musicUrl=setAudioFile(musicInput,musicUrl,'background music');tracks.music.url=musicUrl;loadWaveform(musicUrl);renderAudioTracks();});
   renderBtn.addEventListener('click',()=>renderVideo().catch(err=>{status.textContent='Render could not finish: '+err.message;renderBtn.disabled=false;}));
   function loadDraftOptions() {
     const all = JSON.parse(localStorage.getItem('neovidai-jingle-drafts') || '[]');
