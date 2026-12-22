@@ -127,3 +127,15 @@ test('render history is stored and displayed for recent attempts', () => {
   assert.match(index, /id="renderHistory"/);
   assert.match(index, /Render history/);
 });
+
+test('Batch 10 accessibility and reduced-motion safeguards are present', () => {
+  const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const styles = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+  assert.match(index, /skip-link/);
+  assert.match(index, /main-content" id="top" tabindex="-1"/);
+  assert.match(app, /form\.setAttribute\('aria-busy', 'true'\)/);
+  assert.match(app, /renderButton\.setAttribute\('aria-busy', 'true'\)/);
+  assert.match(styles, /prefers-reduced-motion/);
+  assert.match(styles, /focus-visible/);
+});

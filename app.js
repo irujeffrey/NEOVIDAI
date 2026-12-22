@@ -878,6 +878,7 @@ form.addEventListener('submit', async (event) => {
   projectSavePromise = null;
   const submitButton = form.querySelector('.primary-button');
   submitButton.disabled = true;
+  form.setAttribute('aria-busy', 'true');
   submitButton.innerHTML = '<span>◌</span> Generating plan…';
   fetch('/api/generate', {
     method: 'POST',
@@ -917,7 +918,7 @@ form.addEventListener('submit', async (event) => {
       planPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     })
     .catch((error) => showToast(error.message))
-    .finally(() => { submitButton.disabled = false; submitButton.innerHTML = '<span>✦</span> Generate video plan <span class="arrow">→</span>'; });
+    .finally(() => { submitButton.disabled = false; form.removeAttribute('aria-busy'); submitButton.innerHTML = '<span>✦</span> Generate video plan <span class="arrow">→</span>'; });
 });
 
 function renderMediaItems(items) {
@@ -1529,6 +1530,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
 renderButton.addEventListener('click', async () => {
   if (!currentPlan) return;
   renderButton.disabled = true;
+  renderButton.setAttribute('aria-busy', 'true');
   renderButton.textContent = '◌ Rendering draft…';
   try {
     if (projectSavePromise) await projectSavePromise;
@@ -1541,6 +1543,7 @@ renderButton.addEventListener('click', async () => {
     });
     if (currentPlan !== planToRender) {
       renderButton.disabled = false;
+      renderButton.removeAttribute('aria-busy');
       renderButton.textContent = '▶ Render free video draft';
       showToast('Your project changed during rendering. The outdated draft was discarded; render again.');
       return;
@@ -1567,6 +1570,7 @@ renderButton.addEventListener('click', async () => {
     uploadButton.disabled = false;
     uploadButton.textContent = '☁ Save to Cloudinary';
     renderButton.disabled = false;
+    renderButton.removeAttribute('aria-busy');
     renderButton.textContent = '↻ Render again';
     let renderMessage = 'Video draft and thumbnail are ready to download.';
     try { await setCurrentProjectStatus('rendered'); }
@@ -1577,6 +1581,7 @@ renderButton.addEventListener('click', async () => {
     try { await setCurrentProjectStatus('render_failed'); } catch {}
     try { await recordRenderHistory('failed', error.message); } catch {}
     renderButton.disabled = false;
+    renderButton.removeAttribute('aria-busy');
     renderButton.textContent = '▶ Render free video draft';
     showToast(error.message);
   }
