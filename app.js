@@ -81,7 +81,18 @@ const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
 const youtubePrivacy = document.querySelector('#youtubePrivacy');
 const publishYoutubeButton = document.querySelector('#publishYoutubeButton');
 const youtubeVideoLink = document.querySelector('#youtubeVideoLink');
+const publishingHistoryPanel = document.querySelector('#publishingHistoryPanel');
+const publishingHistoryList = document.querySelector('#publishingHistoryList');
+const mediaLibraryGrid = document.querySelector('#mediaLibraryGrid');
+const mediaLibrarySearch = document.querySelector('#mediaLibrarySearch');
+const projectStatusFilter = document.querySelector('#projectStatusFilter');
+const projectSort = document.querySelector('#projectSort');
+const saveProjectTemplateButton = document.querySelector('#saveProjectTemplate');
+const applyProjectTemplateButton = document.querySelector('#applyProjectTemplate');
+const projectTemplateSelect = document.querySelector('#projectTemplateSelect');
+const projectTemplateStatus = document.querySelector('#projectTemplateStatus');
 let youtubeConnected = false;
+const projectFilters = { query: '', status: 'all', sort: 'updated_desc' };
 const exportLocalBackupButton = document.querySelector('#exportLocalBackup');
 const importLocalBackupButton = document.querySelector('#importLocalBackupButton');
 const importLocalBackupFile = document.querySelector('#importLocalBackupFile');
@@ -302,6 +313,7 @@ function renderPublishingPanel(plan) {
     publishHashtags.value = '';
     downloadPublishPack.disabled = true;
     publishStatus.textContent = 'Generate or open a project to prepare its publishing details.';
+    renderPublishingHistory(null);
     return;
   }
   const metadata = getPublishingMetadata(plan);
@@ -311,7 +323,67 @@ function renderPublishingPanel(plan) {
   publishHashtags.value = metadata.hashtags;
   downloadPublishPack.disabled = false;
   publishStatus.textContent = 'Publishing details are ready to edit. Download a package when you are satisfied.';
+  renderPublishingHistory(plan);
 }
+
+function renderPublishingHistory(plan) {
+  if (!publishingHistoryPanel || !publishingHistoryList) return;
+  const history = Array.isArray(plan?.publishingHistory) ? plan.publishingHistory : [];
+  publishingHistoryPanel.hidden = history.length === 0;
+  publishingHistoryList.replaceChildren();
+  history.slice(0, 12).forEach((entry) => {
+    const row = document.createElement('div'); row.className = 'publishing-history-item';
+    const label = document.createElement('strong'); label.textContent = (entry.platform || 'YouTube') + ' · ' + (entry.visibility || 'private');
+    const detail = document.createElement('small'); detail.textContent = new Date(entry.at).toLocaleString() + (entry.title ? ' · ' + entry.title : '');
+    row.append(label, detail);
+    if (entry.url) { const link = document.createElement('a'); link.href = entry.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open video'; row.append(link); }
+    publishingHistoryList.append(row);
+  });
+}
+
+function readProjectTemplates() {
+  try { const parsed = JSON.parse(localStorage.getItem('neovidai-project-templates') || '[]'); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+}
+function writeProjectTemplates(items) { localStorage.setItem('neovidai-project-templates', JSON.stringify(items.slice(0, 20))); }
+function refreshProjectTemplateSelect() {
+  if (!projectTemplateSelect) return;
+  projectTemplateSelect.replaceChildren(new Option('Choose a saved project template', ''));
+  readProjectTemplates().forEach((item, index) => projectTemplateSelect.add(new Option(item.name || 'Template ' + (index + 1), String(index))));
+}
+function cloneTemplatePlan(plan, title) {
+  const copy = JSON.parse(JSON.stringify(makeSafeProjectPlan(plan || {})));
+  copy.title = title; delete copy.id; delete copy.youtubeUrl; delete copy.youtubeVideoId; delete copy.mp4Url; delete copy.renderHistory; delete copy.publishingHistory; copy.status = 'draft';
+  return copy;
+}
+saveProjectTemplateButton?.addEventListener('click', () => {
+  const active = window.neovidaiPlan || currentPlan;
+  if (!active) { if (projectTemplateStatus) projectTemplateStatus.textContent = 'Generate or open a project first.'; return; }
+  const name = (active.title || 'Untitled project').trim().slice(0, 120);
+  const items = readProjectTemplates().filter((item) => item.name !== name);
+  items.unshift({ name, plan: makeSafeProjectPlan(active), createdAt: new Date().toISOString() }); writeProjectTemplates(items); refreshProjectTemplateSelect();
+  if (projectTemplateStatus) projectTemplateStatus.textContent = 'Project template saved in this browser.';
+});
+applyProjectTemplateButton?.addEventListener('click', async () => {
+  const item = readProjectTemplates()[Number(projectTemplateSelect?.value)];
+  if (!item) return;
+  currentProjectId = null; currentPlan = cloneTemplatePlan(item.plan, item.name + ' copy'); window.neovidaiPlan = currentPlan; renderPlan(currentPlan);
+  await window.neovidaiSaveCurrentPlan?.(currentPlan); showToast('Project template applied.');
+});
+
+async function loadMediaLibrary() {
+  if (!mediaLibraryGrid) return;
+  try {
+    const projects = await getLocalProjects(); const entries = [];
+    for (const project of projects) { const items = await getLocalMedia(project.id).catch(() => []); items.forEach((item) => entries.push({ ...item, projectTitle: project.title })); }
+    const query = (mediaLibrarySearch?.value || '').trim().toLowerCase();
+    const filtered = entries.filter((item) => !query || [item.type, item.author, item.projectTitle].join(' ').toLowerCase().includes(query));
+    mediaLibraryGrid.replaceChildren();
+    if (!filtered.length) { const empty = document.createElement('p'); empty.className = 'muted small'; empty.textContent = 'No saved generated or stock visuals match this search.'; mediaLibraryGrid.append(empty); return; }
+    filtered.slice(0, 100).forEach((item) => { const card = document.createElement('article'); card.className = 'media-library-card'; const src = item.preview || item.url; if (src) { const preview = document.createElement(item.type === 'video' ? 'video' : 'img'); preview.src = src; preview.alt = item.author || 'Saved visual'; if (item.type === 'video') { preview.controls = true; preview.muted = true; preview.playsInline = true; } card.append(preview); } const text = document.createElement('small'); text.textContent = (item.type || 'media') + ' · ' + (item.author || 'Saved') + ' · ' + (item.projectTitle || 'Project'); const use = document.createElement('button'); use.type = 'button'; use.className = 'secondary-button'; use.textContent = 'Use in current project'; use.addEventListener('click', () => { if (!currentPlan) { showToast('Open or generate a project first.'); return; } const next = { ...currentPlan, media: [...(currentPlan.media || []), { ...item }] }; currentPlan = next; window.neovidaiPlan = next; window.dispatchEvent(new CustomEvent('neovidai:media-ready', { detail: { items: next.media } })); window.neovidaiSaveCurrentPlan?.(next); showToast('Visual added to the current project.'); }); card.append(text, use); mediaLibraryGrid.append(card); });
+  } catch (error) { mediaLibraryGrid.textContent = 'Media library unavailable: ' + error.message; }
+}
+mediaLibrarySearch?.addEventListener('input', loadMediaLibrary);
+document.querySelector('#refreshMediaLibrary')?.addEventListener('click', loadMediaLibrary);
 
 function savePublishingMetadata() {
   if (!currentPlan) return;
@@ -440,7 +512,16 @@ async function loadProjects() {
       header.append(cell);
     });
     projectList.append(header);
-    (data.projects || []).forEach((project, index) => {
+    const projects = (data.projects || []).filter((project) => {
+      const queryMatch = !projectFilters.query || [project.title, project.status, project.format].join(' ').toLowerCase().includes(projectFilters.query);
+      const statusMatch = projectFilters.status === 'all' || (project.status || 'draft') === projectFilters.status;
+      return queryMatch && statusMatch;
+    }).sort((a, b) => {
+      if (projectFilters.sort === 'title_asc') return String(a.title || '').localeCompare(String(b.title || ''));
+      const delta = String(a.updated_at || '').localeCompare(String(b.updated_at || ''));
+      return projectFilters.sort === 'updated_asc' ? delta : -delta;
+    });
+    projects.forEach((project, index) => {
       const row = document.createElement('div');
       row.className = 'table-row';
       const name = document.createElement('span');
@@ -558,12 +639,14 @@ async function loadProjects() {
       });
       projectList.append(row);
     });
-    if (!data.projects?.length) {
+    if (!projects.length) {
       const empty = document.createElement('div');
       empty.className = 'table-row project-empty';
       empty.textContent = 'No saved projects yet. Generate your first video plan.';
       projectList.append(empty);
     }
+    refreshProjectTemplateSelect();
+    loadMediaLibrary();
   } catch (error) {
     projectList.replaceChildren();
     const empty = document.createElement('div');
@@ -714,11 +797,10 @@ function updatePreview() {
 
 const projectSearch = document.querySelector('#projectSearch');
 projectSearch?.addEventListener('input', () => {
-  const query = projectSearch.value.trim().toLowerCase();
-  projectList.querySelectorAll('.table-row:not(.table-head)').forEach((row) => {
-    row.hidden = query !== '' && !row.textContent.toLowerCase().includes(query);
-  });
+  projectFilters.query = projectSearch.value.trim().toLowerCase(); loadProjects();
 });
+projectStatusFilter?.addEventListener('change', () => { projectFilters.status = projectStatusFilter.value; loadProjects(); });
+projectSort?.addEventListener('change', () => { projectFilters.sort = projectSort.value; loadProjects(); });
 document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventListener('click', () => {
   showToast('You are up to date. Publishing alerts will appear here when channel connections are available.');
 });
@@ -1134,8 +1216,10 @@ publishYoutubeButton?.addEventListener('click', async () => {
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
-    currentPlan = { ...active, youtubeUrl: data.url, youtubeVideoId: data.id };
+    const publishEntry = { platform: 'YouTube', title: publishTitle.value.trim() || active.title || 'NEOVIDAI video', videoId: data.id || '', url: data.url || '', visibility: youtubePrivacy.value, at: new Date().toISOString() };
+    currentPlan = { ...active, youtubeUrl: data.url, youtubeVideoId: data.id, publishingHistory: [publishEntry, ...(Array.isArray(active.publishingHistory) ? active.publishingHistory : [])].slice(0, 12) };
     window.neovidaiPlan = currentPlan;
+    renderPublishingHistory(currentPlan);
     if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
     try { await setCurrentProjectStatus('published'); }
     catch (statusError) { youtubeChannelStatus.textContent = 'Published, but project status could not be updated: ' + statusError.message; }
