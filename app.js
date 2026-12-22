@@ -34,6 +34,10 @@ const planVoice = document.querySelector('#planVoice');
 const planMedia = document.querySelector('#planMedia');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
+const cancelRenderButton = document.createElement('button');
+cancelRenderButton.type = 'button'; cancelRenderButton.className = 'secondary-button'; cancelRenderButton.textContent = 'Cancel render'; cancelRenderButton.hidden = true;
+renderButton?.insertAdjacentElement('afterend', cancelRenderButton);
+let renderCancelRequested = false;
 const renderHistory = document.querySelector('#renderHistory');
 const renderHistoryList = document.querySelector('#renderHistoryList');
 const downloadLink = document.querySelector('#downloadLink');
@@ -1456,6 +1460,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   previousFrame.width = canvas.width; previousFrame.height = canvas.height;
   const previousFrameContext = previousFrame.getContext('2d');
   for (let index = 0; index < scenes.length; index += 1) {
+    if (renderCancelRequested) throw new Error('Render cancelled by creator.');
     const scene = scenes[index];
     const activeMedia = sceneMedia[index];
     let videoTrimStart = 0;
@@ -1613,6 +1618,8 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
 
 renderButton.addEventListener('click', async () => {
   if (!currentPlan) return;
+  renderCancelRequested = false;
+  cancelRenderButton.hidden = false;
   renderButton.disabled = true;
   renderButton.setAttribute('aria-busy', 'true');
   renderButton.textContent = '◌ Rendering draft…';
@@ -1668,8 +1675,14 @@ renderButton.addEventListener('click', async () => {
     renderButton.removeAttribute('aria-busy');
     renderButton.textContent = '▶ Render free video draft';
     showToast(error.message);
+  } finally {
+    cancelRenderButton.hidden = true;
+    cancelRenderButton.disabled = false;
+    cancelRenderButton.textContent = 'Cancel render';
   }
 });
+
+cancelRenderButton.addEventListener('click', () => { renderCancelRequested = true; cancelRenderButton.disabled = true; cancelRenderButton.textContent = 'Cancelling…'; });
 
 uploadButton.addEventListener('click', async () => {
   if (!draftBlob) return;
