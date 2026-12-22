@@ -42,7 +42,7 @@ test('transcription returns provider text and timestamps without rewriting it', 
   global.fetch = async (url, options) => {
     if (url.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'creator' }), { status: 200 });
     cloudflareRequest = { url, options };
-    return new Response(JSON.stringify({ result: { text: 'I said this twice.', vtt: 'WEBVTT\\n\\n00:00.000 --> 00:02.000\\nI said this twice.' } }), { status: 200 });
+    return new Response(JSON.stringify({ result: { text: 'I said this twice.', vtt: 'WEBVTT\\n\\n00:00.000 --> 00:02.000\\nI said this twice.', words: [{ word: 'I', start: 0, end: 0.4 }, { word: 'said', start: 0.4, end: 0.8 }] } }), { status: 200 });
   };
   try {
     const res = await invoke(handler, { method: 'POST', body: { action: 'transcribe', audioBase64: Buffer.from('audio-bytes').toString('base64'), audioMimeType: 'audio/wav' }, headers: { cookie: 'neovidai_access=test-token' } });
@@ -67,6 +67,8 @@ test('uploaded audio captions are rendered from timestamps and invalidated when 
   assert.match(app, /audioCaptionScale/);
   assert.match(editor, /Transcribe actual audio/);
   assert.match(editor, /parseVtt/);
+  assert.match(editor, /parseWordTimestamps/);
+  assert.match(editor, /data\.words/);
   assert.match(editor, /audioCaptions: null/);
   assert.match(editor, /Edit phrase text or timestamps/);
 });

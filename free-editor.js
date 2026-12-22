@@ -186,6 +186,19 @@
       return text && end > start ? [{ start, end, text }] : [];
     });
   }
+  function parseWordTimestamps(words) {
+    const normalized = (Array.isArray(words) ? words : []).map((item) => {
+      if (Array.isArray(item)) return { text: String(item[0] || '').trim(), start: Number(item[1]), end: Number(item[2]) };
+      const text = String(item?.word ?? item?.text ?? '').trim();
+      return { text, start: Number(item?.start), end: Number(item?.end) };
+    }).filter((item) => item.text && Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start);
+    const captions = [];
+    for (let index = 0; index < normalized.length; index += 6) {
+      const group = normalized.slice(index, index + 6);
+      captions.push({ start: group[0].start, end: group[group.length - 1].end, text: group.map((item) => item.text).join(' ') });
+    }
+    return captions;
+  }
   function renderAudioCaptions(active) {
     captionEditor.replaceChildren();
     const heading = document.createElement('h4'); heading.textContent = 'Audio-synchronised captions'; captionEditor.append(heading);
@@ -211,7 +224,8 @@
       const audioResponse = await fetch(active.voiceoverAudio.url); if (!audioResponse.ok) throw new Error('The narration audio could not be read. Upload it again.');
       const response = await fetch('/api/generate-image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'transcribe', audioBase64: toBase64(await audioResponse.arrayBuffer()), audioMimeType: active.voiceoverAudio.type || 'application/octet-stream' }) });
       const data = await response.json().catch(() => ({})); if (!response.ok) throw new Error(data.error || 'Audio transcription failed.');
-      const captions = parseVtt(data.vtt); if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
+      const captions = parseVtt(data.vtt).length ? parseVtt(data.vtt) : parseWordTimestamps(data.words);
+      if (!captions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
       updatePlan({ ...active, audioCaptions: captions }); narrationStatus.textContent = 'Audio transcription complete. Captions match the uploaded recording and are editable below.';
     } catch (error) { narrationStatus.textContent = error.message; transcribeButton.disabled = false; }
     finally { transcribeButton.textContent = 'Transcribe actual audio'; }
