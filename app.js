@@ -6,6 +6,7 @@ const scriptInputWrap = document.querySelector('#scriptInputWrap');
 const audioInputWrap = document.querySelector('#audioInputWrap');
 const audioSource = document.querySelector('#audioSource');
 const audioSourceStatus = document.querySelector('#audioSourceStatus');
+audioSource?.addEventListener('change', () => { if (audioSourceStatus) audioSourceStatus.textContent = audioSource.files?.[0] ? 'Audio selected. Click Generate video plan to transcribe it.' : ''; });
 const topicInputWrap = document.querySelector('#topicInputWrap');
 const topicLabel = document.querySelector('#topicLabel');
 const detailLevel = document.querySelector('#detailLevel');
