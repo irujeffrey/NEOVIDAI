@@ -60,6 +60,13 @@ test('rendering does not burn scene visual directions into the video', () => {
   assert.doesNotMatch(app, /index === 0 \? plan\.title : scene\.visual/);
 });
 
+test('rendering does not burn NEOVIDAI, scene counter, or timeline overlays into the video', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.doesNotMatch(app, /fillText\(`NEOVIDAI \/ 00/);
+  assert.doesNotMatch(app, /fillText\(`SCENE \$\{index \+ 1\}/);
+  assert.doesNotMatch(app, /const progressY = canvas\.height \* \.87/);
+});
+
 test('media workspace supports a manual stock-media search', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
