@@ -113,6 +113,11 @@
   const transcribeButton = document.createElement('button');
   transcribeButton.type = 'button'; transcribeButton.textContent = 'Transcribe actual audio'; transcribeButton.className = 'secondary-button';
   editor.querySelector('#freeNarrationStatus').after(transcribeButton);
+  const transcriptionProgress = document.createElement('progress');
+  transcriptionProgress.className = 'transcription-progress'; transcriptionProgress.max = 100; transcriptionProgress.value = 0; transcriptionProgress.hidden = true;
+  const transcriptionProgressLabel = document.createElement('span');
+  transcriptionProgressLabel.className = 'audio-caption-note'; transcriptionProgressLabel.hidden = true;
+  transcribeButton.after(transcriptionProgress, transcriptionProgressLabel);
   const captionEditor = document.createElement('section'); captionEditor.className = 'audio-caption-editor';
   editor.querySelector('#freeNarrationStatus').after(captionEditor);
   const duckingLabel = document.createElement('label');
@@ -258,8 +263,9 @@
       return { duration: decoded.duration, chunks };
     } finally { await context.close(); }
   }
-  window.neovidaiTranscribeAudio = async (file) => {
+  window.neovidaiTranscribeAudio = async (file, onProgress = () => {}) => {
     const prepared = await compactAudioChunksForTranscription(await file.arrayBuffer()); const captions = []; const textParts = [];
+    onProgress(0, 0, prepared.chunks.length);
     for (const [chunkIndex, chunk] of prepared.chunks.entries()) {
       let response;
       const requestBody = JSON.stringify({ action: 'transcribe', audioBase64: toBase64(chunk.buffer), audioMimeType: 'audio/wav' });
@@ -277,12 +283,14 @@
       if (!chunkCaptions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
       captions.push(...chunkCaptions.map((caption) => ({ ...caption, start: caption.start + chunk.offset, end: caption.end + chunk.offset })));
       textParts.push(data.text || chunkCaptions.map((caption) => caption.text).join(' '));
+      onProgress(Math.round(((chunkIndex + 1) / prepared.chunks.length) * 100), chunkIndex + 1, prepared.chunks.length);
     }
     return { text: textParts.join(' ').trim(), captions, duration: prepared.duration };
   };
   transcribeButton.addEventListener('click', async () => {
     const active = getPlan(); if (!active?.voiceoverAudio?.url) return;
     transcribeButton.disabled = true; transcribeButton.textContent = 'Transcribing actual audio…';
+    transcriptionProgress.hidden = false; transcriptionProgressLabel.hidden = false; transcriptionProgress.value = 0; transcriptionProgressLabel.textContent = 'Preparing audio… 0%';
     try {
       const selectedAudio = narrationAudioInput.files?.[0] || localNarrationBlob;
       let audioBuffer;
@@ -292,9 +300,13 @@
         if (!audioResponse.ok) throw new Error('This local narration is no longer available. Upload the audio file again, then transcribe it.');
         audioBuffer = await audioResponse.arrayBuffer();
       }
-      const result = await window.neovidaiTranscribeAudio(new Blob([audioBuffer], { type: active.voiceoverAudio.type || 'audio/wav' }));
+      const result = await window.neovidaiTranscribeAudio(new Blob([audioBuffer], { type: active.voiceoverAudio.type || 'audio/wav' }), (percent, segment, total) => {
+        transcriptionProgress.value = percent;
+        transcriptionProgressLabel.textContent = segment ? `Transcribing audio segment ${segment}/${total} · ${percent}%` : 'Preparing audio… 0%';
+      });
+      transcriptionProgress.value = 100; transcriptionProgressLabel.textContent = 'Transcription complete · 100%';
       updatePlan({ ...active, audioCaptions: result.captions }); narrationStatus.textContent = 'Audio transcription complete. Captions match the uploaded recording and are editable below.';
-    } catch (error) { narrationStatus.textContent = error.message; transcribeButton.disabled = false; }
+    } catch (error) { narrationStatus.textContent = error.message; transcriptionProgressLabel.textContent = `Transcription failed · ${Math.round(transcriptionProgress.value)}%`; transcribeButton.disabled = false; }
     finally { transcribeButton.textContent = 'Transcribe actual audio'; }
   });
   projectNameInput.addEventListener('change', () => {

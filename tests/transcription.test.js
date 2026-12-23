@@ -74,6 +74,9 @@ test('uploaded audio captions are rendered from timestamps and invalidated when 
   assert.match(editor, /compactAudioChunksForTranscription/);
   assert.match(editor, /chunkSize = sampleRate \* 2/);
   assert.match(editor, /attempt <= 2/);
+  assert.match(editor, /Transcribing audio segment/);
+  assert.match(editor, /transcriptionProgress\.value = percent/);
+  assert.match(editor, /Transcription complete · 100%/);
   assert.match(editor, /duration: decoded\.duration/);
   assert.match(editor, /encodeMonoWav/);
   assert.match(editor, /audio\/wav/);
