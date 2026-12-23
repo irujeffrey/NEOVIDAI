@@ -38,6 +38,7 @@
   let renderUrl = '';
   const tracks = { narration: { label: 'Narration', url: '', volume: 1, muted: false, solo: false, offset: 0, trimStart: 0, trimEnd: 0, fadeIn: 0, fadeOut: 0, loop: false }, music: { label: 'Background music', url: '', volume: .22, muted: false, solo: false, offset: 0, trimStart: 0, trimEnd: 0, fadeIn: 0, fadeOut: 0, loop: true }, effects: { label: 'Sound effects', url: '', volume: .35, muted: false, solo: false, offset: 0, trimStart: 0, trimEnd: 0, fadeIn: 0, fadeOut: 0, loop: false } };
   let previewAudio = [];
+  let renderMediaElements = [];
   let deviceVoices = [];
 
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -51,7 +52,7 @@
   }
   function renderAudioTracks() {
     if (!audioTracks) return; audioTracks.replaceChildren();
-    Object.entries(tracks).forEach(([key, track]) => { const row = document.createElement('div'); row.className = 'jingle-audio-track'; const title = document.createElement('strong'); title.textContent = track.label; const file = document.createElement('input'); file.type = 'file'; file.accept = 'audio/*'; if (key === 'effects') file.multiple = true; file.addEventListener('change', () => { const selected = file.files?.[0]; if (!selected) return; if (selected.size > 100 * 1024 * 1024) { status.textContent = 'Audio clips must be 100 MB or smaller.'; return; } const url = URL.createObjectURL(selected); if (track.url) URL.revokeObjectURL(track.url); track.url = url; if (key === 'narration') voiceUrl = url; if (key === 'music') musicUrl = url; track.label = selected.name; loadWaveform(url); renderAudioTracks(); }); const volume = document.createElement('input'); volume.type = 'range'; volume.min = 0; volume.max = 1; volume.step = .05; volume.value = track.volume; volume.title = 'Volume'; volume.addEventListener('input', () => { track.volume = Number(volume.value); }); const offset = document.createElement('input'); offset.type = 'number'; offset.min = 0; offset.step = .1; offset.value = track.offset; offset.title = 'Start offset in seconds'; offset.addEventListener('change', () => { track.offset = Math.max(0, Number(offset.value) || 0); }); const trim = document.createElement('input'); trim.type = 'number'; trim.min = 0; trim.step = .1; trim.placeholder = 'Trim start'; trim.value = track.trimStart || ''; trim.addEventListener('change', () => { track.trimStart = Math.max(0, Number(trim.value) || 0); }); const mute = document.createElement('button'); mute.type = 'button'; mute.textContent = track.muted ? 'Unmute' : 'Mute'; mute.addEventListener('click', () => { track.muted = !track.muted; renderAudioTracks(); }); const solo = document.createElement('button'); solo.type = 'button'; solo.textContent = track.solo ? 'Solo on' : 'Solo'; solo.addEventListener('click', () => { track.solo = !track.solo; renderAudioTracks(); }); row.append(title, file, volume, offset, trim, mute, solo); audioTracks.append(row); });
+    Object.entries(tracks).forEach(([key, track]) => { const row = document.createElement('div'); row.className = 'jingle-audio-track'; const title = document.createElement('strong'); title.textContent = track.label; const file = document.createElement('input'); file.type = 'file'; file.accept = 'audio/*,video/*'; if (key === 'effects') file.multiple = true; file.addEventListener('change', () => { const selected = file.files?.[0]; if (!selected) return; if (selected.size > 100 * 1024 * 1024) { status.textContent = 'Audio or video clips must be 100 MB or smaller.'; return; } const url = URL.createObjectURL(selected); if (track.url) URL.revokeObjectURL(track.url); track.url = url; track.mediaType = selected.type.startsWith('video/') ? 'video' : 'audio'; if (key === 'narration') voiceUrl = url; if (key === 'music') musicUrl = url; track.label = selected.name; loadWaveform(url); renderAudioTracks(); }); const volume = document.createElement('input'); volume.type = 'range'; volume.min = 0; volume.max = 1; volume.step = .05; volume.value = track.volume; volume.title = 'Volume'; volume.addEventListener('input', () => { track.volume = Number(volume.value); }); const offset = document.createElement('input'); offset.type = 'number'; offset.min = 0; offset.step = .1; offset.value = track.offset; offset.title = 'Start offset in seconds'; offset.addEventListener('change', () => { track.offset = Math.max(0, Number(offset.value) || 0); }); const trim = document.createElement('input'); trim.type = 'number'; trim.min = 0; trim.step = .1; trim.placeholder = 'Trim start'; trim.value = track.trimStart || ''; trim.addEventListener('change', () => { track.trimStart = Math.max(0, Number(trim.value) || 0); }); const mute = document.createElement('button'); mute.type = 'button'; mute.textContent = track.muted ? 'Unmute' : 'Mute'; mute.addEventListener('click', () => { track.muted = !track.muted; renderAudioTracks(); }); const solo = document.createElement('button'); solo.type = 'button'; solo.textContent = track.solo ? 'Solo on' : 'Solo'; solo.addEventListener('click', () => { track.solo = !track.solo; renderAudioTracks(); }); row.append(title, file, volume, offset, trim, mute, solo); audioTracks.append(row); });
   }
   async function loadWaveform(url) { try { const response = await fetch(url); const context = new (window.AudioContext || window.webkitAudioContext)(); const buffer = await context.decodeAudioData(await response.arrayBuffer()); drawWaveform(buffer); await context.close(); } catch { drawWaveform(null); } }
   function stopAudioMix() { previewAudio.forEach((audio) => { audio.pause(); audio.currentTime = 0; }); previewAudio = []; }
@@ -179,6 +180,11 @@
     const sources=[];
     async function decodeTrack(track) {
       if (!track?.url) return null;
+      if (track.mediaType === 'video') {
+        const video = document.createElement('video'); video.src = track.url; video.preload = 'metadata'; video.playsInline = true;
+        await new Promise((resolve, reject) => { video.onloadedmetadata = resolve; video.onerror = () => reject(new Error('Could not load the video soundtrack in ' + track.label + '.')); });
+        return { video, duration: Number(video.duration) || 0 };
+      }
       const response = await fetch(track.url);
       if (!response.ok) throw new Error('Could not load ' + track.label.toLowerCase() + '.');
       return audioCtx.decodeAudioData(await response.arrayBuffer());
@@ -188,6 +194,7 @@
     const timingTotal = scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 4), 0);
     const effectiveDuration = (track, buffer) => {
       if (!buffer) return 0;
+      if (buffer.video) return Math.max(0, buffer.duration - Math.max(0, Number(track.trimStart) || 0)) + Math.max(0, Number(track.offset) || 0);
       const start = Math.max(0, Number(track.trimStart) || 0);
       const end = Math.min(buffer.duration, Math.max(start, Number(track.trimEnd) || buffer.duration));
       return Math.max(0, end - start) + Math.max(0, Number(track.offset) || 0);
@@ -196,6 +203,15 @@
     const scheduleAt = audioCtx.currentTime;
     decodedTracks.forEach(({ track, buffer }) => {
       if (!buffer || track.muted || (soloActive && !track.solo)) return;
+      if (buffer.video) {
+        const video = buffer.video; const source = audioCtx.createMediaElementSource(video); const gain = audioCtx.createGain();
+        const start = Math.max(0, Number(track.trimStart) || 0); const offset = Math.max(0, Number(track.offset) || 0);
+        video.currentTime = Math.min(start, Math.max(0, buffer.duration - 0.01)); video.loop = Boolean(track.loop); video.muted = false;
+        gain.gain.value = Math.max(0, Math.min(1, Number(track.volume) || 0)); source.connect(gain).connect(destination); renderMediaElements.push(video);
+        setTimeout(() => video.play().catch(() => false), Math.round(offset * 1000));
+        setTimeout(() => { video.pause(); video.currentTime = 0; }, Math.round((total + 0.2) * 1000));
+        return;
+      }
       const source = audioCtx.createBufferSource(); const gain = audioCtx.createGain();
       const start = Math.max(0, Number(track.trimStart) || 0);
       const end = Math.min(buffer.duration, Math.max(start, Number(track.trimEnd) || buffer.duration));
@@ -223,19 +239,19 @@
     if(renderUrl)URL.revokeObjectURL(renderUrl);renderUrl=URL.createObjectURL(blob);
     download.href=renderUrl;download.hidden=false;download.download=(titleInput.value||'neovidai-jingle').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.webm';
     preview.src=renderUrl;preview.hidden=false;status.textContent='Draft rendered successfully. Preview it and download the WebM file.';
-    stream.getTracks().forEach(t=>t.stop());await audioCtx.close();renderBtn.disabled=false;
+    stream.getTracks().forEach(t=>t.stop());renderMediaElements.forEach(video => { video.pause(); video.removeAttribute('src'); });renderMediaElements=[];await audioCtx.close();renderBtn.disabled=false;
   }
   buildStoryboardButton?.addEventListener('click', () => { if (!scriptInput.value.trim()) status.textContent = 'Add a jingle script before building the storyboard.'; else status.textContent = 'Analysing script and preparing storyboard…'; });
   form.addEventListener('submit',async e=>{e.preventDefault();if(!scriptInput.value.trim()){status.textContent='Add a jingle script before building the storyboard.';return}if(buildStoryboardButton)buildStoryboardButton.disabled=true;status.textContent='Analysing script and preparing storyboard…';try{assets=await loadFiles(visualsInput.files);scenes=buildScenes();renderSceneList();renderBtn.disabled=false;drawFrame(scenes[0],0,4,0);}catch(err){status.textContent='Storyboard could not be built: '+err.message;}finally{if(buildStoryboardButton)buildStoryboardButton.disabled=false;}});
   function setAudioFile(input, previousUrl, label) {
     const file = input.files?.[0];
-    if (file && !file.type.startsWith('audio/')) { status.textContent = 'Choose a valid audio file for ' + label + '.'; input.value = ''; return previousUrl; }
+    if (file && !file.type.startsWith('audio/') && !file.type.startsWith('video/')) { status.textContent = 'Choose a valid audio or video file for ' + label + '.'; input.value = ''; return previousUrl; }
     if (file && file.size > 100 * 1024 * 1024) { status.textContent = label + ' must be 100 MB or smaller.'; input.value = ''; return previousUrl; }
     if (previousUrl) URL.revokeObjectURL(previousUrl);
     return file ? URL.createObjectURL(file) : '';
   }
-  voiceInput.addEventListener('change',()=>{voiceUrl=setAudioFile(voiceInput,voiceUrl,'voiceover');tracks.narration.url=voiceUrl;loadWaveform(voiceUrl);renderAudioTracks();});
-  musicInput.addEventListener('change',()=>{musicUrl=setAudioFile(musicInput,musicUrl,'background music');tracks.music.url=musicUrl;loadWaveform(musicUrl);renderAudioTracks();});
+  voiceInput.addEventListener('change',()=>{voiceUrl=setAudioFile(voiceInput,voiceUrl,'voiceover');tracks.narration.url=voiceUrl;tracks.narration.mediaType=voiceInput.files?.[0]?.type.startsWith('video/')?'video':'audio';loadWaveform(voiceUrl);renderAudioTracks();});
+  musicInput.addEventListener('change',()=>{musicUrl=setAudioFile(musicInput,musicUrl,'background music');tracks.music.url=musicUrl;tracks.music.mediaType=musicInput.files?.[0]?.type.startsWith('video/')?'video':'audio';loadWaveform(musicUrl);renderAudioTracks();});
   renderBtn.addEventListener('click',()=>renderVideo().catch(err=>{status.textContent='Render could not finish: '+err.message;renderBtn.disabled=false;}));
   function loadDraftOptions() {
     const all = JSON.parse(localStorage.getItem('neovidai-jingle-drafts') || '[]');

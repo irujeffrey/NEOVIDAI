@@ -87,3 +87,11 @@ test('Jingle Studio applies audio timeline settings during preview and render', 
   assert.match(script, /source\.loop = Boolean\(track\.loop/);
   assert.match(script, /audio mix with timeline settings/);
 });
+
+test('Jingle Studio accepts video files as narration or music sources', () => {
+  assert.match(html, /id="jingleVoice"[^>]*accept="audio\/\*,video\/\*"/);
+  assert.match(html, /id="jingleMusic"[^>]*accept="audio\/\*,video\/\*"/);
+  assert.match(script, /file\.accept = 'audio\/\*,video\/\*'/);
+  assert.match(script, /track\.mediaType === 'video'/);
+  assert.match(script, /createMediaElementSource\(video\)/);
+});
