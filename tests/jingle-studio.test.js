@@ -43,6 +43,13 @@ test('Jingle Studio allows editing scene titles and narration before rendering',
   assert.match(script, /scenes\.map\(s=>\(\{text:s\.text,title:s\.title/);
 });
 
+test('Jingle storyboard action gives feedback and does not hang on video assets', () => {
+  assert.match(script, /Analysing script and preparing storyboard/);
+  assert.match(script, /could not be loaded as video media/);
+  assert.match(script, /setTimeout\(\(\) => reject/);
+  assert.match(script, /buildStoryboardButton\.disabled=true/);
+});
+
 test('Jingle Studio can reopen saved storyboard drafts', () => {
   assert.match(html, /id="jingleLoadDraft"/);
   assert.match(script, /loadDraftOptions/);

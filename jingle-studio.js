@@ -29,6 +29,7 @@
   const audioTracks = $('#jingleAudioTracks');
   const audioPlayButton = $('#jingleAudioPlay');
   const audioStopButton = $('#jingleAudioStop');
+  const buildStoryboardButton = form.querySelector('button[type="submit"]');
   let scenes = [];
   let assets = [];
   let voiceUrl = '';
@@ -96,8 +97,9 @@
     } else if (file.type.startsWith('video/')) {
       const url = URL.createObjectURL(file), video = document.createElement('video');
       video.muted = true; video.playsInline = true; video.preload = 'auto';
-      video.onloadeddata = () => resolve({ type:'video', file, url, element:video });
-      video.onerror = reject; video.src = url;
+      const timeout = setTimeout(() => reject(new Error(file.name + ' could not be loaded as video media.')), 15000);
+      video.onloadedmetadata = () => { clearTimeout(timeout); resolve({ type:'video', file, url, element:video }); };
+      video.onerror = () => { clearTimeout(timeout); reject(new Error(file.name + ' could not be loaded as video media.')); }; video.src = url;
     } else reject(new Error(file.name + ' is not an image or video.'));
   })));
   };
@@ -223,7 +225,8 @@
     preview.src=renderUrl;preview.hidden=false;status.textContent='Draft rendered successfully. Preview it and download the WebM file.';
     stream.getTracks().forEach(t=>t.stop());await audioCtx.close();renderBtn.disabled=false;
   }
-  form.addEventListener('submit',async e=>{e.preventDefault();try{assets=await loadFiles(visualsInput.files);scenes=buildScenes();renderSceneList();renderBtn.disabled=false;drawFrame(scenes[0],0,4,0);}catch(err){status.textContent=err.message;}});
+  buildStoryboardButton?.addEventListener('click', () => { if (!scriptInput.value.trim()) status.textContent = 'Add a jingle script before building the storyboard.'; else status.textContent = 'Analysing script and preparing storyboard…'; });
+  form.addEventListener('submit',async e=>{e.preventDefault();if(!scriptInput.value.trim()){status.textContent='Add a jingle script before building the storyboard.';return}if(buildStoryboardButton)buildStoryboardButton.disabled=true;status.textContent='Analysing script and preparing storyboard…';try{assets=await loadFiles(visualsInput.files);scenes=buildScenes();renderSceneList();renderBtn.disabled=false;drawFrame(scenes[0],0,4,0);}catch(err){status.textContent='Storyboard could not be built: '+err.message;}finally{if(buildStoryboardButton)buildStoryboardButton.disabled=false;}});
   function setAudioFile(input, previousUrl, label) {
     const file = input.files?.[0];
     if (file && !file.type.startsWith('audio/')) { status.textContent = 'Choose a valid audio file for ' + label + '.'; input.value = ''; return previousUrl; }
