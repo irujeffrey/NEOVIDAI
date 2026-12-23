@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    { "source": "/api/auth/login", "destination": "/api/auth?route=login" },
+    { "source": "/api/auth/logout", "destination": "/api/auth?route=logout" },
+    { "source": "/api/auth/me", "destination": "/api/auth?route=me" },
+    { "source": "/api/auth/youtube", "destination": "/api/auth?route=youtube" },
+    { "source": "/api/auth/youtube/callback", "destination": "/api/auth?route=youtube%2Fcallback" }
+  ]
+}

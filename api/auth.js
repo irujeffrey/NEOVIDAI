@@ -1,12 +1,10 @@
-const { config, authRequest, setSessionCookies, clearSessionCookies, revokeSession, getUser } = require('../_lib/supabase');
-const { config: youtubeConfig, cookie, appendCookies, crypto, stateCookie, tokenCookie, exchangeCode, encodeTokens, parseCookies } = require('../_youtube');
+const { config, authRequest, setSessionCookies, clearSessionCookies, revokeSession, getUser } = require('./_lib/supabase');
+const { config: youtubeConfig, cookie, appendCookies, crypto, stateCookie, tokenCookie, exchangeCode, encodeTokens, parseCookies } = require('./_youtube');
 
-function routeParts(req) {
-  const route = req.query?.route;
-  if (Array.isArray(route)) return route.map(String);
-  if (typeof route === 'string' && route) return route.split('/').filter(Boolean);
-  const pathname = String(req.url || '').split('?')[0].replace(/^\/api\/auth\/?/, '');
-  return pathname.split('/').filter(Boolean);
+function routeName(req) {
+  const value = req.query?.route;
+  if (Array.isArray(value)) return value.join('/');
+  return String(value || '').replace(/^\/+|\/+$/g, '');
 }
 
 async function login(req, res) {
@@ -14,16 +12,12 @@ async function login(req, res) {
   try {
     config();
     const { email, password } = req.body || {};
-    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
-      return res.status(400).json({ error: 'Enter your account email and password.' });
-    }
+    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) return res.status(400).json({ error: 'Enter your account email and password.' });
     const session = await authRequest('token?grant_type=password', { email: email.trim(), password });
     if (!session.access_token || !session.refresh_token) return res.status(502).json({ error: 'Supabase did not return a valid session.' });
     setSessionCookies(res, session);
     return res.status(200).json({ user: { id: session.user.id, email: session.user.email } });
-  } catch (error) {
-    return res.status(503).json({ error: error.message || 'Sign-in failed.' });
-  }
+  } catch (error) { return res.status(503).json({ error: error.message || 'Sign-in failed.' }); }
 }
 
 async function logout(req, res) {
@@ -40,9 +34,7 @@ async function me(req, res) {
     const session = await getUser(req, res);
     if (!session) return res.status(401).json({ authenticated: false });
     return res.status(200).json({ authenticated: true, user: { id: session.user.id, email: session.user.email } });
-  } catch (error) {
-    return res.status(503).json({ error: error.message || 'Authentication service unavailable.' });
-  }
+  } catch (error) { return res.status(503).json({ error: error.message || 'Authentication service unavailable.' }); }
 }
 
 async function youtubeStart(req, res) {
@@ -55,9 +47,7 @@ async function youtubeStart(req, res) {
     const params = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', access_type: 'offline', prompt: 'consent', scope: 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly', state });
     appendCookies(res, cookie(stateCookie, `${state}.${session.user.id}`, { maxAge: 600 }));
     return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
-  } catch (error) {
-    return res.status(503).json({ error: error.message || 'YouTube connection could not start.' });
-  }
+  } catch (error) { return res.status(503).json({ error: error.message || 'YouTube connection could not start.' }); }
 }
 
 async function youtubeCallback(req, res) {
@@ -74,19 +64,15 @@ async function youtubeCallback(req, res) {
     const tokens = { ...(await exchangeCode(code)), owner_id: session.user.id };
     appendCookies(res, [cookie(tokenCookie, encodeTokens(tokens), { maxAge: 60 * 60 * 24 * 30 }), cookie(stateCookie, '', { maxAge: 0 })]);
     return res.redirect('/?youtube=connected');
-  } catch (error) {
-    return res.redirect(`/?youtube=error&message=${encodeURIComponent(String(error.message || 'YouTube authorization failed.').slice(0, 200))}`);
-  }
+  } catch (error) { return res.redirect(`/?youtube=error&message=${encodeURIComponent(String(error.message || 'YouTube authorization failed.').slice(0, 200))}`); }
 }
 
 module.exports = async function handler(req, res) {
-  const parts = routeParts(req);
-  if (parts.length === 1 && parts[0] === 'login') return login(req, res);
-  if (parts.length === 1 && parts[0] === 'logout') return logout(req, res);
-  if (parts.length === 1 && parts[0] === 'me') return me(req, res);
-  if (parts.length === 1 && parts[0] === 'youtube') return youtubeStart(req, res);
-  if (parts.length === 2 && parts[0] === 'youtube' && parts[1] === 'callback') return youtubeCallback(req, res);
+  const route = routeName(req);
+  if (route === 'login') return login(req, res);
+  if (route === 'logout') return logout(req, res);
+  if (route === 'me') return me(req, res);
+  if (route === 'youtube') return youtubeStart(req, res);
+  if (route === 'youtube/callback') return youtubeCallback(req, res);
   return res.status(404).json({ error: 'Authentication route not found.' });
 };
-
-module.exports.routeParts = routeParts;

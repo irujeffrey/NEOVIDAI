@@ -81,7 +81,7 @@ test('media endpoint requires a search query', async () => {
 
 
 test('auth endpoints reject unsupported methods', async () => {
-  const auth = require('../api/auth/[...route]');
+  const auth = require('../api/auth');
   const projects = require('../api/projects');
   assert.equal((await invoke(auth, { method: 'GET', query: { route: ['login'] } })).statusCode, 405);
   assert.equal((await invoke(auth, { method: 'POST', query: { route: ['me'] } })).statusCode, 405);
@@ -89,7 +89,7 @@ test('auth endpoints reject unsupported methods', async () => {
 });
 
 test('logout clears Supabase and YouTube HttpOnly cookies', async () => {
-  const auth = require('../api/auth/[...route]');
+  const auth = require('../api/auth');
   const res = await invoke(auth, { method: 'POST', query: { route: ['logout'] }, headers: {} });
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.success, true);
