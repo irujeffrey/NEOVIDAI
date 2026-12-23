@@ -432,7 +432,7 @@
     }
   });
   stopNarrationRecordButton.addEventListener('click', () => stopNarrationRecording(false));
-  narrationAudioInput.addEventListener('change', () => {
+  narrationAudioInput.addEventListener('change', async () => {
     stopNarrationRecording(true);
     const active = getPlan();
     const file = narrationAudioInput.files?.[0];
@@ -450,8 +450,28 @@
     if (localNarrationUrl) URL.revokeObjectURL(localNarrationUrl);
     localNarrationUrl = URL.createObjectURL(file);
     localNarrationBlob = file;
-    updatePlan({ ...active, voiceoverAudio: { url: localNarrationUrl, name: file.name, type: file.type }, audioCaptions: null });
-    narrationStatus.textContent = 'Narration track ready: ' + file.name + '. It will be mixed into the next WebM export.';
+    const narration = { url: localNarrationUrl, name: file.name, type: file.type };
+    const metadataAudio = new Audio();
+    metadataAudio.preload = 'metadata';
+    metadataAudio.src = localNarrationUrl;
+    try {
+      const duration = await new Promise((resolve, reject) => {
+        metadataAudio.addEventListener('loadedmetadata', () => resolve(metadataAudio.duration), { once: true });
+        metadataAudio.addEventListener('error', () => reject(new Error('Audio duration could not be read')), { once: true });
+      });
+      const seconds = Number(duration);
+      if (Number.isFinite(seconds) && seconds > 0) {
+        const scenes = Array.isArray(active.scenes) && active.scenes.length ? active.scenes : [];
+        const weights = scenes.map(scene => Math.max(1, String(scene.narration || '').trim().split(/\s+/).filter(Boolean).length));
+        const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+        const timedScenes = totalWeight ? scenes.map((scene, index) => ({ ...scene, durationSeconds: Number((seconds * weights[index] / totalWeight).toFixed(2)) })) : scenes;
+        updatePlan({ ...active, voiceoverAudio: narration, audioDurationSeconds: seconds, scenes: timedScenes, audioCaptions: null });
+        narrationStatus.textContent = 'Narration track ready: ' + file.name + ' (' + Math.round(seconds) + ' seconds). The next export will use the full audio length.';
+        return;
+      }
+    } catch {}
+    updatePlan({ ...active, voiceoverAudio: narration, audioCaptions: null });
+    narrationStatus.textContent = 'Narration track ready: ' + file.name + '. Its duration could not be read, so the current scene timing will be preserved.';
   });
   clearNarrationButton.addEventListener('click', () => {
     stopNarrationRecording(true);

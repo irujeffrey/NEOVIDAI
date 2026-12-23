@@ -1376,8 +1376,12 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   const audioContext = new AudioContext();
   await audioContext.resume();
   const audioDestination = audioContext.createMediaStreamDestination();
-  const scenes = plan.scenes || [];
-  const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(30, Number(scene.durationSeconds) || 5)));
+  const sourceScenes = plan.scenes || [];
+  const narrationDuration = Number(plan.audioDurationSeconds);
+  const scenes = plan.voiceoverAudio?.url && Number.isFinite(narrationDuration) && narrationDuration > 0
+    ? fitScenesToAudioDuration(sourceScenes, narrationDuration)
+    : sourceScenes;
+  const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(120, Number(scene.durationSeconds) || 5)));
   const totalDuration = Math.max(1, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
   const audioCaptions = Array.isArray(plan.audioCaptions)
     ? plan.audioCaptions.filter(caption => caption && Number.isFinite(Number(caption.start)) && Number.isFinite(Number(caption.end)) && Number(caption.end) > Number(caption.start) && typeof caption.text === 'string' && caption.text.trim())

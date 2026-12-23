@@ -53,6 +53,15 @@ test('narration sync control changes the rendered playback rate', () => {
   assert.match(app, /playbackRate/);
 });
 
+test('uploaded narration duration drives the full render timeline', () => {
+  const editorSource = fs.readFileSync(path.join(__dirname, '..', 'free-editor.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(editorSource, /loadedmetadata/);
+  assert.match(editorSource, /audioDurationSeconds: seconds/);
+  assert.match(app, /fitScenesToAudioDuration\(sourceScenes, narrationDuration\)/);
+  assert.match(app, /Math\.min\(120, Number\(scene\.durationSeconds\)/);
+});
+
 test('scene motion overrides are stored and used before the project motion preset', () => {
   const editorSource = fs.readFileSync(path.join(__dirname, '..', 'free-editor.js'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
