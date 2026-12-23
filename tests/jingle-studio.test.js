@@ -60,5 +60,15 @@ test('Jingle Studio provides a local multitrack audio timeline', () => {
   assert.match(script, /tracks = \{ narration/);
   assert.match(script, /drawWaveform/);
   assert.match(script, /Previewing the audio mix/);
-  assert.match(script, /tracks\.effects/);
+  assert.match(script, /effects: \{ label: 'Sound effects'/);
+});
+
+test('Jingle Studio applies audio timeline settings during preview and render', () => {
+  assert.match(script, /track\.offset/);
+  assert.match(script, /track\.trimStart/);
+  assert.match(script, /track\.muted/);
+  assert.match(script, /track\.solo/);
+  assert.match(script, /source\.start\(scheduleAt \+ offset, start/);
+  assert.match(script, /source\.loop = Boolean\(track\.loop/);
+  assert.match(script, /audio mix with timeline settings/);
 });

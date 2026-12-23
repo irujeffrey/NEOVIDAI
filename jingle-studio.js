@@ -54,7 +54,7 @@
   }
   async function loadWaveform(url) { try { const response = await fetch(url); const context = new (window.AudioContext || window.webkitAudioContext)(); const buffer = await context.decodeAudioData(await response.arrayBuffer()); drawWaveform(buffer); await context.close(); } catch { drawWaveform(null); } }
   function stopAudioMix() { previewAudio.forEach((audio) => { audio.pause(); audio.currentTime = 0; }); previewAudio = []; }
-  function playAudioMix() { stopAudioMix(); const soloActive = Object.values(tracks).some((track) => track.solo); Object.values(tracks).forEach((track) => { if (!track.url || track.muted || (soloActive && !track.solo)) return; const audio = new Audio(track.url); audio.volume = track.volume; audio.loop = track.loop; audio.currentTime = track.trimStart || 0; audio.play().catch(() => false); previewAudio.push(audio); }); status.textContent = previewAudio.length ? 'Previewing the audio mix. Use Stop to end playback.' : 'Add an audio track before previewing the mix.'; }
+  function playAudioMix() { stopAudioMix(); const soloActive = Object.values(tracks).some((track) => track.solo); Object.values(tracks).forEach((track) => { if (!track.url || track.muted || (soloActive && !track.solo)) return; const audio = new Audio(track.url); audio.volume = track.volume; audio.loop = track.loop; audio.currentTime = Math.max(0, Number(track.trimStart) || 0); const delay = Math.max(0, Number(track.offset) || 0); if (delay) setTimeout(() => audio.play().catch(() => false), Math.round(delay * 1000)); else audio.play().catch(() => false); previewAudio.push(audio); }); status.textContent = previewAudio.length ? 'Previewing the audio mix with timeline settings. Use Stop to end playback.' : 'Add an audio track before previewing the mix.'; }
   renderAudioTracks(); drawWaveform(null); audioPlayButton?.addEventListener('click', playAudioMix); audioStopButton?.addEventListener('click', () => { stopAudioMix(); status.textContent = 'Audio mix preview stopped.'; });
   function loadDeviceVoices() {
     if (!('speechSynthesis' in window) || !ttsVoiceSelect) return;
@@ -165,16 +165,34 @@
     const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     const destination=audioCtx.createMediaStreamDestination();
     const sources=[];
-      async function addAudio(url, volume) {
-      if(!url) return 0;
-      const response=await fetch(url), buffer=await audioCtx.decodeAudioData(await response.arrayBuffer());
-      const source=audioCtx.createBufferSource(), gain=audioCtx.createGain();
-      source.buffer=buffer;gain.gain.value=volume;source.connect(gain).connect(destination);sources.push(source);
-      return buffer.duration;
+    async function decodeTrack(track) {
+      if (!track?.url) return null;
+      const response = await fetch(track.url);
+      if (!response.ok) throw new Error('Could not load ' + track.label.toLowerCase() + '.');
+      return audioCtx.decodeAudioData(await response.arrayBuffer());
     }
-    const voiceDuration = await addAudio(voiceUrl, tracks.narration.muted ? 0 : tracks.narration.volume);
-    await addAudio(musicUrl, tracks.music.muted ? 0 : tracks.music.volume);
-    await addAudio(tracks.effects.url, tracks.effects.muted ? 0 : tracks.effects.volume);
+    const soloActive = Object.values(tracks).some((track) => track.solo);
+    const decodedTracks = await Promise.all(Object.values(tracks).map(async (track) => ({ track, buffer: await decodeTrack(track) })));
+    const timingTotal = scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 4), 0);
+    const effectiveDuration = (track, buffer) => {
+      if (!buffer) return 0;
+      const start = Math.max(0, Number(track.trimStart) || 0);
+      const end = Math.min(buffer.duration, Math.max(start, Number(track.trimEnd) || buffer.duration));
+      return Math.max(0, end - start) + Math.max(0, Number(track.offset) || 0);
+    };
+    const total = Math.max(8, Math.min(90, Math.max(timingTotal, ...decodedTracks.map(({ track, buffer }) => effectiveDuration(track, buffer)))));
+    const scheduleAt = audioCtx.currentTime;
+    decodedTracks.forEach(({ track, buffer }) => {
+      if (!buffer || track.muted || (soloActive && !track.solo)) return;
+      const source = audioCtx.createBufferSource(); const gain = audioCtx.createGain();
+      const start = Math.max(0, Number(track.trimStart) || 0);
+      const end = Math.min(buffer.duration, Math.max(start, Number(track.trimEnd) || buffer.duration));
+      const duration = Math.max(0, end - start);
+      source.buffer = buffer; source.loop = Boolean(track.loop && duration > 0); gain.gain.value = Math.max(0, Math.min(1, Number(track.volume) || 0));
+      source.connect(gain).connect(destination); sources.push(source);
+      const offset = Math.max(0, Number(track.offset) || 0);
+      if (duration > 0) { source.start(scheduleAt + offset, start, source.loop ? undefined : duration); source.stop(scheduleAt + total + 0.1); }
+    });
     const stream=canvas.captureStream(30);
     destination.stream.getAudioTracks().forEach(track=>stream.addTrack(track));
     const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';
@@ -182,9 +200,7 @@
     recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
     const stopped=new Promise(resolve=>recorder.onstop=resolve);
     recorder.start(250);
-    await audioCtx.resume();sources.forEach(s=>s.start());
-    const timingTotal = scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 4), 0);
-    const total=Math.max(8,Math.min(90,voiceDuration||timingTotal));
+    await audioCtx.resume();
     const started=performance.now();
     await new Promise(resolve=>{
       function frame(now){const elapsed=(now-started)/1000;let cursor=0,index=0;const sceneDurations=scenes.map(scene=>total*(Math.max(1,Number(scene.durationSeconds)||4)/timingTotal));while(index<sceneDurations.length-1&&elapsed>=cursor+sceneDurations[index]){cursor+=sceneDurations[index];index+=1;}const sceneDuration=sceneDurations[index];drawFrame(scenes[index],Math.max(0,elapsed-cursor),sceneDuration,index);status.textContent='Rendering… '+Math.min(100,Math.round(elapsed/total*100))+'%';if(elapsed>=total)resolve();else requestAnimationFrame(frame);}
