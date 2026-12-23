@@ -88,9 +88,10 @@
   ttsRateInput?.addEventListener('input', () => { ttsRateValue.textContent = Number(ttsRateInput.value).toFixed(1) + '×'; });
   ttsVolumeInput?.addEventListener('input', () => { ttsVolumeValue.textContent = Math.round(Number(ttsVolumeInput.value) * 100) + '%'; });
   const loadFiles = async (files) => {
-    if (files.length > 12) throw new Error('Choose up to 12 images or videos.');
-    if (files.some(file => file.size > 100 * 1024 * 1024)) throw new Error('Each image or video must be 100 MB or smaller.');
-    return Promise.all([...files].map(file => new Promise((resolve, reject) => {
+    const selectedFiles = Array.from(files || []);
+    if (selectedFiles.length > 12) throw new Error('Choose up to 12 images or videos.');
+    if (selectedFiles.some(file => file.size > 100 * 1024 * 1024)) throw new Error('Each image or video must be 100 MB or smaller.');
+    return Promise.all(selectedFiles.map(file => new Promise((resolve, reject) => {
     if (file.type.startsWith('image/')) {
       const url = URL.createObjectURL(file), img = new Image();
       img.onload = () => resolve({ type:'image', file, url, element:img });
@@ -199,7 +200,9 @@
       const end = Math.min(buffer.duration, Math.max(start, Number(track.trimEnd) || buffer.duration));
       return Math.max(0, end - start) + Math.max(0, Number(track.offset) || 0);
     };
-    const total = Math.max(8, Math.min(90, Math.max(timingTotal, ...decodedTracks.map(({ track, buffer }) => effectiveDuration(track, buffer)))));
+    const narrationTrack = decodedTracks.find(({ track }) => track === tracks.narration);
+    const narrationLength = narrationTrack ? effectiveDuration(narrationTrack.track, narrationTrack.buffer) : 0;
+    const total = narrationLength > 0 ? narrationLength : Math.max(8, Math.min(90, Math.max(timingTotal, ...decodedTracks.map(({ track, buffer }) => effectiveDuration(track, buffer)))));
     const scheduleAt = audioCtx.currentTime;
     decodedTracks.forEach(({ track, buffer }) => {
       if (!buffer || track.muted || (soloActive && !track.solo)) return;

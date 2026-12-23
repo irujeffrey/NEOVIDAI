@@ -95,3 +95,10 @@ test('Jingle Studio accepts video files as narration or music sources', () => {
   assert.match(script, /track\.mediaType === 'video'/);
   assert.match(script, /createMediaElementSource\(video\)/);
 });
+
+test('Jingle Studio accepts mobile FileList inputs and follows narration duration', () => {
+  assert.match(script, /const selectedFiles = Array\.from\(files \|\| \[\]\)/);
+  assert.match(script, /selectedFiles\.some/);
+  assert.match(script, /const narrationTrack = decodedTracks\.find/);
+  assert.match(script, /const total = narrationLength > 0 \? narrationLength/);
+});
