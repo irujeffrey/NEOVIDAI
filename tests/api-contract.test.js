@@ -239,3 +239,24 @@ test('project API accepts plans with up to 40 scenes and rejects 41', async () =
     if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
   }
 });
+
+test('project API persists rendering and render_failed statuses', async () => {
+  const previous = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY, fetch: global.fetch };
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+  global.fetch = async (url) => {
+    if (String(url).includes('/auth/v1/user')) return new Response(JSON.stringify({ id: '11111111-1111-4111-8111-111111111111' }), { status: 200 });
+    if (String(url).includes('/rest/v1/projects')) return new Response(JSON.stringify([{ id: '22222222-2222-4222-8222-222222222222', status: 'rendering' }]), { status: 200 });
+    throw new Error('Unexpected test fetch: ' + url);
+  };
+  try {
+    const projects = require('../api/projects');
+    const request = (status) => ({ method: 'PATCH', url: '/api/projects?id=22222222-2222-4222-8222-222222222222', headers: { cookie: 'neovidai_access=test-access' }, body: { status } });
+    assert.equal((await invoke(projects, request('rendering'))).statusCode, 200);
+    assert.equal((await invoke(projects, request('render_failed'))).statusCode, 200);
+  } finally {
+    global.fetch = previous.fetch;
+    if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
+    if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+  }
+});

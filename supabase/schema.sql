@@ -46,3 +46,8 @@ alter table public.projects add column if not exists render_url text;
 alter table public.projects add column if not exists render_public_id text;
 alter table public.projects add column if not exists render_format text;
 alter table public.projects add column if not exists render_duration numeric;
+
+-- Render progress is persisted so interrupted renders can be recovered clearly.
+alter table public.projects drop constraint if exists projects_status_check;
+alter table public.projects add constraint projects_status_check
+  check (status in ('script_ready', 'rendering', 'render_failed', 'rendered', 'published', 'archived'));

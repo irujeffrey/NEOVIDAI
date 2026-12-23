@@ -22,7 +22,7 @@ module.exports = async function handler(req, res) {
       if (!['short', 'landscape', 'square'].includes(format)) return res.status(400).json({ error: 'Choose a supported video format.' });
       if (!plan || typeof plan !== 'object' || !Array.isArray(plan.scenes) || plan.scenes.length < 1 || plan.scenes.length > 40) return res.status(400).json({ error: 'A valid video plan with 1–40 scenes is required.' });
       if (Buffer.byteLength(JSON.stringify(plan), 'utf8') > 750000) return res.status(413).json({ error: 'The project plan is too large to save.' });
-      if (!['script_ready', 'rendered', 'published', 'archived'].includes(status)) return res.status(400).json({ error: 'Choose a supported project status.' });
+      if (!['script_ready', 'rendering', 'render_failed', 'rendered', 'published', 'archived'].includes(status)) return res.status(400).json({ error: 'Choose a supported project status.' });
       const rows = await databaseRequest(session, 'projects', {
         method: 'POST',
         body: { title: title.trim(), format, plan, status },
@@ -41,7 +41,7 @@ module.exports = async function handler(req, res) {
       const updates = {};
       if (typeof req.body?.title === 'string' && req.body.title.trim() && req.body.title.length <= 180) updates.title = req.body.title.trim();
       if (['short', 'landscape', 'square'].includes(req.body?.format)) updates.format = req.body.format;
-      if (['script_ready', 'rendered', 'published', 'archived'].includes(req.body?.status)) updates.status = req.body.status;
+      if (['script_ready', 'rendering', 'render_failed', 'rendered', 'published', 'archived'].includes(req.body?.status)) updates.status = req.body.status;
       if (req.body?.plan && typeof req.body.plan === 'object') {
         if (Buffer.byteLength(JSON.stringify(req.body.plan), 'utf8') > 750000) return res.status(413).json({ error: 'The project plan is too large to save.' });
         updates.plan = req.body.plan;
