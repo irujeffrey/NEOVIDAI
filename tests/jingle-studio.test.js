@@ -35,6 +35,14 @@ test('Jingle Studio supports editable per-scene timing used by rendering', () =>
   assert.match(script, /sceneDurations/);
 });
 
+test('Jingle Studio allows editing scene titles and narration before rendering', () => {
+  assert.match(script, /Scene ' \+ \(i \+ 1\) \+ ' title/);
+  assert.match(script, /Scene ' \+ \(i \+ 1\) \+ ' narration/);
+  assert.match(script, /titleEditor\.addEventListener\('input'/);
+  assert.match(script, /textEditor\.addEventListener\('input'/);
+  assert.match(script, /scenes\.map\(s=>\(\{text:s\.text,title:s\.title/);
+});
+
 test('Jingle Studio can reopen saved storyboard drafts', () => {
   assert.match(html, /id="jingleLoadDraft"/);
   assert.match(script, /loadDraftOptions/);

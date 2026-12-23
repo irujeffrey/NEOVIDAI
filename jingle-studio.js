@@ -114,6 +114,16 @@
       const article = document.createElement('article');
       article.className = 'jingle-scene';
       article.innerHTML = '<span class="jingle-scene-number">' + String(i + 1).padStart(2, '0') + '</span><div><strong>' + escapeHtml(s.title) + '</strong><p>' + escapeHtml(s.text) + '</p><small>' + (s.visual ? escapeHtml(s.visual.file.name) : 'Abstract branded motion graphic') + '</small></div>';
+      const content = article.querySelector('div');
+      const titleEditor = document.createElement('input');
+      titleEditor.type = 'text'; titleEditor.maxLength = 120; titleEditor.value = s.title || '';
+      titleEditor.setAttribute('aria-label', 'Scene ' + (i + 1) + ' title');
+      titleEditor.addEventListener('input', () => { s.title = titleEditor.value; });
+      const textEditor = document.createElement('textarea');
+      textEditor.maxLength = 2000; textEditor.rows = 3; textEditor.value = s.text || '';
+      textEditor.setAttribute('aria-label', 'Scene ' + (i + 1) + ' narration');
+      textEditor.addEventListener('input', () => { s.text = textEditor.value; });
+      content.append(titleEditor, textEditor);
       const timing = document.createElement('label');
       timing.className = 'jingle-scene-timing';
       timing.textContent = 'Duration (sec)';
