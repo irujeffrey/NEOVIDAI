@@ -116,3 +116,10 @@ test('Jingle Studio allows replacing a scene visual after storyboard creation', 
   assert.match(script, /s\.visual = assetSelect\.value === ''/);
   assert.match(script, /assets\.forEach\(\(asset, assetIndex\)/);
 });
+
+test('Jingle Studio supports scene reordering before rendering', () => {
+  assert.match(script, /Move up/);
+  assert.match(script, /Move down/);
+  assert.match(script, /\[scenes\[i - 1\], scenes\[i\]\] = \[scenes\[i\], scenes\[i - 1\]\]/);
+  assert.match(script, /\[scenes\[i\], scenes\[i \+ 1\]\] = \[scenes\[i \+ 1\], scenes\[i\]\]/);
+});

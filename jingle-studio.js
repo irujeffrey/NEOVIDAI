@@ -138,6 +138,12 @@
         assetSelect.addEventListener('change', () => { s.visual = assetSelect.value === '' ? null : assets[Number(assetSelect.value)] || null; drawFrame(s, 0, Math.max(1, Number(s.durationSeconds) || 4), i); });
         assetLabel.append(assetSelect); content.append(assetLabel);
       }
+      const orderActions = document.createElement('div'); orderActions.className = 'jingle-scene-order-actions';
+      const moveUp = document.createElement('button'); moveUp.type = 'button'; moveUp.textContent = '↑ Move up'; moveUp.disabled = i === 0;
+      const moveDown = document.createElement('button'); moveDown.type = 'button'; moveDown.textContent = '↓ Move down'; moveDown.disabled = i === scenes.length - 1;
+      moveUp.addEventListener('click', () => { [scenes[i - 1], scenes[i]] = [scenes[i], scenes[i - 1]]; renderSceneList(); });
+      moveDown.addEventListener('click', () => { [scenes[i], scenes[i + 1]] = [scenes[i + 1], scenes[i]]; renderSceneList(); });
+      orderActions.append(moveUp, moveDown); content.append(orderActions);
       const timing = document.createElement('label');
       timing.className = 'jingle-scene-timing';
       timing.textContent = 'Duration (sec)';
