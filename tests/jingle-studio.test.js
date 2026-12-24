@@ -102,3 +102,10 @@ test('Jingle Studio accepts mobile FileList inputs and follows narration duratio
   assert.match(script, /const narrationTrack = decodedTracks\.find/);
   assert.match(script, /const total = narrationLength > 0 \? narrationLength/);
 });
+
+test('Jingle Studio exposes and applies trim-end controls', () => {
+  assert.match(script, /const trimEnd = document\.createElement\('input'\)/);
+  assert.match(script, /track\.trimEnd = Math\.max/);
+  assert.match(script, /audio\.currentTime >= trimEnd/);
+  assert.match(script, /Trim end in seconds/);
+});
