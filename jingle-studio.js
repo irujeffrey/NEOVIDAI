@@ -128,6 +128,16 @@
       textEditor.setAttribute('aria-label', 'Scene ' + (i + 1) + ' narration');
       textEditor.addEventListener('input', () => { s.text = textEditor.value; });
       content.append(titleEditor, textEditor);
+      if (assets.length) {
+        const assetLabel = document.createElement('label'); assetLabel.textContent = 'Scene visual'; assetLabel.className = 'jingle-scene-asset-label';
+        const assetSelect = document.createElement('select'); assetSelect.setAttribute('aria-label', 'Scene ' + (i + 1) + ' visual');
+        assetSelect.append(new Option('No visual', ''));
+        assets.forEach((asset, assetIndex) => assetSelect.append(new Option(asset.file.name, String(assetIndex))));
+        const currentAssetIndex = s.visual ? assets.indexOf(s.visual) : -1;
+        assetSelect.value = currentAssetIndex >= 0 ? String(currentAssetIndex) : '';
+        assetSelect.addEventListener('change', () => { s.visual = assetSelect.value === '' ? null : assets[Number(assetSelect.value)] || null; drawFrame(s, 0, Math.max(1, Number(s.durationSeconds) || 4), i); });
+        assetLabel.append(assetSelect); content.append(assetLabel);
+      }
       const timing = document.createElement('label');
       timing.className = 'jingle-scene-timing';
       timing.textContent = 'Duration (sec)';

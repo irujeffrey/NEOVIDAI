@@ -109,3 +109,10 @@ test('Jingle Studio exposes and applies trim-end controls', () => {
   assert.match(script, /audio\.currentTime >= trimEnd/);
   assert.match(script, /Trim end in seconds/);
 });
+
+test('Jingle Studio allows replacing a scene visual after storyboard creation', () => {
+  assert.match(script, /Scene visual/);
+  assert.match(script, /assetSelect\.addEventListener\('change'/);
+  assert.match(script, /s\.visual = assetSelect\.value === ''/);
+  assert.match(script, /assets\.forEach\(\(asset, assetIndex\)/);
+});
