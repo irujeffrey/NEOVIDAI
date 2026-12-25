@@ -115,6 +115,11 @@ const publishPlatform = document.querySelector('#publishPlatform');
 const publishTitle = document.querySelector('#publishTitle');
 const publishDescription = document.querySelector('#publishDescription');
 const publishHashtags = document.querySelector('#publishHashtags');
+const publishTags = document.querySelector('#publishTags');
+const generatePublishMetadataButton = document.querySelector('#generatePublishMetadata');
+const youtubeCategory = document.querySelector('#youtubeCategory');
+const youtubeMadeForKids = document.querySelector('#youtubeMadeForKids');
+const youtubeUploadThumbnail = document.querySelector('#youtubeUploadThumbnail');
 const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
 const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
@@ -392,23 +397,44 @@ function clearRenderedDraft() {
   mp4Link.hidden = true;
 }
 
+function generateVideoPublishingMetadata(plan) {
+  const scenes = Array.isArray(plan?.scenes) ? plan.scenes : [];
+  const source = [plan?.title, plan?.hook, plan?.sourceText, plan?.sourceScript, ...scenes.flatMap(scene => [scene?.visual, scene?.visualPrompt, scene?.narration])]
+    .filter(value => typeof value === 'string').join(' ');
+  const words = source.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [];
+  const stop = new Set('the and for with that this from your you are was were has have had its into about after before then than them they their there here what when where which while will would could should can may might not but all any each how why who our out use using used video scene story make made more most some such just very over under also through between'.split(' '));
+  const counts = new Map();
+  for (const word of words) if (!stop.has(word) && !/^\d+$/.test(word)) counts.set(word, (counts.get(word) || 0) + 1);
+  const keywords = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).map(([word]) => word).slice(0, 12);
+  const title = String(plan?.title || plan?.sourceText || 'NEOVIDAI video').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const hook = String(plan?.hook || '').trim();
+  const summary = scenes.map(scene => String(scene?.narration || scene?.visual || '').trim()).filter(Boolean).slice(0, 4).join(' ');
+  const descriptionParts = [hook, summary && summary !== hook ? summary : '', keywords.length ? 'Topics: ' + keywords.slice(0, 6).join(', ') + '.' : '', 'Created with NEOVIDAI.'];
+  const hashtags = [...new Set(['#NEOVIDAI', ...keywords.slice(0, 5).map(word => '#' + word.replace(/[^a-z0-9]/g, ''))])].join(' ');
+  return { title, description: descriptionParts.filter(Boolean).join('\n\n').slice(0, 5000), hashtags, tags: keywords.slice(0, 12).join(', ') };
+}
+
 function getPublishingMetadata(plan) {
   const saved = plan?.publishing || {};
+  const generated = generateVideoPublishingMetadata(plan || {});
   return {
     platform: ['youtube', 'tiktok', 'instagram', 'facebook'].includes(saved.platform) ? saved.platform : 'youtube',
-    title: typeof saved.title === 'string' ? saved.title : (plan?.title || ''),
-    description: typeof saved.description === 'string' ? saved.description : (plan?.hook || ''),
-    hashtags: typeof saved.hashtags === 'string' ? saved.hashtags : ''
+    title: typeof saved.title === 'string' ? saved.title : generated.title,
+    description: typeof saved.description === 'string' ? saved.description : generated.description,
+    hashtags: typeof saved.hashtags === 'string' ? saved.hashtags : generated.hashtags,
+    tags: typeof saved.tags === 'string' ? saved.tags : generated.tags
   };
 }
 
 function renderPublishingPanel(plan) {
   if (!publishPlatform || !publishTitle || !publishDescription || !publishHashtags || !downloadPublishPack) return;
+  if (generatePublishMetadataButton) generatePublishMetadataButton.disabled = !plan;
   if (!plan) {
     publishPlatform.value = 'youtube';
     publishTitle.value = '';
     publishDescription.value = '';
     publishHashtags.value = '';
+    if (publishTags) publishTags.value = '';
     downloadPublishPack.disabled = true;
     publishStatus.textContent = 'Generate or open a project to prepare its publishing details.';
     renderPublishingHistory(null);
@@ -419,6 +445,7 @@ function renderPublishingPanel(plan) {
   publishTitle.value = metadata.title;
   publishDescription.value = metadata.description;
   publishHashtags.value = metadata.hashtags;
+  if (publishTags) publishTags.value = metadata.tags;
   downloadPublishPack.disabled = false;
   publishStatus.textContent = 'Publishing details are ready to edit. Download a package when you are satisfied.';
   renderPublishingHistory(plan);
@@ -912,7 +939,7 @@ document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventList
   showToast('You are up to date. Publishing alerts will appear here when channel connections are available.');
 });
 
-[publishPlatform, publishTitle, publishDescription, publishHashtags].forEach((field) => {
+[publishPlatform, publishTitle, publishDescription, publishHashtags, publishTags].forEach((field) => {
   field?.addEventListener('change', savePublishingMetadata);
 });
 downloadPublishPack?.addEventListener('click', () => {
@@ -932,7 +959,10 @@ downloadPublishPack?.addEventListener('click', () => {
     'HASHTAGS',
     metadata.hashtags,
     '',
-    'Note: This file prepares your post details. It does not publish or connect to a social account.'
+    'YOUTUBE SEARCH TAGS',
+    metadata.tags,
+    '',
+    'Note: Generated metadata is based on the current video plan. Review it before publishing.'
   ].join('\n');
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
