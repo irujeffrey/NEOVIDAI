@@ -604,7 +604,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           aspectRatio,
-          prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${active.title || 'video project'}. Visual continuity brief: ${active.visualContinuity || 'Maintain a coherent visual style across the story.'}. Scene ${index + 1}: ${scene.visual || 'Match the narration with a clear cinematic visual.'}. Narration context: ${scene.narration || ''}. Match recurring characters and locations consistently with the continuity brief, and leave uncluttered space for captions.`
+          prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${active.title || 'video project'}. PROJECT VISUAL BIBLE: ${JSON.stringify(active.visualBible || { creatorBrief: active.visualContinuity || '', style: active.creativeDirection || 'cinematic' })}. SCENE VISUAL PROMPT: ${scene.visualPrompt || scene.visual || 'Match the narration with a clear cinematic visual.'}. Shot type: ${scene.shotType || 'cinematic medium-wide shot'}. Camera: ${scene.camera || 'stable cinematic camera'}. Lighting: ${scene.lighting || 'natural cinematic lighting'}. Continuity notes: ${scene.continuityNotes || ''}. Narration context: ${scene.narration || ''}. Treat the visual bible as fixed production canon: preserve the same recurring faces, age, hair, clothing, body proportions, locations, props, palette and lighting across all scenes. Depict this scene's narration precisely and leave uncluttered space for captions.`
         })
       });
       const data = await response.json().catch(() => ({}));
@@ -679,7 +679,7 @@
       const durationInput=document.createElement('input');durationInput.type='number';durationInput.min='2';durationInput.max='30';durationInput.step='1';durationInput.value=String(Math.max(2,Math.min(30,Number(scene.durationSeconds)||5)));
       durationInput.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,durationSeconds:Math.max(2,Math.min(30,Number(durationInput.value)||5))}:item)};updatePlan(copy)});
       durationWrap.append(durationInput);card.append(durationWrap);
-      [['time','Timing','text'],['visual','Visual direction','text'],['narration','Narration','textarea']].forEach(([key,label,type])=>{
+      [['time','Timing','text'],['visual','Visual direction','text'],['visualPrompt','AI visual prompt · edit for precise imagery','textarea'],['narration','Narration','textarea']].forEach(([key,label,type])=>{
         const wrap=document.createElement('label');wrap.textContent=label;
         const field=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')field.type='text';field.value=scene[key]||'';
         field.addEventListener('input',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,[key]:field.value}:item)};plan=copy;window.neovidaiPlan=copy;scheduleAutoSave(copy);});
