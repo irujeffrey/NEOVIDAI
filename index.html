@@ -204,6 +204,13 @@
             <div class="publishing-actions"><button class="secondary-button" id="downloadPublishPack" type="button" disabled>Download publishing package</button><span class="muted small" id="publishStatus">Generate or open a project to prepare its publishing details.</span></div>
             <div class="publishing-actions youtube-publishing-actions">
               <span class="muted small" id="youtubeChannelStatus">YouTube is not connected.</span>
+              <label>Publish timing
+                <select id="youtubePublishMode"><option value="now" selected>Publish immediately</option><option value="schedule">Schedule for later</option></select>
+              </label>
+              <label id="youtubeScheduleWrap" hidden>Publication date and time
+                <input id="youtubeScheduleAt" type="datetime-local">
+                <small class="muted small">Uses your device's local time. YouTube will publish the video automatically at this time.</small>
+              </label>
               <label>Visibility
                 <select id="youtubePrivacy"><option value="private" selected>Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
               </label>
