@@ -83,6 +83,37 @@ function buildCompactSceneImagePrompt(plan, scene) {
     .free-recording-row button:first-child{background:var(--orange);color:#17100e;border-color:var(--orange);font-weight:700}
     .free-recording-row audio{width:min(100%,360px);height:34px}
     .free-edit-studio button:disabled{opacity:.45;cursor:not-allowed}
+    @media(max-width:680px){
+      .free-edit-studio{padding:14px 12px}
+      .free-edit-actions{width:100%}
+      .free-edit-actions button{flex:1 1 auto;min-height:40px}
+      .free-scene-top{align-items:flex-start;flex-wrap:wrap}
+      .scene-edit-actions{flex-wrap:wrap}
+      .scene-edit-actions button{min-height:40px}
+      .audio-caption-row{grid-template-columns:1fr 1fr}
+      .audio-caption-row input:last-child{grid-column:1/-1}
+      .free-transition-row{grid-template-columns:minmax(0,1fr)}
+      .free-duration{flex-wrap:wrap}
+      .free-music-row,.free-narration-row{grid-template-columns:minmax(0,1fr);align-items:stretch}
+      .free-music-row button,.free-narration-row button{width:100%;min-height:42px}
+      .free-voice-row{align-items:stretch}
+      .free-voice-row label,.free-voice-row select{width:100%;max-width:none}
+      .free-voice-row button{flex:1 1 42%;min-height:42px}
+      .free-quality-row{align-items:stretch;gap:10px}
+      .free-quality-row label{flex:1 1 100%;justify-content:space-between}
+      .free-quality-row select{max-width:55%;min-width:0}
+      .free-recording-row button{min-height:42px}
+      .free-recording-row audio{width:100%}
+    }
+    @media(max-width:380px){
+      .free-edit-head{align-items:flex-start}
+      .free-edit-actions button{flex-basis:100%}
+      .free-scene{padding:10px}
+      .free-bible-grid{grid-template-columns:minmax(0,1fr)}
+      .free-template-grid{grid-template-columns:minmax(0,1fr)}
+      .audio-caption-row{grid-template-columns:minmax(0,1fr)}
+      .audio-caption-row input:last-child{grid-column:auto}
+    }
   `;
   document.head.append(style);
   const editor = document.createElement('section');
