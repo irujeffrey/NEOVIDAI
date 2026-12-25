@@ -1615,13 +1615,13 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: videoBitrate, audioBitsPerSecond: 96000 });
   const chunks = [];
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+  let recorderFailure = null;
   const finished = new Promise((resolve, reject) => {
     recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
-    let recorderFailure = null;
-  recorder.onerror = () => {
-    recorderFailure = new Error('The browser could not finish encoding this video. Try Standard quality or a shorter video.');
-    reject(recorderFailure);
-  };
+    recorder.onerror = () => {
+      recorderFailure = new Error('The browser could not finish encoding this video. Try Standard quality or a shorter video.');
+      reject(recorderFailure);
+    };
   });
   recorder.start(1000);
   let resourcesCleaned = false;
