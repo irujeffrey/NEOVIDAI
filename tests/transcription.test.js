@@ -135,3 +135,17 @@ test('uploaded audio captions are rendered from timestamps and invalidated when 
   assert.match(editor, /audioCaptions: null/);
   assert.match(editor, /Edit phrase text or timestamps/);
 });
+
+
+test('render audio starts only after scene media is ready', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const render = app.slice(app.indexOf('async function renderVisualDraft'));
+  const mediaReady = render.indexOf('const sceneMedia = await Promise.all');
+  const narrationStart = render.indexOf('voiceoverElement.play()');
+  const musicStart = render.indexOf('backgroundMusicElement.play()');
+  const firstScene = render.indexOf('for (let index = 0; index < scenes.length; index += 1)');
+  assert.ok(mediaReady >= 0 && narrationStart > mediaReady);
+  assert.ok(musicStart > mediaReady);
+  assert.ok(firstScene > narrationStart && firstScene > musicStart);
+  assert.match(render, /Start audio only after scene media has loaded/);
+});
