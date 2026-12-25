@@ -257,7 +257,20 @@
       const start = document.createElement('input'); start.type = 'number'; start.step = '0.01'; start.min = '0'; start.value = String(caption.start);
       const end = document.createElement('input'); end.type = 'number'; end.step = '0.01'; end.min = '0'; end.value = String(caption.end);
       const text = document.createElement('input'); text.type = 'text'; text.value = caption.text;
-      const save = () => { const current = getPlan(); const next = (current.audioCaptions || []).map((item, itemIndex) => itemIndex === index ? { start: Math.max(0, Number(start.value) || 0), end: Math.max(0, Number(end.value) || 0), text: text.value } : item); updatePlan({ ...current, audioCaptions: next }); };
+      const save = () => {
+        const current = getPlan();
+        const duration = Number(current.audioDurationSeconds) || 0;
+        const edited = { start: Number(start.value), end: Number(end.value), text: text.value.trim() };
+        if (!Number.isFinite(edited.start) || !Number.isFinite(edited.end) || edited.start < 0 || edited.end <= edited.start || (duration > 0 && edited.end > duration)) {
+          note.textContent = duration > 0
+            ? 'Invalid timing: end must be after start and both times must fit within the narration duration (' + duration.toFixed(2) + ' sec).'
+            : 'Invalid timing: enter non-negative start and end times, with end after start.';
+          return;
+        }
+        const next = (current.audioCaptions || []).map((item, itemIndex) => itemIndex === index ? edited : item)
+          .sort((left, right) => Number(left.start) - Number(right.start));
+        updatePlan({ ...current, audioCaptions: next });
+      };
       [start, end, text].forEach(input => input.addEventListener('change', save)); row.append(start, end, text); captionEditor.append(row);
     });
   }
