@@ -1547,9 +1547,9 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
         const absoluteElapsed = elapsedBeforeScene + elapsedSceneSeconds;
         const activeCaption = audioCaptions.length
           ? audioCaptions.find((segment) => absoluteElapsed >= Number(segment.start) * audioCaptionScale && absoluteElapsed < Number(segment.end) * audioCaptionScale)
-            || (absoluteElapsed >= Number(audioCaptions[audioCaptions.length - 1].start) * audioCaptionScale ? audioCaptions[audioCaptions.length - 1] : audioCaptions[0])
-          : captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end)
-            || captionSegments[captionSegments.length - 1];
+          : captionSegments.find((segment) => elapsedSceneSeconds >= segment.start && elapsedSceneSeconds < segment.end);
+        // Preserve silence: never force the first or last phrase into an unrelated timing gap.
+        if (activeCaption && typeof activeCaption.text === 'string' && activeCaption.text.trim()) {
         const captionStyle = ['clean', 'bold', 'minimal'].includes(plan.captionStyle) ? plan.captionStyle : 'clean';
         const captionSize = ['small', 'medium', 'large'].includes(plan.captionSize) ? plan.captionSize : 'medium';
         const captionScale = (captionStyle === 'bold' ? 0.035 : captionStyle === 'minimal' ? 0.024 : 0.029)
@@ -1576,6 +1576,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
         ctx.fillStyle = /^#[0-9a-f]{6}$/i.test(plan.captionColor || '') ? plan.captionColor : (captionStyle === 'bold' ? '#17100e' : '#ffffff');
         captionLines.forEach((line, lineIndex) => ctx.fillText(line, canvas.width / 2, boxY + captionFontSize * 0.4 + lineHeight * (lineIndex + 0.5)));
         ctx.restore();
+        }
       }
       const requestedTransition = ['cut', 'dissolve', 'fade', 'slide', 'random'].includes(scene.transition) ? scene.transition : 'cut';
       const transition = requestedTransition === 'random'
