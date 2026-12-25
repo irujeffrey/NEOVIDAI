@@ -35,10 +35,14 @@ module.exports = async function handler(req, res) {
     const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(process.env.CLOUDFLARE_ACCOUNT_ID)}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
-      body: JSON.stringify({ prompt: `${prompt.trim()} Composition aspect ratio ${['9:16', '16:9', '1:1'].includes(aspectRatio) ? aspectRatio : '9:16'}.` })
+      body: JSON.stringify({ prompt: `${prompt.trim().slice(0, 1850)} Composition aspect ratio ${['9:16', '16:9', '1:1'].includes(aspectRatio) ? aspectRatio : '9:16'}.` })
     });
     const data = await response.json();
-    if (!response.ok) return res.status(502).json({ error: data.errors?.[0]?.message || 'Cloudflare image generation failed.' });
+    if (!response.ok) {
+      const providerMessage = data.errors?.[0]?.message || 'Cloudflare image generation failed.';
+      if (/length of .prompt.|prompt.*2048|2048.*prompt/i.test(providerMessage)) return res.status(400).json({ error: 'The scene description exceeded Cloudflare’s 2,048-character limit. The prompt has been shortened; try generating this scene again.' });
+      return res.status(502).json({ error: providerMessage });
+    }
     const image = data.result?.image;
     if (!image) return res.status(502).json({ error: 'Cloudflare returned no image.' });
     return res.status(200).json({ dataUrl: `data:image/jpeg;base64,${image}` });
