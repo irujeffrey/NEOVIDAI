@@ -30,6 +30,51 @@ test('transcription requires an authenticated creator before contacting Cloudfla
   }
 });
 
+test('missing Cloudflare configuration names the requested service', async () => {
+  const handler = require('../api/generate-image');
+  const previousFetch = global.fetch;
+  const previous = {
+    url: process.env.SUPABASE_URL,
+    key: process.env.SUPABASE_ANON_KEY,
+    account: process.env.CLOUDFLARE_ACCOUNT_ID,
+    token: process.env.CLOUDFLARE_API_TOKEN
+  };
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'test-key';
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  let providerCalls = 0;
+  global.fetch = async (url) => {
+    if (url.includes('/auth/v1/user')) return new Response(JSON.stringify({ id: 'creator' }), { status: 200 });
+    providerCalls++;
+    throw new Error('Cloudflare must not be called when configuration is missing');
+  };
+  try {
+    const transcription = await invoke(handler, {
+      method: 'POST',
+      body: { action: 'transcribe', audioBase64: Buffer.from('audio').toString('base64') },
+      headers: { cookie: 'neovidai_access=test-token' }
+    });
+    assert.equal(transcription.statusCode, 503);
+    assert.match(transcription.body.error, /^Audio transcription is not configured\\./);
+
+    const image = await invoke(handler, {
+      method: 'POST',
+      body: { prompt: 'A cinematic landscape' },
+      headers: { cookie: 'neovidai_access=test-token' }
+    });
+    assert.equal(image.statusCode, 503);
+    assert.match(image.body.error, /^AI image generation is not configured\\./);
+    assert.equal(providerCalls, 0);
+  } finally {
+    global.fetch = previousFetch;
+    if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
+    if (previous.key === undefined) delete process.env.SUPABASE_ANON_KEY; else process.env.SUPABASE_ANON_KEY = previous.key;
+    if (previous.account === undefined) delete process.env.CLOUDFLARE_ACCOUNT_ID; else process.env.CLOUDFLARE_ACCOUNT_ID = previous.account;
+    if (previous.token === undefined) delete process.env.CLOUDFLARE_API_TOKEN; else process.env.CLOUDFLARE_API_TOKEN = previous.token;
+  }
+});
+
 test('transcription returns provider text and timestamps without rewriting it', async () => {
   const handler = require('../api/generate-image');
   const previousFetch = global.fetch;
