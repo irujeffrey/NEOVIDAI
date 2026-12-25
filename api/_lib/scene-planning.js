@@ -12,7 +12,7 @@ const SHOT_VARIATIONS = [
 ];
 
 function countScriptWords(script) {
-  return String(script || '').trim().split(/\\s+/).filter(Boolean).length;
+  return String(script || '').trim().split(/\s+/).filter(Boolean).length;
 }
 
 function scriptSceneCount(script) {
@@ -21,7 +21,7 @@ function scriptSceneCount(script) {
 }
 
 function splitNarration(script, sceneCount) {
-  const words = String(script || '').trim().split(/\\s+/).filter(Boolean);
+  const words = String(script || '').trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const count = Math.max(1, Math.min(words.length, Number(sceneCount) || 1));
   const chunks = [];
