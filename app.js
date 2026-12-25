@@ -211,7 +211,7 @@ async function serializeLocalMediaItem(item) {
     const response = await fetch(localUrl);
     if (!response.ok) throw new Error('A local visual could not be read for saving.');
     const blob = await response.blob();
-    if (!/^image\\//i.test(blob.type) && !/^video\\//i.test(blob.type)) return null;
+    if (!/^image\//i.test(blob.type) && !/^video\//i.test(blob.type)) return null;
     if (blob.size > 25 * 1024 * 1024) throw new Error('A local visual is larger than the 25 MB per-file storage limit.');
     return {
       type: typeof item.type === 'string' ? item.type.slice(0, 20) : (blob.type.startsWith('video/') ? 'video' : 'image'),
