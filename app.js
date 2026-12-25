@@ -943,6 +943,19 @@ document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventList
 [publishPlatform, publishTitle, publishDescription, publishHashtags, publishTags].forEach((field) => {
   field?.addEventListener('change', savePublishingMetadata);
 });
+
+generatePublishMetadataButton?.addEventListener('click', () => {
+  const active = window.neovidaiPlan || currentPlan;
+  if (!active) return;
+  const generated = generateVideoPublishingMetadata(active);
+  publishTitle.value = generated.title;
+  publishDescription.value = generated.description;
+  publishHashtags.value = generated.hashtags;
+  if (publishTags) publishTags.value = generated.tags;
+  savePublishingMetadata();
+  publishStatus.textContent = 'Title, description, hashtags and search tags generated from this video. Review and edit before publishing.';
+  showToast('Publishing details generated from your video.');
+});
 downloadPublishPack?.addEventListener('click', () => {
   if (!currentPlan) return;
   const metadata = getPublishingMetadata(window.neovidaiPlan || currentPlan);
