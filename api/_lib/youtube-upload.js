@@ -7,7 +7,7 @@ async function handleYouTubeUpload(req, res) {
     const auth = await getAccessToken(req, res);
     if (!auth.accessToken) return res.status(401).json({ error: 'Connect YouTube before publishing.' });
     if (auth.setCookie) appendCookies(res, auth.setCookie);
-    const { videoUrl, title, description = '', privacyStatus = 'private', tags = [], publishAt } = req.body || {};
+    const { videoUrl, title, description = '', privacyStatus = 'private', tags = [], publishAt, categoryId = '24', madeForKids = false } = req.body || {};
     if (typeof videoUrl !== 'string' || typeof title !== 'string' || !videoUrl || !title.trim()) {
       return res.status(400).json({ error: 'A saved video and title are required.' });
     }
@@ -43,13 +43,17 @@ async function handleYouTubeUpload(req, res) {
     if (video.length > MAX_VIDEO_BYTES) return res.status(413).json({ error: 'This video is too large for the current server upload workflow (128 MB maximum).' });
     if (video.length < 12 || video.toString('ascii', 4, 8) !== 'ftyp') return res.status(415).json({ error: 'The saved asset does not contain a valid MP4 file header.' });
 
+    const allowedCategories = new Set(['10','17','19','20','22','23','24','25','26','27','28']);
+    if (!allowedCategories.has(String(categoryId))) return res.status(400).json({ error: 'Choose a valid YouTube category.' });
+    if (typeof madeForKids !== 'boolean') return res.status(400).json({ error: 'Audience setting must be true or false.' });
     const metadata = {
       snippet: {
         title: title.trim().slice(0, 100),
+        categoryId: String(categoryId),
         description: String(description).slice(0, 5000),
         tags: Array.isArray(tags) ? tags.slice(0, 30).map((tag) => String(tag).replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 30)).filter(Boolean) : []
       },
-      status: { privacyStatus, ...(scheduledAt ? { publishAt: scheduledAt } : {}) }
+      status: { privacyStatus, selfDeclaredMadeForKids: madeForKids, ...(scheduledAt ? { publishAt: scheduledAt } : {}) }
     };
     const start = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
