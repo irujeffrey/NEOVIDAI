@@ -1396,14 +1396,22 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return lines;
 }
 
-function loadRenderImage(url) {
+function loadRenderImage(url, timeoutMs = 15000) {
   return new Promise((resolve) => {
     if (!url) return resolve(null);
     const image = new Image();
+    let settled = false;
+    const timeout = window.setTimeout(() => finish(null), Math.max(1, Number(timeoutMs) || 15000));
+    const finish = (media) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      resolve(media);
+    };
     image.crossOrigin = 'anonymous';
-    image.onload = () => resolve({ kind: 'image', source: image });
-    image.onerror = () => resolve(null);
-    image.src = url;
+    image.onload = () => finish({ kind: 'image', source: image });
+    image.onerror = () => finish(null);
+    try { image.src = url; } catch { finish(null); }
   });
 }
 
