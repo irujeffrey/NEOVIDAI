@@ -48,13 +48,24 @@ async function handleYouTubeUpload(req, res) {
     if (typeof madeForKids !== 'boolean') return res.status(400).json({ error: 'Audience setting must be true or false.' });
     if (typeof containsSyntheticMedia !== 'boolean') return res.status(400).json({ error: 'Synthetic media disclosure must be true or false.' });
     if (typeof language !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/.test(language)) return res.status(400).json({ error: 'Choose a valid video language.' });
+    const safeTags = [];
+    let tagCharacters = 0;
+    for (const rawTag of (Array.isArray(tags) ? tags : [])) {
+      if (safeTags.length >= 30) break;
+      const tag = String(rawTag).replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 30);
+      if (!tag) continue;
+      const cost = tag.length + (safeTags.length ? 1 : 0);
+      if (tagCharacters + cost > 500) break;
+      safeTags.push(tag);
+      tagCharacters += cost;
+    }
     const metadata = {
       snippet: {
         title: title.trim().slice(0, 100),
         categoryId: String(categoryId),
         defaultLanguage: language,
         description: String(description).slice(0, 5000),
-        tags: Array.isArray(tags) ? tags.slice(0, 30).map((tag) => String(tag).replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 30)).filter(Boolean) : []
+        tags: safeTags
       },
       status: { privacyStatus, selfDeclaredMadeForKids: madeForKids, containsSyntheticMedia, ...(scheduledAt ? { publishAt: scheduledAt } : {}) }
     };
