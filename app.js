@@ -1099,7 +1099,7 @@ async function loadMedia(query) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               aspectRatio,
-              prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${currentPlan.title}. Visual continuity brief: ${currentPlan.visualContinuity || 'Maintain a coherent visual style across the story.'}. Scene ${index + 1}: ${scene.visual}. Narration context: ${scene.narration}. Match the scene accurately, keep recurring characters and locations consistent with the continuity brief, use a clear cinematic composition, and leave uncluttered space for captions.`
+              prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${currentPlan.title}. PROJECT VISUAL BIBLE: ${JSON.stringify(currentPlan.visualBible || { creatorBrief: currentPlan.visualContinuity || '', style: currentPlan.creativeDirection || 'cinematic' })}. SCENE VISUAL PROMPT: ${scene.visualPrompt || scene.visual}. Shot type: ${scene.shotType || 'cinematic medium-wide shot'}. Camera: ${scene.camera || 'stable cinematic camera'}. Lighting: ${scene.lighting || 'natural cinematic lighting'}. Continuity notes: ${scene.continuityNotes || ''}. Narration context: ${scene.narration}. Treat the visual bible as fixed production canon: preserve the same recurring faces, age, hair, clothing, body proportions, locations, props, palette and lighting across all scenes. Depict this scene's narration precisely. Leave uncluttered space for captions.`
             })
           });
           const data = await response.json();
