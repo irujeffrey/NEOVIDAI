@@ -119,6 +119,8 @@ const publishTags = document.querySelector('#publishTags');
 const generatePublishMetadataButton = document.querySelector('#generatePublishMetadata');
 const youtubeCategory = document.querySelector('#youtubeCategory');
 const youtubeMadeForKids = document.querySelector('#youtubeMadeForKids');
+const youtubeSyntheticMedia = document.querySelector('#youtubeSyntheticMedia');
+const youtubeLanguage = document.querySelector('#youtubeLanguage');
 const youtubeUploadThumbnail = document.querySelector('#youtubeUploadThumbnail');
 const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
@@ -1473,7 +1475,9 @@ publishYoutubeButton?.addEventListener('click', async () => {
         description,
         tags,
         categoryId: youtubeCategory?.value || '24',
+        language: youtubeLanguage?.value || 'en',
         madeForKids: Boolean(youtubeMadeForKids?.checked),
+        containsSyntheticMedia: Boolean(youtubeSyntheticMedia?.checked),
         privacyStatus: isScheduled ? 'private' : youtubePrivacy.value,
         ...(isScheduled ? { publishAt: publishAt.toISOString() } : {})
       })
