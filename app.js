@@ -59,6 +59,17 @@ const planVoice = document.querySelector('#planVoice');
 const planMedia = document.querySelector('#planMedia');
 const sceneList = document.querySelector('#sceneList');
 const renderButton = document.querySelector('#renderButton');
+const renderProgressPanel = document.createElement('section');
+renderProgressPanel.id = 'renderProgressPanel';
+renderProgressPanel.setAttribute('role', 'status');
+renderProgressPanel.setAttribute('aria-live', 'polite');
+renderProgressPanel.hidden = true;
+renderProgressPanel.style.cssText = 'margin:10px 0;padding:12px;border:1px solid var(--line,#444);border-radius:10px;background:var(--panel,#17171c)';
+renderProgressPanel.innerHTML = '<strong id="renderProgressLabel">Preparing render…</strong><progress id="renderProgressBar" max="100" value="0" style="display:block;width:100%;height:12px;margin:9px 0;accent-color:var(--accent,#ff8b69)"></progress><span id="renderProgressDetail" style="font-size:12px;opacity:.8"></span>';
+renderButton?.insertAdjacentElement('afterend', renderProgressPanel);
+const renderProgressBar = renderProgressPanel.querySelector('#renderProgressBar');
+const renderProgressLabel = renderProgressPanel.querySelector('#renderProgressLabel');
+const renderProgressDetail = renderProgressPanel.querySelector('#renderProgressDetail');
 const cancelRenderButton = document.createElement('button');
 cancelRenderButton.type = 'button'; cancelRenderButton.className = 'secondary-button'; cancelRenderButton.textContent = 'Cancel render'; cancelRenderButton.hidden = true;
 renderButton?.insertAdjacentElement('afterend', cancelRenderButton);
@@ -1719,6 +1730,11 @@ renderButton.addEventListener('click', async () => {
   if (!currentPlan) return;
   renderCancelRequested = false;
   cancelRenderButton.hidden = false;
+  renderProgressPanel.hidden = false;
+  renderProgressBar.value = 0;
+  renderProgressLabel.textContent = 'Preparing your video…';
+  renderProgressDetail.textContent = 'Loading scene visuals and audio. Keep this page open while rendering.';
+  const renderStartedAt = Date.now();
   renderButton.disabled = true;
   renderButton.setAttribute('aria-busy', 'true');
   renderButton.textContent = '◌ Rendering draft…';
@@ -1729,9 +1745,21 @@ renderButton.addEventListener('click', async () => {
     const planToRender = currentPlan;
     clearRenderedDraft();
     const renderResult = await renderVisualDraft(planToRender, (progress, scene, totalScenes) => {
+      const percent = Math.max(0, Math.min(100, Math.round(progress * 100)));
+      renderProgressBar.value = percent;
       renderButton.textContent = progress >= 1
         ? '◌ Finalizing video file… please keep this page open'
-        : '◌ Rendering scene ' + scene + ' of ' + totalScenes + ' · ' + Math.round(progress * 100) + '%';
+        : '◌ Rendering scene ' + scene + ' of ' + totalScenes + ' · ' + percent + '%';
+      if (progress >= 1) {
+        renderProgressLabel.textContent = 'Finalizing video file… 100%';
+        renderProgressDetail.textContent = 'The video is being encoded and assembled. This last step can take a little longer on phones. Keep this page open.';
+      } else {
+        const elapsed = (Date.now() - renderStartedAt) / 1000;
+        const remaining = progress > 0 ? Math.max(0, Math.ceil(elapsed / progress * (1 - progress))) : 0;
+        const eta = remaining >= 60 ? Math.floor(remaining / 60) + 'm ' + (remaining % 60) + 's' : remaining + 's';
+        renderProgressLabel.textContent = 'Rendering video · ' + percent + '%';
+        renderProgressDetail.textContent = 'Scene ' + scene + ' of ' + totalScenes + ' · approximately ' + (progress > 0 ? eta : 'calculating…') + ' remaining.';
+      }
     });
     if (currentPlan !== planToRender) {
       renderButton.disabled = false;
@@ -1764,6 +1792,9 @@ renderButton.addEventListener('click', async () => {
     renderButton.disabled = false;
     renderButton.removeAttribute('aria-busy');
     renderButton.textContent = '↻ Render again';
+    renderProgressBar.value = 100;
+    renderProgressLabel.textContent = 'Video ready · 100%';
+    renderProgressDetail.textContent = 'Your video draft and thumbnail are ready to preview or download.';
     let renderMessage = 'Video draft and thumbnail are ready to download.';
     try { await setCurrentProjectStatus('rendered'); }
     catch (error) { renderMessage = 'Video rendered, but project status could not be updated: ' + error.message; }
@@ -1772,6 +1803,8 @@ renderButton.addEventListener('click', async () => {
   } catch (error) {
     try { await setCurrentProjectStatus('render_failed'); } catch {}
     try { await recordRenderHistory('failed', error.message); } catch {}
+    renderProgressLabel.textContent = 'Render stopped or failed';
+    renderProgressDetail.textContent = error.message + ' You can try again after checking your scene media and available device memory.';
     renderButton.disabled = false;
     renderButton.removeAttribute('aria-busy');
     renderButton.textContent = '▶ Render free video draft';
