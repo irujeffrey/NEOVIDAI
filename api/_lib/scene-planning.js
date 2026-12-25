@@ -60,7 +60,7 @@ function expandScriptScenes(script, sourceScenes, targetCount = scriptSceneCount
     return {
       ...template,
       time: 'Scene ' + (index + 1),
-      visual,
+      visual: visual + ' Specific moment: ' + beat.slice(0, 180),
       visualPrompt: prompt.slice(0, 1800),
       shotType,
       narration,
