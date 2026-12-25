@@ -51,7 +51,7 @@ function expandScriptScenes(script, sourceScenes, targetCount = scriptSceneCount
       ? template.visual.trim()
       : 'Cinematic visual matched to this narration beat';
     const prompt = [
-      basePrompt,
+      basePrompt.slice(0, 850),
       'Show ONLY this exact story beat: ' + beat + '.',
       'Use a distinct ' + shotType + ' composition for this scene.',
       'Preserve the project visual bible, exact recurring character identities, clothing, props and locations.'
