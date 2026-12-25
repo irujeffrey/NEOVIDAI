@@ -52,6 +52,9 @@ test('generate returns a structured demo plan when Gemini is not configured', as
     assert.equal(res.body.status, 'demo');
     assert.ok(res.body.scenes.length >= 5);
     assert.equal(typeof res.body.scenes[0].narration, 'string');
+    assert.ok(res.body.visualBible && Array.isArray(res.body.visualBible.continuityRules));
+    assert.equal(typeof res.body.scenes[0].visualPrompt, 'string');
+    assert.ok(res.body.scenes[0].visualPrompt.length > 20);
   } finally {
     if (previous === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = previous;
@@ -174,6 +177,8 @@ test('generate supports full-script input and preserves supplied wording in demo
     assert.equal(res.body.sourceMode, 'script');
     assert.equal(res.body.sourceScript, script);
     assert.equal(res.body.scenes.map((scene) => scene.narration).join(' '), script);
+    assert.ok(res.body.scenes.every((scene) => typeof scene.visualPrompt === 'string' && scene.visualPrompt.length > 20));
+    assert.ok(res.body.visualBible.continuityRules.length > 0);
   } finally {
     if (previous === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = previous;
