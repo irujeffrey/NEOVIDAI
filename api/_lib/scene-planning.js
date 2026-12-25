@@ -69,6 +69,13 @@ function expandScriptScenes(script, sourceScenes, targetCount = scriptSceneCount
   });
 }
 
+function hasCompleteSceneContent(scenes) {
+  return Array.isArray(scenes) && scenes.length >= 1 && scenes.length <= 40 &&
+    scenes.every((scene) => scene &&
+      typeof scene.visual === 'string' && scene.visual.trim().length > 0 &&
+      typeof scene.narration === 'string' && scene.narration.trim().length > 0);
+}
+
 function expandTopicScenes(sourceScenes, minimumCount = 1) {
   const templates = Array.isArray(sourceScenes) ? sourceScenes : [];
   const narration = templates.map((scene) => String(scene?.narration || '').trim()).filter(Boolean).join(' ');
@@ -77,4 +84,4 @@ function expandTopicScenes(sourceScenes, minimumCount = 1) {
   return expandScriptScenes(narration, templates, targetCount);
 }
 
-module.exports = { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes, expandTopicScenes };
+module.exports = { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes, expandTopicScenes, hasCompleteSceneContent };
