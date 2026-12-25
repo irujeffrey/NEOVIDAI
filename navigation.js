@@ -41,7 +41,7 @@
   function renderPage(routeKey) {
     const route = PAGE_ROUTES[routeKey] || PAGE_ROUTES.studio;
     pageViews.forEach((view) => {
-      view.hidden = view.dataset.pageView !== routeKey;
+      view.classList.toggle('is-active-page', view.dataset.pageView === routeKey);
     });
     navLinks.forEach((link) => {
       const isActive = link.getAttribute('href') === route.path;
