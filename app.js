@@ -1407,11 +1407,25 @@ function loadRenderImage(url) {
   });
 }
 
-function loadRenderMedia(item) {
+function loadRenderMedia(item, timeoutMs = 15000) {
   if (!item) return Promise.resolve(null);
   if (item.type !== 'video' || !item.url) return loadRenderImage(item.preview || item.url);
   return new Promise((resolve) => {
     const video = document.createElement('video');
+    let settled = false;
+    const timeout = window.setTimeout(() => usePreview(), Math.max(1, Number(timeoutMs) || 15000));
+    const finish = (media) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      resolve(media);
+    };
+    const usePreview = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      loadRenderImage(item.preview).then(resolve).catch(() => resolve(null));
+    };
     video.crossOrigin = 'anonymous';
     video.muted = true;
     video.loop = false;
@@ -1419,11 +1433,15 @@ function loadRenderMedia(item) {
     video.preload = 'auto';
     video.onloadeddata = () => {
       video.play().catch(() => {});
-      resolve({ kind: 'video', source: video });
+      finish({ kind: 'video', source: video });
     };
-    video.onerror = () => loadRenderImage(item.preview).then(resolve);
-    video.src = item.url;
-    video.load();
+    video.onerror = usePreview;
+    try {
+      video.src = item.url;
+      video.load();
+    } catch {
+      usePreview();
+    }
   });
 }
 
