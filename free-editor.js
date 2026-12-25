@@ -23,6 +23,7 @@
     .free-scene-media-preview{display:block;width:min(100%,260px);max-height:180px;object-fit:cover;margin-top:10px;border:1px solid var(--line);border-radius:7px;background:#101014}
     .audio-caption-editor{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:9px;background:#19191f}.audio-caption-editor h4{margin:0 0 6px;font-size:12px}.audio-caption-row{display:grid;grid-template-columns:90px 90px minmax(0,1fr);gap:7px;margin-top:8px}.audio-caption-row input{width:100%;padding:7px;border:1px solid #383740;border-radius:6px;background:#101014;color:var(--text);font:inherit;font-size:10px}.audio-caption-note{color:var(--muted);font-size:10px;line-height:1.5}
     .free-template-panel,.free-timeline{margin-top:18px;padding-top:15px;border-top:1px solid var(--line)}
+    .free-bible-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px;margin-top:10px}.free-bible-grid label{display:grid;gap:5px;color:var(--muted);font-size:10px}.free-bible-grid input,.free-bible-grid textarea{width:100%;padding:9px;border:1px solid #383740;border-radius:7px;background:#101014;color:var(--text);font:inherit;font-size:11px}.free-bible-grid textarea{resize:vertical;min-height:58px}
     .free-template-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-top:10px}
     .free-template{padding:12px;border:1px solid var(--line);border-radius:8px;background:#1b1b22;color:var(--text);text-align:left;cursor:pointer}
     .free-template strong{display:block;font-size:11px;margin-bottom:5px}.free-template span{display:block;color:var(--muted);font-size:10px;line-height:1.4}
@@ -73,6 +74,15 @@
   const timelineTotal = editor.querySelector('#freeTimelineTotal');
   const templateGrid = editor.querySelector('#freeTemplateGrid');
   const projectNameInput = editor.querySelector('#freeProjectName');
+  const visualBiblePanel = document.createElement('section');
+  visualBiblePanel.className = 'free-template-panel';
+  visualBiblePanel.innerHTML = '<strong>Project visual bible · continuity lock</strong><p class="free-edit-note">Keep recurring people, places, props and visual style consistent. These details are reused whenever you generate or regenerate an AI scene image.</p><div class="free-bible-grid"><label>Visual style<input id="freeBibleStyle" type="text" maxlength="240" placeholder="Photorealistic cinematic documentary"></label><label>Colour palette<input id="freeBiblePalette" type="text" maxlength="180" placeholder="Warm earth tones, muted highlights"></label><label>Recurring characters · one per line<textarea id="freeBibleCharacters" rows="3" maxlength="1800" placeholder="Describe each recurring character's fixed appearance and clothing"></textarea></label><label>Recurring locations · one per line<textarea id="freeBibleLocations" rows="3" maxlength="1800" placeholder="Describe recurring locations and their defining details"></textarea></label><label>Continuity rules · one per line<textarea id="freeBibleRules" rows="4" maxlength="2200" placeholder="Rules that must remain true in every scene"></textarea></label></div>';
+  editor.querySelector('.free-timeline').before(visualBiblePanel);
+  const bibleStyleInput = visualBiblePanel.querySelector('#freeBibleStyle');
+  const biblePaletteInput = visualBiblePanel.querySelector('#freeBiblePalette');
+  const bibleCharactersInput = visualBiblePanel.querySelector('#freeBibleCharacters');
+  const bibleLocationsInput = visualBiblePanel.querySelector('#freeBibleLocations');
+  const bibleRulesInput = visualBiblePanel.querySelector('#freeBibleRules');
   const musicVolumeInput = editor.querySelector('#freeMusicVolume');
   const musicVolumeValue = editor.querySelector('#freeMusicVolumeValue');
   const musicMuteButton = editor.querySelector('#freeMusicMute');
@@ -86,6 +96,22 @@
   const readSceneTemplates = () => { try { const value = JSON.parse(localStorage.getItem('neovidai-scene-templates') || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } };
   const refreshSceneTemplates = () => { sceneTemplateSelect.replaceChildren(new Option('Choose a saved scene template', '')); readSceneTemplates().forEach((item, index) => sceneTemplateSelect.add(new Option(item.name || 'Scene ' + (index + 1), String(index)))); };
   refreshSceneTemplates();
+  function saveVisualBible() {
+    const active = getPlan();
+    if (!active) return;
+    const lines = (value, maxItems, maxLength) => value.split('\n').map(item => item.trim().slice(0, maxLength)).filter(Boolean).slice(0, maxItems);
+    const visualBible = {
+      ...(active.visualBible || {}),
+      style: bibleStyleInput.value.trim().slice(0, 240),
+      palette: biblePaletteInput.value.trim().slice(0, 180),
+      characters: lines(bibleCharactersInput.value, 8, 220),
+      locations: lines(bibleLocationsInput.value, 8, 220),
+      continuityRules: lines(bibleRulesInput.value, 10, 220),
+      creatorBrief: active.visualContinuity || ''
+    };
+    updatePlan({ ...active, visualBible });
+  }
+  [bibleStyleInput, biblePaletteInput, bibleCharactersInput, bibleLocationsInput, bibleRulesInput].forEach(input => input.addEventListener('change', saveVisualBible));
   editor.querySelector('#freeSaveSceneTemplate').addEventListener('click', () => { const active = getPlan(); const scene = active?.scenes?.[selectedSceneIndex]; if (!scene) { sceneTemplateStatus.textContent = 'Select a scene first.'; return; } const items = readSceneTemplates(); items.unshift({ name: (scene.visual || 'Scene ' + (selectedSceneIndex + 1)).slice(0, 100), scene: { ...scene }, createdAt: new Date().toISOString() }); localStorage.setItem('neovidai-scene-templates', JSON.stringify(items.slice(0, 30))); refreshSceneTemplates(); sceneTemplateStatus.textContent = 'Scene template saved in this browser.'; });
   editor.querySelector('#freeApplySceneTemplate').addEventListener('click', () => { const item = readSceneTemplates()[Number(sceneTemplateSelect.value)]; const active = getPlan(); if (!item || !active?.scenes?.[selectedSceneIndex]) return; const scenes = active.scenes.map((scene, index) => index === selectedSceneIndex ? { ...item.scene, mediaIndex: scene.mediaIndex } : scene); updatePlan({ ...active, scenes }); sceneTemplateStatus.textContent = 'Scene template applied.'; });
   [['zoom-in', 'Zoom in'], ['zoom-out', 'Zoom out'], ['pan-up', 'Pan up'], ['pan-down', 'Pan down']].forEach(([value, label]) => motionStyleSelect.add(new Option(label, value)));
@@ -643,6 +669,12 @@
     if (!active || !Array.isArray(active.scenes)) return;
     renderMusicControls(active);
     projectNameInput.value = active.projectName || document.querySelector('#topic')?.value || active.title || '';
+    const bible = active.visualBible && typeof active.visualBible === 'object' ? active.visualBible : {};
+    bibleStyleInput.value = bible.style || active.creativeDirection || 'cinematic';
+    biblePaletteInput.value = bible.palette || '';
+    bibleCharactersInput.value = Array.isArray(bible.characters) ? bible.characters.join('\n') : '';
+    bibleLocationsInput.value = Array.isArray(bible.locations) ? bible.locations.join('\n') : '';
+    bibleRulesInput.value = Array.isArray(bible.continuityRules) ? bible.continuityRules.join('\n') : '';
     timelineTrack.replaceChildren();
     const totalSeconds = active.scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 5), 0);
     timelineTotal.textContent = active.scenes.length + ' scenes · ' + totalSeconds + ' seconds';
