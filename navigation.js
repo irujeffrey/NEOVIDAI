@@ -10,7 +10,7 @@
   });
 
   function resolvePageRoute(pathname, hash) {
-    const path = (pathname || '/').replace(/\\/+$/, '') || '/';
+    const path = (pathname || '/').replace(/\/+$/, '') || '/';
     const match = Object.keys(PAGE_ROUTES).find((key) => PAGE_ROUTES[key].path === path);
     if (match) return match;
     if (path === '/' && hash) {
