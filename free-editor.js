@@ -388,7 +388,7 @@ function buildCompactSceneImagePrompt(plan, scene) {
         const averagePerSegment = segment > 0 ? elapsedSeconds / segment : 0;
         const remainingSeconds = Math.max(0, Math.ceil((total - segment) * averagePerSegment));
         const eta = remainingSeconds < 60 ? remainingSeconds + ' sec' : Math.ceil(remainingSeconds / 60) + ' min';
-        transcriptionProgressLabel.textContent = 'Transcribing narration · ' + percent + '%';
+        transcriptionProgressLabel.textContent = 'Transcribing audio segment ' + segment + ' of ' + total + ' · ' + percent + '%';
         transcriptionProgressDetail.textContent = 'Completed ' + segment + ' of ' + total + ' segments · ' + (total - segment) + ' remaining · about ' + eta + ' left';
       });
       transcriptionProgress.value = 100; transcriptionProgressLabel.textContent = 'Transcription complete · 100%'; transcriptionProgressDetail.textContent = 'All audio segments have been transcribed. Your captions are ready to edit.';
