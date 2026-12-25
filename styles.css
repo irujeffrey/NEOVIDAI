@@ -205,3 +205,5 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .youtube-publishing-actions label{display:grid;gap:6px;min-width:min(100%,220px)}.youtube-publishing-actions input[type="datetime-local"]{max-width:100%;min-height:42px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#17171c);color:inherit}.youtube-publishing-actions label small{max-width:340px;line-height:1.4}
 
 .youtube-kids-option{display:flex!important;align-items:center;gap:9px;min-width:220px}.youtube-kids-option input{width:18px;height:18px;accent-color:var(--orange);flex:0 0 auto}.youtube-publishing-actions select{max-width:100%}
+
+#youtubeScheduleWrap[hidden]{display:none!important}
