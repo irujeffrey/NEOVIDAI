@@ -60,7 +60,7 @@ function expandScriptScenes(script, sourceScenes, targetCount = scriptSceneCount
     return {
       ...template,
       time: 'Scene ' + (index + 1),
-      visual,
+      visual: visual + ' Specific moment: ' + beat.slice(0, 180),
       visualPrompt: prompt.slice(0, 1800),
       shotType,
       narration,
@@ -69,4 +69,12 @@ function expandScriptScenes(script, sourceScenes, targetCount = scriptSceneCount
   });
 }
 
-module.exports = { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes };
+function expandTopicScenes(sourceScenes, minimumCount = 1) {
+  const templates = Array.isArray(sourceScenes) ? sourceScenes : [];
+  const narration = templates.map((scene) => String(scene?.narration || '').trim()).filter(Boolean).join(' ');
+  if (!narration) return templates;
+  const targetCount = Math.max(1, Math.min(40, Number(minimumCount) || 1), scriptSceneCount(narration));
+  return expandScriptScenes(narration, templates, targetCount);
+}
+
+module.exports = { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes, expandTopicScenes };
