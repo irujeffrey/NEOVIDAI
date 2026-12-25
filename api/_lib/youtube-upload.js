@@ -7,7 +7,7 @@ async function handleYouTubeUpload(req, res) {
     const auth = await getAccessToken(req, res);
     if (!auth.accessToken) return res.status(401).json({ error: 'Connect YouTube before publishing.' });
     if (auth.setCookie) appendCookies(res, auth.setCookie);
-    const { videoUrl, title, description = '', privacyStatus = 'private', tags = [] } = req.body || {};
+    const { videoUrl, title, description = '', privacyStatus = 'private', tags = [], publishAt } = req.body || {};
     if (typeof videoUrl !== 'string' || typeof title !== 'string' || !videoUrl || !title.trim()) {
       return res.status(400).json({ error: 'A saved video and title are required.' });
     }
@@ -18,6 +18,20 @@ async function handleYouTubeUpload(req, res) {
       return res.status(400).json({ error: 'Only an HTTPS Cloudinary MP4 video can be published from NEOVIDAI.' });
     }
     if (!['private', 'unlisted', 'public'].includes(privacyStatus)) return res.status(400).json({ error: 'Invalid YouTube visibility setting.' });
+    let scheduledAt = null;
+    if (publishAt !== undefined && publishAt !== null && publishAt !== '') {
+      if (typeof publishAt !== 'string' || !Number.isFinite(Date.parse(publishAt))) {
+        return res.status(400).json({ error: 'Choose a valid YouTube publication date and time.' });
+      }
+      scheduledAt = new Date(publishAt);
+      if (scheduledAt.getTime() <= Date.now() + 60_000) {
+        return res.status(400).json({ error: 'Choose a publication time at least one minute in the future.' });
+      }
+      if (privacyStatus !== 'private') {
+        return res.status(400).json({ error: 'YouTube scheduled videos must remain private until their scheduled publication time.' });
+      }
+      scheduledAt = scheduledAt.toISOString();
+    }
     const videoResponse = await fetch(source, { redirect: 'error' });
     if (!videoResponse.ok) return res.status(502).json({ error: 'NEOVIDAI could not retrieve the saved MP4.' });
     const contentType = videoResponse.headers.get('content-type') || '';
@@ -35,7 +49,7 @@ async function handleYouTubeUpload(req, res) {
         description: String(description).slice(0, 5000),
         tags: Array.isArray(tags) ? tags.slice(0, 30).map((tag) => String(tag).replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 30)).filter(Boolean) : []
       },
-      status: { privacyStatus }
+      status: { privacyStatus, ...(scheduledAt ? { publishAt: scheduledAt } : {}) }
     };
     const start = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
@@ -52,7 +66,7 @@ async function handleYouTubeUpload(req, res) {
     const uploaded = await fetch(uploadTarget, { method: 'PUT', headers: { Authorization: `Bearer ${auth.accessToken}`, 'Content-Type': 'video/mp4', 'Content-Length': String(video.length) }, body: video });
     const result = await uploaded.json().catch(() => ({}));
     if (!uploaded.ok) return res.status(502).json({ error: result.error?.message || 'YouTube rejected the video upload.' });
-    return res.status(200).json({ id: result.id, url: result.id ? `https://www.youtube.com/watch?v=${result.id}` : null, title: result.snippet?.title || title.trim().slice(0, 100) });
+    return res.status(200).json({ id: result.id, url: result.id ? `https://www.youtube.com/watch?v=${result.id}` : null, title: result.snippet?.title || title.trim().slice(0, 100), scheduledAt: result.status?.publishAt || scheduledAt || null });
   } catch (error) {
     return res.status(500).json({ error: error.message || 'YouTube upload failed.' });
   }
