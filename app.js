@@ -965,7 +965,7 @@ form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const mode = ['script', 'audio'].includes(inputMode?.value) ? inputMode.value : 'topic';
   let value = (mode === 'script' ? scriptInput?.value : topic.value).trim();
-  let audioTranscript = null;
+  let audioTranscript = mode === 'script' ? (window.neovidaiPendingAudioTranscript || null) : null;
   if (mode === 'audio') {
     const file = audioSource?.files?.[0];
     if (!file) { showToast('Choose an audio file first.'); audioSource?.focus(); return; }
@@ -1011,7 +1011,22 @@ form.addEventListener('submit', async (event) => {
       if (progressLabel) progressLabel.textContent = 'Transcription complete · 100%';
       if (progressDetail) progressDetail.textContent = 'All spoken words captured. Building your video plan…';
       value = audioTranscript.text.trim();
-      if (audioSourceStatus) audioSourceStatus.textContent = 'Audio transcript ready. Building the video plan…';
+      window.neovidaiPendingAudioTranscript = audioTranscript;
+      if (scriptInput) scriptInput.value = value;
+      if (inputMode) inputMode.value = 'script';
+      updateInputMode();
+      let reviewNote = document.querySelector('#audioTranscriptReviewNote');
+      if (!reviewNote && scriptInput) {
+        reviewNote = document.createElement('small');
+        reviewNote.id = 'audioTranscriptReviewNote';
+        reviewNote.className = 'form-note';
+        reviewNote.style.cssText = 'display:block;margin-top:8px;padding:10px;border-left:3px solid var(--accent,#ff8b69);background:var(--panel,#17171c);border-radius:6px';
+        scriptInput.after(reviewNote);
+      }
+      if (reviewNote) reviewNote.textContent = 'Review and correct the transcript above. When it is ready, click Generate video plan. Your original narration audio remains selected.';
+      if (audioSourceStatus) audioSourceStatus.textContent = 'Transcript ready for your review.';
+      showToast('Transcript ready. Review or edit the words, then generate your video plan.');
+      return;
     } catch (error) {
       if (progressLabel) progressLabel.textContent = 'Transcription failed · ' + Math.round(progressBar?.value || 0) + '%';
       if (progressDetail) progressDetail.textContent = 'You can retry with this audio file. ' + error.message;
@@ -1055,7 +1070,7 @@ form.addEventListener('submit', async (event) => {
       plan.sourceText = value;
       if (mode !== 'topic') plan.sourceScript = value;
       if (audioTranscript) {
-        plan.audioCaptions = audioTranscript.captions;
+        plan.audioCaptions = value.trim() === audioTranscript.text.trim() ? audioTranscript.captions : null;
         plan.audioDurationSeconds = audioTranscript.duration;
         plan.scenes = fitScenesToAudioDuration(plan.scenes, audioTranscript.duration);
         plan.duration = `${Math.round(audioTranscript.duration)} seconds · narration length`;
