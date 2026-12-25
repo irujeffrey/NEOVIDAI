@@ -1620,6 +1620,18 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     recorder.onerror = () => reject(new Error('The browser could not finish encoding this video. Try Standard quality or a shorter video.'));
   });
   recorder.start(1000);
+  const abortRender = async (message) => {
+    try { if (recorder.state !== 'inactive') recorder.stop(); } catch {}
+    await finished.catch(() => {});
+    ambientMusic.stop();
+    if (voiceoverElement) { voiceoverElement.pause(); voiceoverElement.removeAttribute('src'); voiceoverElement.load(); }
+    if (backgroundMusicElement) { backgroundMusicElement.pause(); backgroundMusicElement.removeAttribute('src'); backgroundMusicElement.load(); }
+    videoStream.getTracks().forEach(track => track.stop());
+    audioDestination.stream.getTracks().forEach(track => track.stop());
+    combinedStream.getTracks().forEach(track => track.stop());
+    await audioContext.close().catch(() => {});
+    throw new Error(message);
+  };
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((scene, index) => {
     const assignedIndex = Number.isInteger(scene.mediaIndex) ? scene.mediaIndex : -1;
@@ -1632,12 +1644,12 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   // aligned with the first rendered scene instead of losing audio during media loading.
   if (voiceoverElement) {
     const narrationReady = await waitForRenderAudio(voiceoverElement);
-    if (!narrationReady) throw new Error('Narration audio could not be loaded. Check the audio file or connection and try rendering again.');
+    if (!narrationReady) await abortRender('Narration audio could not be loaded. Check the audio file or connection and try rendering again.');
     voiceoverElement.currentTime = 0;
     try {
       await voiceoverElement.play();
     } catch {
-      throw new Error('Narration audio could not start. Check your browser audio permission and try rendering again.');
+      await abortRender('Narration audio could not start. Check your browser audio permission and try rendering again.');
     }
   }
   if (backgroundMusicElement) {
