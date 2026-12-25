@@ -682,13 +682,16 @@ function buildCompactSceneImagePrompt(plan, scene) {
       else note.textContent = 'Changes are active in this editor. Local saving is unavailable in this browser.';
     }).catch(error => { note.textContent = 'Changes are active, but saving failed: ' + error.message; });
   }
-  async function regenerateSceneVisual(index, button) {
+  const regeneratingSceneIndexes = new Set();
+  async function regenerateSceneVisual(index, button, statusNote) {
     const active = getPlan();
     const scene = active?.scenes?.[index];
-    if (!active || !scene) return;
+    if (!active || !scene || regeneratingSceneIndexes.has(index)) return;
     if (!window.confirm('Generate a new AI visual for this scene using Cloudflare Workers AI? Free quota limits apply. Continue only if you approve this provider usage.')) return;
+    regeneratingSceneIndexes.add(index);
     button.disabled = true;
     button.textContent = 'Generating…';
+    if (statusNote) statusNote.textContent = 'Generating a replacement for this scene. Your current visual is kept until the new one succeeds.';
     try {
       const aspectRatio = active.format === 'landscape' ? '16:9' : active.format === 'square' ? '1:1' : '9:16';
       const response = await fetch('/api/generate-image', {
@@ -702,16 +705,23 @@ function buildCompactSceneImagePrompt(plan, scene) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'AI scene visual generation failed.');
       if (!data.dataUrl || !data.dataUrl.startsWith('data:image/')) throw new Error('The image provider returned an invalid image.');
-      const media = Array.isArray(active.media) ? [...active.media] : [];
-      let mediaIndex = Number.isInteger(scene.mediaIndex) && scene.mediaIndex >= 0 ? scene.mediaIndex : index;
+      const latest = getPlan();
+      const latestScene = latest?.scenes?.[index];
+      if (!latest || !latestScene) throw new Error('This scene is no longer available. Your existing project was not changed.');
+      const media = Array.isArray(latest.media) ? [...latest.media] : [];
+      let mediaIndex = Number.isInteger(latestScene.mediaIndex) && latestScene.mediaIndex >= 0 ? latestScene.mediaIndex : index;
       if (mediaIndex >= media.length) mediaIndex = media.length;
       media[mediaIndex] = { type: 'image', preview: data.dataUrl, url: data.dataUrl, page: '#', author: 'Cloudflare FLUX', generated: true };
-      const scenes = active.scenes.map((item, sceneIndex) => sceneIndex === index ? { ...item, mediaIndex } : item);
-      updatePlan({ ...active, media, scenes });
+      const scenes = latest.scenes.map((item, sceneIndex) => sceneIndex === index ? { ...item, mediaIndex } : item);
+      updatePlan({ ...latest, media, scenes });
     } catch (error) {
-      editor.querySelector('#freeVoiceNote').textContent = 'Scene visual regeneration failed: ' + error.message;
+      const message = 'Scene ' + (index + 1) + ' visual failed: ' + error.message + ' Your previous visual is unchanged. Select Retry AI visual to try again.';
+      if (statusNote) statusNote.textContent = message;
+      editor.querySelector('#freeVoiceNote').textContent = message;
       button.disabled = false;
-      button.textContent = 'AI visual';
+      button.textContent = 'Retry AI visual';
+    } finally {
+      regeneratingSceneIndexes.delete(index);
     }
   }
   async function generateSceneVideoClip(index, button) {
@@ -800,9 +810,14 @@ function buildCompactSceneImagePrompt(plan, scene) {
       const regenerateButton = document.createElement('button');
       regenerateButton.type = 'button';
       regenerateButton.textContent = 'AI visual';
-      regenerateButton.title = 'Generate a new AI visual for this scene';
-      regenerateButton.addEventListener('click', () => regenerateSceneVisual(index, regenerateButton));
+      regenerateButton.title = 'Generate or retry an AI visual for this scene only';
+      const visualStatus = document.createElement('p');
+      visualStatus.className = 'free-edit-note';
+      visualStatus.setAttribute('role', 'status');
+      visualStatus.setAttribute('aria-live', 'polite');
+      regenerateButton.addEventListener('click', () => regenerateSceneVisual(index, regenerateButton, visualStatus));
       actions.append(regenerateButton);
+      card.append(visualStatus);
       const clipButton = document.createElement('button');
       clipButton.type = 'button'; clipButton.textContent = 'AI video clip'; clipButton.title = 'Request a provider-backed AI video clip for this scene';
       clipButton.addEventListener('click', () => generateSceneVideoClip(index, clipButton));
