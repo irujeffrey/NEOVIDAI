@@ -119,6 +119,9 @@ const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
 const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
 const youtubePrivacy = document.querySelector('#youtubePrivacy');
+const youtubePublishMode = document.querySelector('#youtubePublishMode');
+const youtubeScheduleWrap = document.querySelector('#youtubeScheduleWrap');
+const youtubeScheduleAt = document.querySelector('#youtubeScheduleAt');
 const publishYoutubeButton = document.querySelector('#publishYoutubeButton');
 const youtubeVideoLink = document.querySelector('#youtubeVideoLink');
 const publishingHistoryPanel = document.querySelector('#publishingHistoryPanel');
@@ -1377,16 +1380,43 @@ async function refreshYouTubeStatus() {
   }
 }
 
+function updateYouTubeScheduleControls() {
+  const scheduled = youtubePublishMode?.value === 'schedule';
+  if (youtubeScheduleWrap) youtubeScheduleWrap.hidden = !scheduled;
+  if (youtubeScheduleAt) {
+    youtubeScheduleAt.required = scheduled;
+    const minimum = new Date(Date.now() + 2 * 60_000);
+    const localMinimum = new Date(minimum.getTime() - minimum.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    youtubeScheduleAt.min = localMinimum;
+  }
+  if (youtubePrivacy) {
+    if (scheduled) youtubePrivacy.value = 'private';
+    youtubePrivacy.disabled = scheduled;
+  }
+  if (publishYoutubeButton) publishYoutubeButton.textContent = scheduled ? '◷ Schedule video on YouTube' : '↗ Publish rendered video to YouTube';
+}
+youtubePublishMode?.addEventListener('change', updateYouTubeScheduleControls);
+updateYouTubeScheduleControls();
+
 publishYoutubeButton?.addEventListener('click', async () => {
   const active = window.neovidaiPlan || currentPlan;
   if (!active?.mp4Url) {
     showToast('Render your video and save it to Cloudinary before publishing.');
     return;
   }
-  if (youtubePrivacy.value === 'public' && !window.confirm('This will publish the video publicly on your YouTube channel. Anyone may be able to view it. Continue?')) return;
+  const isScheduled = youtubePublishMode?.value === 'schedule';
+  let publishAt = null;
+  if (isScheduled) {
+    publishAt = youtubeScheduleAt?.value ? new Date(youtubeScheduleAt.value) : null;
+    if (!publishAt || !Number.isFinite(publishAt.getTime()) || publishAt.getTime() <= Date.now() + 60_000) {
+      showToast('Choose a publication time at least one minute in the future.');
+      return;
+    }
+    if (!window.confirm('Schedule this video to publish automatically on YouTube at ' + publishAt.toLocaleString() + '?')) return;
+  } else if (youtubePrivacy.value === 'public' && !window.confirm('This will publish the video publicly on your YouTube channel. Anyone may be able to view it. Continue?')) return;
   publishYoutubeButton.disabled = true;
-  publishYoutubeButton.textContent = 'Publishing…';
-  youtubeChannelStatus.textContent = 'Uploading your video to YouTube. Keep this page open.';
+  publishYoutubeButton.textContent = isScheduled ? 'Scheduling…' : 'Publishing…';
+  youtubeChannelStatus.textContent = isScheduled ? 'Uploading and scheduling your video on YouTube. Keep this page open.' : 'Uploading your video to YouTube. Keep this page open.';
   try {
     const tags = publishHashtags.value.trim().split(/\s+/).map((tag) => tag.replace(/^#/, '')).filter(Boolean).slice(0, 30);
     const response = await fetch('/api/youtube/status', {
@@ -1397,29 +1427,42 @@ publishYoutubeButton?.addEventListener('click', async () => {
         title: publishTitle.value.trim() || active.title || 'NEOVIDAI video',
         description: publishDescription.value.trim(),
         tags,
-        privacyStatus: youtubePrivacy.value
+        privacyStatus: isScheduled ? 'private' : youtubePrivacy.value,
+        ...(isScheduled ? { publishAt: publishAt.toISOString() } : {})
       })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
-    const publishEntry = { platform: 'YouTube', title: publishTitle.value.trim() || active.title || 'NEOVIDAI video', videoId: data.id || '', url: data.url || '', visibility: youtubePrivacy.value, at: new Date().toISOString() };
+    const publishEntry = {
+      platform: 'YouTube',
+      title: publishTitle.value.trim() || active.title || 'NEOVIDAI video',
+      videoId: data.id || '',
+      url: data.url || '',
+      visibility: isScheduled ? 'scheduled' : youtubePrivacy.value,
+      scheduledAt: data.scheduledAt || null,
+      at: new Date().toISOString()
+    };
     currentPlan = { ...active, youtubeUrl: data.url, youtubeVideoId: data.id, publishingHistory: [publishEntry, ...(Array.isArray(active.publishingHistory) ? active.publishingHistory : [])].slice(0, 12) };
     window.neovidaiPlan = currentPlan;
     renderPublishingHistory(currentPlan);
     if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
-    try { await setCurrentProjectStatus('published'); }
-    catch (statusError) { youtubeChannelStatus.textContent = 'Published, but project status could not be updated: ' + statusError.message; }
+    if (!isScheduled) {
+      try { await setCurrentProjectStatus('published'); }
+      catch (statusError) { youtubeChannelStatus.textContent = 'Published, but project status could not be updated: ' + statusError.message; }
+    }
     if (youtubeVideoLink) {
       youtubeVideoLink.href = data.url || '';
       youtubeVideoLink.hidden = !data.url;
+      youtubeVideoLink.textContent = isScheduled ? 'Open scheduled YouTube video' : 'Open published YouTube video';
     }
-    youtubeChannelStatus.textContent = 'Published: ' + (data.title || currentPlan.title);
-    showToast('Your video has been published to YouTube.');
+    const scheduledLabel = data.scheduledAt ? new Date(data.scheduledAt).toLocaleString() : publishAt?.toLocaleString();
+    youtubeChannelStatus.textContent = isScheduled ? 'Scheduled for ' + scheduledLabel : 'Published: ' + (data.title || currentPlan.title);
+    showToast(isScheduled ? 'Your video has been scheduled on YouTube.' : 'Your video has been published to YouTube.');
   } catch (error) {
     youtubeChannelStatus.textContent = error.message;
     showToast(error.message);
   } finally {
-    publishYoutubeButton.textContent = '↗ Publish rendered video to YouTube';
+    publishYoutubeButton.textContent = youtubePublishMode?.value === 'schedule' ? '◷ Schedule video on YouTube' : '↗ Publish rendered video to YouTube';
     publishYoutubeButton.disabled = !youtubeConnected || !(currentPlan?.mp4Url);
   }
 });
