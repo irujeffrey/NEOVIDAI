@@ -1452,21 +1452,29 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   }
   const canvas = document.createElement('canvas');
   const highQuality = plan.renderQuality === 'high';
+  const mobileRender = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches
+    || (Number(navigator.deviceMemory) > 0 && Number(navigator.deviceMemory) <= 4);
   const dimensions = format.value === 'landscape'
-    ? (highQuality ? [1920, 1080] : [1280, 720])
+    ? (mobileRender ? (highQuality ? [960, 540] : [854, 480]) : (highQuality ? [1920, 1080] : [1280, 720]))
     : format.value === 'square'
-      ? (highQuality ? [1080, 1080] : [720, 720])
-      : (highQuality ? [1080, 1920] : [720, 1280]);
+      ? (mobileRender ? (highQuality ? [720, 720] : [540, 540]) : (highQuality ? [1080, 1080] : [720, 720]))
+      : (mobileRender ? (highQuality ? [720, 1280] : [540, 960]) : (highQuality ? [1080, 1920] : [720, 1280]));
   [canvas.width, canvas.height] = dimensions;
-  const ctx = canvas.getContext('2d');
-  const videoStream = canvas.captureStream(30);
+  const ctx = canvas.getContext('2d', { alpha: false });
+  if (!ctx) throw new Error('Your browser could not create the video render canvas. Close other tabs and try again.');
+  const frameRate = mobileRender ? 24 : 30;
+  const videoStream = canvas.captureStream(frameRate);
   const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()]);
   const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm';
-  const recorder = new MediaRecorder(combinedStream, { mimeType });
+  const videoBitrate = mobileRender ? (highQuality ? 2800000 : 1600000) : (highQuality ? 6500000 : 3500000);
+  const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: videoBitrate, audioBitsPerSecond: 96000 });
   const chunks = [];
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-  const finished = new Promise((resolve) => { recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' })); });
-  recorder.start();
+  const finished = new Promise((resolve, reject) => {
+    recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
+    recorder.onerror = () => reject(new Error('The browser could not finish encoding this video. Try Standard quality or a shorter video.'));
+  });
+  recorder.start(1000);
   if (voiceoverElement) {
     voiceoverElement.currentTime = 0;
     voiceoverElement.play().catch(() => {});
@@ -1640,9 +1648,12 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   const result = await finished;
   const thumbnail = thumbnailPromise ? await thumbnailPromise : null;
   ambientMusic.stop();
-  if (voiceoverElement) voiceoverElement.pause();
-  if (backgroundMusicElement) backgroundMusicElement.pause();
-  audioContext.close();
+  if (voiceoverElement) { voiceoverElement.pause(); voiceoverElement.removeAttribute('src'); voiceoverElement.load(); }
+  if (backgroundMusicElement) { backgroundMusicElement.pause(); backgroundMusicElement.removeAttribute('src'); backgroundMusicElement.load(); }
+  videoStream.getTracks().forEach(track => track.stop());
+  audioDestination.stream.getTracks().forEach(track => track.stop());
+  combinedStream.getTracks().forEach(track => track.stop());
+  await audioContext.close().catch(() => {});
   return { video: result, thumbnail };
 }
 
@@ -1660,7 +1671,9 @@ renderButton.addEventListener('click', async () => {
     const planToRender = currentPlan;
     clearRenderedDraft();
     const renderResult = await renderVisualDraft(planToRender, (progress, scene, totalScenes) => {
-      renderButton.textContent = '◌ Rendering scene ' + scene + ' of ' + totalScenes + ' · ' + Math.round(progress * 100) + '%';
+      renderButton.textContent = progress >= 1
+        ? '◌ Finalizing video file… please keep this page open'
+        : '◌ Rendering scene ' + scene + ' of ' + totalScenes + ' · ' + Math.round(progress * 100) + '%';
     });
     if (currentPlan !== planToRender) {
       renderButton.disabled = false;
