@@ -69,4 +69,12 @@ function expandScriptScenes(script, sourceScenes, targetCount = scriptSceneCount
   });
 }
 
-module.exports = { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes };
+function expandTopicScenes(sourceScenes, minimumCount = 1) {
+  const templates = Array.isArray(sourceScenes) ? sourceScenes : [];
+  const narration = templates.map((scene) => String(scene?.narration || '').trim()).filter(Boolean).join(' ');
+  if (!narration) return templates;
+  const targetCount = Math.max(1, Math.min(40, Number(minimumCount) || 1), scriptSceneCount(narration));
+  return expandScriptScenes(narration, templates, targetCount);
+}
+
+module.exports = { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes, expandTopicScenes };
