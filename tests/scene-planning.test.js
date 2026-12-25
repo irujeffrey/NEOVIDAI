@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes } = require('../api/_lib/scene-planning');
+const { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes, expandTopicScenes } = require('../api/_lib/scene-planning');
 
 test('a one-minute narration receives roughly twelve visual scenes', () => {
   const script = Array.from({ length: 138 }, (_, index) => 'word' + index).join(' ');
