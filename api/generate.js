@@ -1,5 +1,5 @@
 const { normalizeVisualBible, normalizeSceneVisuals } = require('./_lib/visual-continuity');
-const { scriptSceneCount, expandScriptScenes } = require('./_lib/scene-planning');
+const { scriptSceneCount, expandScriptScenes, expandTopicScenes } = require('./_lib/scene-planning');
 
 function topicSceneCount(topic) {
   return Math.max(5, Math.min(10, 4 + Math.ceil(topic.length / 90)));
@@ -125,7 +125,7 @@ module.exports = async function handler(req, res) {
     const visualBible = normalizeVisualBible(plan.visualBible, visualContinuity, creativeDirection);
     const plannedScenes = mode === 'script'
       ? expandScriptScenes(trimmed, plan.scenes, targetScenes)
-      : plan.scenes;
+      : expandTopicScenes(plan.scenes, targetScenes);
     const scenes = normalizeSceneVisuals(plannedScenes, visualBible);
     return res.status(200).json({
       ...plan,
