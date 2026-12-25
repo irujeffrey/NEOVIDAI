@@ -1,4 +1,29 @@
 (() => {
+function buildCompactSceneImagePrompt(plan, scene) {
+  const text = (value, limit) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit);
+  const list = (value, limit) => Array.isArray(value) ? value.map(item => text(item, 130)).filter(Boolean).slice(0, limit).join('; ') : '';
+  const bible = plan.visualBible && typeof plan.visualBible === 'object' ? plan.visualBible : {};
+  const sections = [
+    'Photorealistic cinematic scene image. No text, captions, logos or watermark.',
+    'Story: ' + text(plan.title, 100),
+    'Style: ' + text(bible.style || plan.creativeDirection || 'cinematic', 100),
+    'Palette: ' + text(bible.palette, 90),
+    'Recurring characters: ' + list(bible.characters, 3),
+    'Locations: ' + list(bible.locations, 2),
+    'Continuity: ' + list(bible.continuityRules, 3),
+    'Scene: ' + text(scene.visualPrompt || scene.visual, 430),
+    'Shot: ' + text(scene.shotType || 'cinematic medium-wide shot', 70),
+    'Camera: ' + text(scene.camera || 'stable cinematic camera', 70),
+    'Lighting: ' + text(scene.lighting || 'natural cinematic lighting', 70),
+    'Scene continuity: ' + text(scene.continuityNotes, 120),
+    'Narration: ' + text(scene.narration, 180),
+    'Match the same recurring faces, clothing, locations and props across scenes. Compose with clear subject focus and caption-safe space.'
+  ];
+  let prompt = sections.filter(section => !section.endsWith(': ')).join('. ');
+  if (prompt.length > 1850) prompt = prompt.slice(0, 1850);
+  return prompt;
+}
+
   const panel = document.querySelector('#planPanel');
   if (!panel) return;
   const style = document.createElement('style');
@@ -643,7 +668,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           aspectRatio,
-          prompt: `Create a cinematic, photorealistic background image for a video scene. No text, captions, watermarks or logos. Story topic: ${active.title || 'video project'}. PROJECT VISUAL BIBLE: ${JSON.stringify(active.visualBible || { creatorBrief: active.visualContinuity || '', style: active.creativeDirection || 'cinematic' })}. SCENE VISUAL PROMPT: ${scene.visualPrompt || scene.visual || 'Match the narration with a clear cinematic visual.'}. Shot type: ${scene.shotType || 'cinematic medium-wide shot'}. Camera: ${scene.camera || 'stable cinematic camera'}. Lighting: ${scene.lighting || 'natural cinematic lighting'}. Continuity notes: ${scene.continuityNotes || ''}. Narration context: ${scene.narration || ''}. Treat the visual bible as fixed production canon: preserve the same recurring faces, age, hair, clothing, body proportions, locations, props, palette and lighting across all scenes. Depict this scene's narration precisely and leave uncluttered space for captions.`
+          prompt: buildCompactSceneImagePrompt(active, scene)
         })
       });
       const data = await response.json().catch(() => ({}));
