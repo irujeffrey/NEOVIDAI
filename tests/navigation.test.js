@@ -7,6 +7,7 @@ const { PAGE_ROUTES, resolvePageRoute } = require('../navigation');
 test('every workspace page has its own stable route', () => {
   for (const [key, route] of Object.entries(PAGE_ROUTES)) {
     assert.equal(resolvePageRoute(route.path), key);
+    assert.equal(resolvePageRoute(route.path + '/'), key);
     assert.ok(route.title);
     assert.ok(route.eyebrow);
   }
