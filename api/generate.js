@@ -1,4 +1,5 @@
 const { normalizeVisualBible, normalizeSceneVisuals } = require('./_lib/visual-continuity');
+const { scriptSceneCount, expandScriptScenes } = require('./_lib/scene-planning');
 
 function topicSceneCount(topic) {
   return Math.max(5, Math.min(10, 4 + Math.ceil(topic.length / 90)));
@@ -43,27 +44,8 @@ function topicDemoPlan(topic, format, voice, mediaSource, detailLevel, creativeD
 }
 
 function scriptDemoPlan(script, format, voice, mediaSource, detailLevel, creativeDirection, visualContinuity) {
-  const sceneCount = Math.max(1, Math.min(40, Math.max(Math.ceil(script.length / 260), depthSceneCount(script, detailLevel))));
-  const targetChunkLength = Math.ceil(script.length / sceneCount);
-  const words = script.trim().split(/\s+/);
-  const chunks = [];
-  let currentChunk = '';
-  for (const word of words) {
-    const nextChunk = currentChunk ? currentChunk + ' ' + word : word;
-    if (currentChunk && nextChunk.length > targetChunkLength && chunks.length < sceneCount - 1) {
-      chunks.push(currentChunk);
-      currentChunk = word;
-    } else {
-      currentChunk = nextChunk;
-    }
-  }
-  if (currentChunk) chunks.push(currentChunk);
-  const scenes = chunks.map((narration, index) => ({
-    time: `Scene ${index + 1}`,
-    visual: 'Supporting visual matched to this section of the script',
-    narration,
-    durationSeconds: 5
-  }));
+  const sceneCount = scriptSceneCount(script);
+  const scenes = expandScriptScenes(script, [], sceneCount);
   const visualBible = normalizeVisualBible(null, visualContinuity, creativeDirection);
   return {
     title: 'Script-based video',
@@ -118,11 +100,11 @@ module.exports = async function handler(req, res) {
   try {
     const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     const targetScenes = mode === 'script'
-      ? Math.max(1, Math.min(40, Math.ceil(trimmed.length / 260)))
+      ? scriptSceneCount(trimmed)
       : depthSceneCount(trimmed, detailLevel);
     const duration = depthDuration(detailLevel);
     const prompt = mode === 'script'
-      ? `Turn the following creator-supplied script into a video plan with exactly ${targetScenes} scenes. Preserve every part of the script: do not summarize, omit, reorder, or invent narration. Split the original wording across scenes as needed; the combined scene narration must contain the complete script. Use a ${creativeDirection} creative direction consistently in the visual directions, pacing and transitions. Visual continuity brief: ${visualContinuity.trim() || 'Keep recurring characters, locations and visual style consistent across scenes.'}. First create a compact visualBible describing recurring characters with fixed face, age, hair, clothing and proportions; recurring locations; colour palette; lighting; and explicit continuityRules. Then create a distinct visualPrompt for every scene that depicts its narration precisely and repeats relevant locked character/location descriptors verbatim. Include shotType, camera, lighting and continuityNotes for each scene. Captions must follow the spoken words. SCRIPT:\n---\n${trimmed}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","creativeDirection":"string","visualContinuity":"string","visualBible":{"style":"string","palette":"string","characters":["string"],"locations":["string"],"continuityRules":["string"]},"scenes":[{"time":"string","visual":"string","visualPrompt":"string","shotType":"string","camera":"string","lighting":"string","continuityNotes":"string","narration":"string","durationSeconds":5}],"captions":["string"]}.`
+      ? `Turn the following creator-supplied script into a video plan with exactly ${targetScenes} distinct visual scenes (approximately 4–6 seconds per scene for short scripts). This count is based on roughly 12 spoken words per visual beat, not character count. Preserve every part of the script: do not summarize, omit, reorder, or invent narration. Split the original wording across scenes as needed; the combined scene narration must contain the complete script. Every scene must have a different visual moment and a distinct shot composition; never combine several beats into only 2–4 scenes. Use a ${creativeDirection} creative direction consistently in the visual directions, pacing and transitions. Visual continuity brief: ${visualContinuity.trim() || 'Keep recurring characters, locations and visual style consistent across scenes.'}. First create a compact visualBible describing recurring characters with fixed face, age, hair, clothing and proportions; recurring locations; colour palette; lighting; and explicit continuityRules. Then create a distinct visualPrompt for every scene that depicts its narration precisely and repeats relevant locked character/location descriptors verbatim. Include shotType, camera, lighting and continuityNotes for each scene. Captions must follow the spoken words. SCRIPT:\n---\n${trimmed}\n---\nReturn valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","creativeDirection":"string","visualContinuity":"string","visualBible":{"style":"string","palette":"string","characters":["string"],"locations":["string"],"continuityRules":["string"]},"scenes":[{"time":"string","visual":"string","visualPrompt":"string","shotType":"string","camera":"string","lighting":"string","continuityNotes":"string","narration":"string","durationSeconds":5}],"captions":["string"]}.`
       : `Create a comprehensive video plan for this topic: ${trimmed}. Detail level: ${detailLevel}. Target duration: ${duration}. Use exactly ${targetScenes} scenes; do not force the topic into four scenes. Use a ${creativeDirection} creative direction consistently in the visual directions, pacing and transitions. Visual continuity brief: ${visualContinuity.trim() || 'Keep recurring characters, locations and visual style consistent across scenes.'}. First define a visualBible with fixed recurring character appearance, locations, colour palette, lighting and continuityRules. For each scene, write a distinct visualPrompt that accurately depicts its narration and repeats the relevant locked character/location descriptors verbatim. Include shotType, camera, lighting and continuityNotes. Cover context, important details, examples, misconceptions, practical takeaways and conclusion as appropriate. Do not invent unsupported claims. Return valid JSON only with this exact shape: {"title":"string","hook":"string","duration":"string","voice":"string","format":"string","mediaSource":"string","creativeDirection":"string","visualContinuity":"string","visualBible":{"style":"string","palette":"string","characters":["string"],"locations":["string"],"continuityRules":["string"]},"scenes":[{"time":"string","visual":"string","visualPrompt":"string","shotType":"string","camera":"string","lighting":"string","continuityNotes":"string","narration":"string","durationSeconds":5}],"captions":["string"]}.`;
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
       method: 'POST',
@@ -141,7 +123,10 @@ module.exports = async function handler(req, res) {
       return res.status(502).json({ error: 'Gemini returned a video plan in an unexpected format. Please try again.' });
     }
     const visualBible = normalizeVisualBible(plan.visualBible, visualContinuity, creativeDirection);
-    const scenes = normalizeSceneVisuals(plan.scenes, visualBible);
+    const plannedScenes = mode === 'script'
+      ? expandScriptScenes(trimmed, plan.scenes, targetScenes)
+      : plan.scenes;
+    const scenes = normalizeSceneVisuals(plannedScenes, visualBible);
     return res.status(200).json({
       ...plan,
       visualBible,
