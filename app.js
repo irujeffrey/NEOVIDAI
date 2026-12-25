@@ -1177,14 +1177,28 @@ async function loadMedia(query) {
   mediaGrid.replaceChildren();
   const loading = document.createElement('span');
   loading.className = 'media-loading';
+  const visualProgress = document.createElement('section');
+  visualProgress.id = 'sceneVisualProgress';
+  visualProgress.setAttribute('role', 'status');
+  visualProgress.setAttribute('aria-live', 'polite');
+  visualProgress.style.cssText = 'width:100%;margin:8px 0;padding:10px;border:1px solid var(--line,#444);border-radius:9px;background:var(--panel,#17171c)';
+  visualProgress.innerHTML = '<strong class="scene-visual-progress-label">Preparing scene visuals…</strong><progress max="100" value="0" style="display:block;width:100%;height:10px;margin:8px 0;accent-color:var(--accent,#ff8b69)"></progress><small class="scene-visual-progress-detail"></small>';
+  const visualProgressBar = visualProgress.querySelector('progress');
+  const visualProgressLabel = visualProgress.querySelector('.scene-visual-progress-label');
+  const visualProgressDetail = visualProgress.querySelector('.scene-visual-progress-detail');
   loading.textContent = mediaSource.value.startsWith('AI-generated') ? 'Generating scene visuals…' : 'Finding visuals…';
   mediaGrid.append(loading);
+  if (mediaSource.value.startsWith('AI-generated')) mediaGrid.append(visualProgress);
   try {
     let items = [];
     if (mediaSource.value.startsWith('AI-generated')) {
       mediaNote.textContent = 'Creating custom scene images with Cloudflare FLUX. This may take a little while.';
       const aspectRatio = format.value === 'landscape' ? '16:9' : format.value === 'square' ? '1:1' : '9:16';
       const failures = [];
+      const sceneTotal = (currentPlan.scenes || []).length;
+      let attempted = 0;
+      visualProgressLabel.textContent = 'Generating AI scene visuals · 0%';
+      visualProgressDetail.textContent = '0 of ' + sceneTotal + ' scenes processed. Each scene is generated separately.';
       for (const [index, scene] of (currentPlan.scenes || []).entries()) {
         if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
         try {
@@ -1200,9 +1214,15 @@ async function loadMedia(query) {
           if (!response.ok) throw new Error(data.error || 'Cloudflare image generation failed.');
           if (!data.dataUrl || !data.dataUrl.startsWith('data:image/')) throw new Error('The image provider returned an invalid image.');
           items.push({ type: 'image', preview: data.dataUrl, url: data.dataUrl, page: '#', author: 'Cloudflare FLUX', generated: true });
-          mediaNote.textContent = `Generating scene visuals… ${items.length}/${currentPlan.scenes.length} complete.`;
         } catch (error) {
-          failures.push(error.message || 'A scene image failed.');
+          failures.push('Scene ' + (index + 1) + ': ' + (error.message || 'image generation failed.'));
+        } finally {
+          attempted = index + 1;
+          const percent = sceneTotal ? Math.round(attempted / sceneTotal * 100) : 100;
+          visualProgressBar.value = percent;
+          visualProgressLabel.textContent = 'Generating AI scene visuals · ' + percent + '%';
+          visualProgressDetail.textContent = attempted + ' of ' + sceneTotal + ' scenes processed · ' + items.length + ' ready · ' + failures.length + ' failed.';
+          mediaNote.textContent = 'Generating scene visuals… ' + attempted + '/' + sceneTotal + ' processed (' + percent + '%).';
         }
       }
       if (requestId !== mediaRequestId || currentPlan?.id !== planId) return;
@@ -1213,6 +1233,9 @@ async function loadMedia(query) {
       if (window.neovidaiSaveCurrentPlan) {
         window.neovidaiPendingMediaSave = Promise.resolve(window.neovidaiSaveCurrentPlan(currentPlan)).catch(() => false);
       }
+      visualProgressBar.value = 100;
+      visualProgressLabel.textContent = failures.length ? 'Scene visual generation finished · ' + items.length + '/' + sceneTotal + ' ready' : 'All scene visuals ready · 100%';
+      visualProgressDetail.textContent = failures.length ? failures.join(' | ') : 'Every scene has a generated visual. You can review or regenerate individual scenes in the Scene Editor.';
       mediaNote.textContent = failures.length
         ? `AI visuals ready for ${items.length}/${currentPlan.scenes.length} scenes. ${failures.length} scene(s) will use the editor fallback.`
         : 'AI-generated FLUX visuals are ready and assigned automatically across your scenes.';
