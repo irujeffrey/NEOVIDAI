@@ -198,8 +198,12 @@
             <label for="publishDescription">Description / caption
               <textarea id="publishDescription" rows="4" maxlength="5000" placeholder="Write the description or caption for your video..."></textarea>
             </label>
+            <div class="publishing-actions"><button class="secondary-button" id="generatePublishMetadata" type="button" disabled>✦ Generate details from this video</button><span class="muted small">Uses this video's script, scenes and topic.</span></div>
             <label for="publishHashtags">Hashtags
-              <input id="publishHashtags" type="text" maxlength="1000" placeholder="#NEOVIDAI #VideoCreator">
+              <input id="publishHashtags" type="text" maxlength="1000" placeholder="#VideoTopic #NEOVIDAI">
+            </label>
+            <label for="publishTags">YouTube search tags (comma-separated)
+              <input id="publishTags" type="text" maxlength="500" placeholder="video topic, related keywords, channel">
             </label>
             <div class="publishing-actions"><button class="secondary-button" id="downloadPublishPack" type="button" disabled>Download publishing package</button><span class="muted small" id="publishStatus">Generate or open a project to prepare its publishing details.</span></div>
             <div class="publishing-actions youtube-publishing-actions">
@@ -214,6 +218,11 @@
               <label>Visibility
                 <select id="youtubePrivacy"><option value="private" selected>Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
               </label>
+              <label>YouTube category
+                <select id="youtubeCategory"><option value="24" selected>Entertainment</option><option value="22">People &amp; Blogs</option><option value="27">Education</option><option value="26">Howto &amp; Style</option><option value="28">Science &amp; Technology</option><option value="20">Gaming</option><option value="10">Music</option><option value="23">Comedy</option><option value="25">News &amp; Politics</option><option value="17">Sports</option><option value="19">Travel &amp; Events</option></select>
+              </label>
+              <label class="youtube-kids-option"><input id="youtubeMadeForKids" type="checkbox"> This video is made for kids</label>
+              <label class="youtube-kids-option"><input id="youtubeUploadThumbnail" type="checkbox" checked> Upload the generated video thumbnail</label>
               <button class="secondary-button" id="publishYoutubeButton" type="button" disabled>↗ Publish rendered video to YouTube</button>
               <a class="download-link" id="youtubeVideoLink" hidden target="_blank" rel="noopener noreferrer">Open published YouTube video</a>
             </div>
