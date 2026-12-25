@@ -519,7 +519,8 @@ function savePublishingMetadata() {
       platform: publishPlatform.value,
       title: publishTitle.value.trim(),
       description: publishDescription.value.trim(),
-      hashtags: publishHashtags.value.trim()
+      hashtags: publishHashtags.value.trim(),
+      tags: publishTags?.value.trim() || ''
     }
   };
   currentPlan = next;
@@ -1448,21 +1449,43 @@ publishYoutubeButton?.addEventListener('click', async () => {
   publishYoutubeButton.textContent = isScheduled ? 'Scheduling…' : 'Publishing…';
   youtubeChannelStatus.textContent = isScheduled ? 'Uploading and scheduling your video on YouTube. Keep this page open.' : 'Uploading your video to YouTube. Keep this page open.';
   try {
-    const tags = publishHashtags.value.trim().split(/\s+/).map((tag) => tag.replace(/^#/, '')).filter(Boolean).slice(0, 30);
+    const tags = (publishTags?.value || '').split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 30);
+    const description = [publishDescription.value.trim(), publishHashtags.value.trim()].filter(Boolean).join('\n\n');
     const response = await fetch('/api/youtube/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         videoUrl: active.mp4Url,
         title: publishTitle.value.trim() || active.title || 'NEOVIDAI video',
-        description: publishDescription.value.trim(),
+        description,
         tags,
+        categoryId: youtubeCategory?.value || '24',
+        madeForKids: Boolean(youtubeMadeForKids?.checked),
         privacyStatus: isScheduled ? 'private' : youtubePrivacy.value,
         ...(isScheduled ? { publishAt: publishAt.toISOString() } : {})
       })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
+    let thumbnailWarning = '';
+    if (youtubeUploadThumbnail?.checked && thumbnailUrl && data.id) {
+      try {
+        const thumbResponse = await fetch(thumbnailUrl);
+        if (!thumbResponse.ok) throw new Error('Generated thumbnail could not be read.');
+        const thumbBlob = await thumbResponse.blob();
+        if (thumbBlob.size > 2 * 1024 * 1024) throw new Error('Generated thumbnail exceeds YouTube’s 2 MB limit.');
+        const bytes = new Uint8Array(await thumbBlob.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        const thumbUpload = await fetch('/api/youtube/thumbnail', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ videoId: data.id, mimeType: thumbBlob.type || 'image/png', imageBase64: btoa(binary) })
+        });
+        const thumbData = await thumbUpload.json();
+        if (!thumbUpload.ok) throw new Error(thumbData.error || 'YouTube thumbnail upload failed.');
+      } catch (thumbError) { thumbnailWarning = ' Video uploaded, but thumbnail was not set: ' + thumbError.message; }
+    }
     const publishEntry = {
       platform: 'YouTube',
       title: publishTitle.value.trim() || active.title || 'NEOVIDAI video',
@@ -1486,7 +1509,7 @@ publishYoutubeButton?.addEventListener('click', async () => {
       youtubeVideoLink.textContent = isScheduled ? 'Open scheduled YouTube video' : 'Open published YouTube video';
     }
     const scheduledLabel = data.scheduledAt ? new Date(data.scheduledAt).toLocaleString() : publishAt?.toLocaleString();
-    youtubeChannelStatus.textContent = isScheduled ? 'Scheduled for ' + scheduledLabel : 'Published: ' + (data.title || currentPlan.title);
+    youtubeChannelStatus.textContent = (isScheduled ? 'Scheduled for ' + scheduledLabel : 'Published: ' + (data.title || currentPlan.title)) + thumbnailWarning;
     showToast(isScheduled ? 'Your video has been scheduled on YouTube.' : 'Your video has been published to YouTube.');
   } catch (error) {
     youtubeChannelStatus.textContent = error.message;
