@@ -1653,6 +1653,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       : media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
+  if (renderCancelRequested) throw new Error('Render cancelled by creator.');
   // Start audio only after scene media has loaded. This keeps narration time zero
   // aligned with the first rendered scene instead of losing audio during media loading.
   if (voiceoverElement) {
@@ -1829,6 +1830,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   }
   recorder.stop();
   const result = await finished;
+  if (renderCancelRequested) throw new Error('Render cancelled by creator.');
   const thumbnail = thumbnailPromise ? await thumbnailPromise : null;
   await cleanupRender();
   return { video: result, thumbnail };
