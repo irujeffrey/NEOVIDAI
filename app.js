@@ -970,12 +970,55 @@ form.addEventListener('submit', async (event) => {
     const file = audioSource?.files?.[0];
     if (!file) { showToast('Choose an audio file first.'); audioSource?.focus(); return; }
     if (typeof window.neovidaiTranscribeAudio !== 'function') { showToast('Audio transcription is still loading. Refresh and try again.'); return; }
-    if (audioSourceStatus) audioSourceStatus.textContent = 'Transcribing the actual spoken audio…';
+    let transcriptionPanel = document.querySelector('#audioTranscriptionProgress');
+    if (!transcriptionPanel && audioSourceStatus) {
+      transcriptionPanel = document.createElement('section');
+      transcriptionPanel.id = 'audioTranscriptionProgress';
+      transcriptionPanel.setAttribute('role', 'status');
+      transcriptionPanel.setAttribute('aria-live', 'polite');
+      transcriptionPanel.style.cssText = 'margin:10px 0 16px;padding:12px;border:1px solid var(--line,#444);border-radius:10px;background:var(--panel,#17171c)';
+      transcriptionPanel.innerHTML = '<strong class="audio-transcription-label"></strong><progress max="100" value="0" style="display:block;width:100%;height:12px;margin:9px 0;accent-color:var(--accent,#ff8b69)"></progress><span class="audio-transcription-detail" style="font-size:12px;opacity:.8"></span>';
+      audioSourceStatus.after(transcriptionPanel);
+    }
+    const progressBar = transcriptionPanel?.querySelector('progress');
+    const progressLabel = transcriptionPanel?.querySelector('.audio-transcription-label');
+    const progressDetail = transcriptionPanel?.querySelector('.audio-transcription-detail');
+    const startedAt = Date.now();
+    if (transcriptionPanel) transcriptionPanel.hidden = false;
+    if (progressLabel) progressLabel.textContent = 'Preparing audio for transcription…';
+    if (progressDetail) progressDetail.textContent = 'Reading the audio and preparing segments.';
+    if (progressBar) progressBar.value = 0;
+    if (audioSourceStatus) audioSourceStatus.textContent = 'Transcribing the actual spoken audio… 0%';
     try {
-      audioTranscript = await window.neovidaiTranscribeAudio(file);
+      audioTranscript = await window.neovidaiTranscribeAudio(file, (percent, segment, total, phase) => {
+        const safePercent = Math.max(0, Math.min(100, Number(percent) || 0));
+        if (progressBar) progressBar.value = safePercent;
+        if (phase === 'ready') {
+          if (progressLabel) progressLabel.textContent = 'Audio prepared · 0%';
+          if (progressDetail) progressDetail.textContent = total + ' audio segments queued. Transcription is starting.';
+          if (audioSourceStatus) audioSourceStatus.textContent = 'Transcribing the actual spoken audio… 0%';
+          return;
+        }
+        const elapsed = (Date.now() - startedAt) / 1000;
+        const average = segment > 0 ? elapsed / segment : 0;
+        const remaining = Math.max(0, Math.ceil((total - segment) * average));
+        const eta = remaining >= 60 ? Math.floor(remaining / 60) + 'm ' + (remaining % 60) + 's' : remaining + 's';
+        if (progressLabel) progressLabel.textContent = 'Transcribing actual spoken audio · ' + safePercent + '%';
+        if (progressDetail) progressDetail.textContent = 'Completed ' + segment + ' of ' + total + ' segments · ' + (total - segment) + ' remaining · about ' + eta + ' left';
+        if (audioSourceStatus) audioSourceStatus.textContent = 'Transcribing the actual spoken audio… ' + safePercent + '%';
+      });
+      if (progressBar) progressBar.value = 100;
+      if (progressLabel) progressLabel.textContent = 'Transcription complete · 100%';
+      if (progressDetail) progressDetail.textContent = 'All spoken words captured. Building your video plan…';
       value = audioTranscript.text.trim();
       if (audioSourceStatus) audioSourceStatus.textContent = 'Audio transcript ready. Building the video plan…';
-    } catch (error) { if (audioSourceStatus) audioSourceStatus.textContent = 'Audio transcription failed: ' + error.message; showToast(error.message); return; }
+    } catch (error) {
+      if (progressLabel) progressLabel.textContent = 'Transcription failed · ' + Math.round(progressBar?.value || 0) + '%';
+      if (progressDetail) progressDetail.textContent = 'You can retry with this audio file. ' + error.message;
+      if (audioSourceStatus) audioSourceStatus.textContent = 'Audio transcription failed: ' + error.message;
+      showToast(error.message);
+      return;
+    }
   }
   if (!value) {
     (mode === 'script' ? scriptInput : topic)?.focus();
