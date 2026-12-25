@@ -165,10 +165,19 @@ function buildCompactSceneImagePrompt(plan, scene) {
   transcribeButton.type = 'button'; transcribeButton.textContent = 'Transcribe actual audio'; transcribeButton.className = 'secondary-button';
   editor.querySelector('#freeNarrationStatus').after(transcribeButton);
   const transcriptionProgress = document.createElement('progress');
+  const transcriptionProgressPanel = document.createElement('div');
+  transcriptionProgressPanel.className = 'transcription-progress-panel';
+  transcriptionProgressPanel.style.cssText = 'margin:12px 0;padding:12px;border:1px solid var(--line,#444);border-radius:10px;background:var(--panel,#17171c)';
   transcriptionProgress.className = 'transcription-progress'; transcriptionProgress.max = 100; transcriptionProgress.value = 0; transcriptionProgress.hidden = true;
-  const transcriptionProgressLabel = document.createElement('span');
+  transcriptionProgress.style.cssText = 'display:block;width:100%;height:12px;accent-color:var(--accent,#7c8cff);margin:8px 0';
+  const transcriptionProgressLabel = document.createElement('strong');
   transcriptionProgressLabel.className = 'audio-caption-note'; transcriptionProgressLabel.hidden = true;
-  transcribeButton.after(transcriptionProgress, transcriptionProgressLabel);
+  transcriptionProgressLabel.style.cssText = 'display:block;font-size:13px;line-height:1.5';
+  const transcriptionProgressDetail = document.createElement('span');
+  transcriptionProgressDetail.className = 'audio-caption-note'; transcriptionProgressDetail.hidden = true;
+  transcriptionProgressDetail.style.cssText = 'display:block;font-size:12px;opacity:.8;margin-top:3px';
+  transcriptionProgressPanel.append(transcriptionProgressLabel, transcriptionProgress, transcriptionProgressDetail);
+  transcribeButton.after(transcriptionProgressPanel);
   const captionEditor = document.createElement('section'); captionEditor.className = 'audio-caption-editor';
   editor.querySelector('#freeNarrationStatus').after(captionEditor);
   const duckingLabel = document.createElement('label');
@@ -329,7 +338,7 @@ function buildCompactSceneImagePrompt(plan, scene) {
   }
   window.neovidaiTranscribeAudio = async (file, onProgress = () => {}) => {
     const prepared = await compactAudioChunksForTranscription(await file.arrayBuffer()); const captions = []; const textParts = [];
-    onProgress(0, 0, prepared.chunks.length);
+    onProgress(0, 0, prepared.chunks.length, 'ready');
     for (const [chunkIndex, chunk] of prepared.chunks.entries()) {
       let response;
       const requestBody = JSON.stringify({ action: 'transcribe', audioBase64: toBase64(chunk.buffer), audioMimeType: 'audio/wav' });
@@ -347,14 +356,17 @@ function buildCompactSceneImagePrompt(plan, scene) {
       if (!chunkCaptions.length) throw new Error('The transcription provider returned words but no usable timestamps.');
       captions.push(...chunkCaptions.map((caption) => ({ ...caption, start: caption.start + chunk.offset, end: caption.end + chunk.offset })));
       textParts.push(data.text || chunkCaptions.map((caption) => caption.text).join(' '));
-      onProgress(Math.round(((chunkIndex + 1) / prepared.chunks.length) * 100), chunkIndex + 1, prepared.chunks.length);
+      onProgress(Math.round(((chunkIndex + 1) / prepared.chunks.length) * 100), chunkIndex + 1, prepared.chunks.length, 'transcribing');
     }
     return { text: textParts.join(' ').trim(), captions, duration: prepared.duration };
   };
   transcribeButton.addEventListener('click', async () => {
     const active = getPlan(); if (!active?.voiceoverAudio?.url) return;
     transcribeButton.disabled = true; transcribeButton.textContent = 'Transcribing actual audio…';
-    transcriptionProgress.hidden = false; transcriptionProgressLabel.hidden = false; transcriptionProgress.value = 0; transcriptionProgressLabel.textContent = 'Preparing audio… 0%';
+    transcriptionProgress.hidden = false; transcriptionProgressLabel.hidden = false; transcriptionProgressDetail.hidden = false; transcriptionProgress.value = 0;
+    transcriptionProgressLabel.textContent = 'Preparing audio for transcription…';
+    transcriptionProgressDetail.textContent = 'Decoding and splitting the narration into two-minute segments. This can take a little while.';
+    const transcriptionStartedAt = Date.now();
     try {
       const selectedAudio = narrationAudioInput.files?.[0] || localNarrationBlob;
       let audioBuffer;
@@ -364,13 +376,24 @@ function buildCompactSceneImagePrompt(plan, scene) {
         if (!audioResponse.ok) throw new Error('This local narration is no longer available. Upload the audio file again, then transcribe it.');
         audioBuffer = await audioResponse.arrayBuffer();
       }
-      const result = await window.neovidaiTranscribeAudio(new Blob([audioBuffer], { type: active.voiceoverAudio.type || 'audio/wav' }), (percent, segment, total) => {
+      transcriptionProgressLabel.textContent = 'Audio prepared. Starting transcription…';
+      const result = await window.neovidaiTranscribeAudio(new Blob([audioBuffer], { type: active.voiceoverAudio.type || 'audio/wav' }), (percent, segment, total, phase) => {
         transcriptionProgress.value = percent;
-        transcriptionProgressLabel.textContent = segment ? `Transcribing audio segment ${segment}/${total} · ${percent}%` : 'Preparing audio… 0%';
+        if (phase === 'ready') {
+          transcriptionProgressLabel.textContent = 'Audio prepared · 0%';
+          transcriptionProgressDetail.textContent = total + ' segments queued. Transcription will begin now.';
+          return;
+        }
+        const elapsedSeconds = (Date.now() - transcriptionStartedAt) / 1000;
+        const averagePerSegment = segment > 0 ? elapsedSeconds / segment : 0;
+        const remainingSeconds = Math.max(0, Math.ceil((total - segment) * averagePerSegment));
+        const eta = remainingSeconds < 60 ? remainingSeconds + ' sec' : Math.ceil(remainingSeconds / 60) + ' min';
+        transcriptionProgressLabel.textContent = 'Transcribing audio segment ' + segment + ' of ' + total + ' · ' + percent + '%';
+        transcriptionProgressDetail.textContent = 'Completed ' + segment + ' of ' + total + ' segments · ' + (total - segment) + ' remaining · about ' + eta + ' left';
       });
-      transcriptionProgress.value = 100; transcriptionProgressLabel.textContent = 'Transcription complete · 100%';
+      transcriptionProgress.value = 100; transcriptionProgressLabel.textContent = 'Transcription complete · 100%'; transcriptionProgressDetail.textContent = 'All audio segments have been transcribed. Your captions are ready to edit.';
       updatePlan({ ...active, audioCaptions: result.captions }); narrationStatus.textContent = 'Audio transcription complete. Captions match the uploaded recording and are editable below.';
-    } catch (error) { narrationStatus.textContent = error.message; transcriptionProgressLabel.textContent = `Transcription failed · ${Math.round(transcriptionProgress.value)}%`; transcribeButton.disabled = false; }
+    } catch (error) { narrationStatus.textContent = error.message; transcriptionProgressLabel.textContent = 'Transcription failed · ' + Math.round(transcriptionProgress.value) + '%'; transcriptionProgressDetail.textContent = 'You can retry transcription. Your uploaded narration has not been changed.'; transcribeButton.disabled = false; }
     finally { transcribeButton.textContent = 'Transcribe actual audio'; }
   });
   projectNameInput.addEventListener('change', () => {
