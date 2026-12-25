@@ -36,6 +36,29 @@ test('a short AI response is expanded to the target visual count with distinct s
   assert.ok(scenes.every(scene => scene.durationSeconds > 0));
 });
 
+test('topic plans expand sparse AI scenes to narration-aware visual coverage', () => {
+  const narration = Array.from({ length: 144 }, (_, index) => 'spoken' + index).join(' ');
+  const words = narration.split(' ');
+  const scenes = expandTopicScenes([
+    { visual: 'A city at sunrise.', narration: words.slice(0, 48).join(' ') },
+    { visual: 'A person studies a map.', narration: words.slice(48, 96).join(' ') },
+    { visual: 'A team reaches the summit.', narration: words.slice(96).join(' ') }
+  ], 6);
+  assert.equal(scenes.length, 12);
+  assert.equal(scenes.map(scene => scene.narration).join(' '), narration);
+  assert.equal(new Set(scenes.map(scene => scene.visual)).size, 12);
+  assert.ok(scenes.every(scene => scene.visualPrompt.includes('Show ONLY this exact story beat:')));
+});
+
+test('topic plans respect a minimum scene count when narration is brief', () => {
+  const scenes = expandTopicScenes([
+    { visual: 'Opening view.', narration: 'A short opening.' },
+    { visual: 'Closing view.', narration: 'A short conclusion.' }
+  ], 6);
+  assert.equal(scenes.length, 6);
+  assert.equal(scenes.map(scene => scene.narration).join(' '), 'A short opening. A short conclusion.');
+});
+
 test('script demo planning uses narration-aware scene density', async () => {
   const handler = require('../api/generate');
   const script = Array.from({ length: 138 }, (_, index) => 'word' + index).join(' ');
