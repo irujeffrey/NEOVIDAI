@@ -20,7 +20,7 @@ module.exports = async function handler(req, res) {
     if (!signatureOk) return res.status(415).json({ error: 'The thumbnail file does not match its image type.' });
     const response = await fetch('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=' + encodeURIComponent(videoId), {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + auth.accessToken, 'Content-Type': mimeType, 'Content-Length': String(image.length) },
+      headers: { Authorization: 'Bearer ' + auth.accessToken, 'Content-Type': mimeType },
       body: image
     });
     const data = await response.json().catch(() => ({}));
