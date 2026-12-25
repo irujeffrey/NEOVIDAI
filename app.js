@@ -183,21 +183,32 @@ function restoreLocalMediaItems(items) {
   });
 }
 
+function restoreLocalAudioTrack(track) {
+  if (!track?.localBlob || typeof URL.createObjectURL !== 'function') return null;
+  return { url: URL.createObjectURL(track.localBlob), name: track.name || 'Saved audio', type: track.type || track.localBlob.type };
+}
+
 async function getLocalMedia(projectId) {
   const db = await openLocalProjectDb();
   return new Promise((resolve, reject) => {
     const request = db.transaction('media', 'readonly').objectStore('media').get(projectId);
-    request.onsuccess = () => resolve(restoreLocalMediaItems(request.result?.items || []));
+    request.onsuccess = () => {
+      const record = request.result || {};
+      const items = restoreLocalMediaItems(record.items || []);
+      items.voiceoverAudio = restoreLocalAudioTrack(record.audio?.voiceoverAudio);
+      items.backgroundMusicAudio = restoreLocalAudioTrack(record.audio?.backgroundMusicAudio);
+      resolve(items);
+    };
     request.onerror = () => reject(request.error || new Error('Could not load saved project visuals.'));
   });
 }
 
-async function putLocalMedia(projectId, items) {
+async function putLocalMedia(projectId, items, audio = {}) {
   if (!projectId || !Array.isArray(items)) return;
   const db = await openLocalProjectDb();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction('media', 'readwrite');
-    transaction.objectStore('media').put({ projectId, items, updated_at: new Date().toISOString() });
+    transaction.objectStore('media').put({ projectId, items, audio, updated_at: new Date().toISOString() });
     transaction.oncomplete = resolve;
     transaction.onerror = () => reject(transaction.error || new Error('Could not save project visuals in this browser.'));
     transaction.onabort = () => reject(transaction.error || new Error('Project visual save was cancelled.'));
@@ -223,13 +234,31 @@ async function serializeLocalMediaItem(item) {
   return sanitizeBackupMedia([item])[0] || null;
 }
 
-async function cacheProjectMedia(projectId, items) {
+async function serializeLocalAudioTrack(track) {
+  if (!track || typeof track !== 'object') return null;
+  const localUrl = typeof track.url === 'string' && track.url.startsWith('blob:') ? track.url : null;
+  if (!localUrl) return null;
+  const response = await fetch(localUrl);
+  if (!response.ok) throw new Error('An audio track could not be read for saving.');
+  const blob = await response.blob();
+  if (!blob.type.startsWith('audio/')) throw new Error('A saved audio track has an unsupported file type.');
+  if (blob.size > 25 * 1024 * 1024) throw new Error('An audio track is larger than the 25 MB per-file storage limit.');
+  return { name: typeof track.name === 'string' ? track.name.slice(0, 180) : 'Saved audio', type: blob.type, localBlob: blob };
+}
+
+async function cacheProjectMedia(projectId, items, audioTracks = {}) {
   try {
     const storedItems = (await Promise.all((Array.isArray(items) ? items : []).slice(0, 40).map(serializeLocalMediaItem))).filter(Boolean);
-    if (storedItems.length || !items?.length) await putLocalMedia(projectId, storedItems);
+    const audio = {
+      voiceoverAudio: await serializeLocalAudioTrack(audioTracks.voiceoverAudio),
+      backgroundMusicAudio: await serializeLocalAudioTrack(audioTracks.backgroundMusicAudio)
+    };
+    if (storedItems.length || !items?.length || audio.voiceoverAudio || audio.backgroundMusicAudio) {
+      await putLocalMedia(projectId, storedItems, audio);
+    }
     return true;
   } catch (error) {
-    if (mediaNote) mediaNote.textContent = 'Your project was saved, but this browser could not cache its visuals: ' + error.message;
+    if (mediaNote) mediaNote.textContent = 'Your project was saved, but this browser could not cache its media: ' + error.message;
     return false;
   }
 }
@@ -295,7 +324,9 @@ async function saveLocalProject(plan, title) {
     updated_at: now
   };
   await putLocalProject(project);
-  if (Array.isArray(plan.media)) await cacheProjectMedia(project.id, plan.media);
+  if (Array.isArray(plan.media) || plan.voiceoverAudio || plan.backgroundMusicAudio) {
+    await cacheProjectMedia(project.id, plan.media || [], { voiceoverAudio: plan.voiceoverAudio, backgroundMusicAudio: plan.backgroundMusicAudio });
+  }
   currentProjectId = project.id;
   await loadProjects();
   return project;
@@ -645,7 +676,9 @@ async function loadProjects() {
             await putLocalProject({ ...project, id: duplicateId, title, plan: makeSafeProjectPlan(plan), status: 'script_ready', created_at: now, updated_at: now });
           }
           const savedMedia = await getLocalMedia(project.id).catch(() => []);
-          if (duplicateId && savedMedia.length) await cacheProjectMedia(duplicateId, savedMedia);
+          if (duplicateId && (savedMedia.length || savedMedia.voiceoverAudio || savedMedia.backgroundMusicAudio)) {
+            await cacheProjectMedia(duplicateId, savedMedia, { voiceoverAudio: savedMedia.voiceoverAudio, backgroundMusicAudio: savedMedia.backgroundMusicAudio });
+          }
           showToast('Project duplicated.');
           await loadProjects();
         } catch (error) {
@@ -671,6 +704,8 @@ async function loadProjects() {
         if (currentPlan) {
           const savedMedia = await getLocalMedia(project.id).catch(() => []);
           if (savedMedia.length) currentPlan.media = savedMedia;
+          if (savedMedia.voiceoverAudio) currentPlan.voiceoverAudio = savedMedia.voiceoverAudio;
+          if (savedMedia.backgroundMusicAudio) currentPlan.backgroundMusicAudio = savedMedia.backgroundMusicAudio;
         }
         renderButton.disabled = false;
         renderButton.textContent = '▶ Render free video draft';
@@ -780,7 +815,9 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   }
   if (!currentProjectId) {
     await saveProject(safePlan, topic.value.trim() || safePlan.title || 'Untitled project');
-    if (currentProjectId && Array.isArray(plan.media)) await cacheProjectMedia(currentProjectId, plan.media);
+    if (currentProjectId && (Array.isArray(plan.media) || plan.voiceoverAudio || plan.backgroundMusicAudio)) {
+      await cacheProjectMedia(currentProjectId, plan.media || [], { voiceoverAudio: plan.voiceoverAudio, backgroundMusicAudio: plan.backgroundMusicAudio });
+    }
     return Boolean(currentProjectId);
   }
   const response = await fetch('/api/projects?id=' + encodeURIComponent(currentProjectId), {
@@ -789,7 +826,9 @@ window.neovidaiSaveCurrentPlan = async (plan) => {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Could not save your scene edits.');
-  if (Array.isArray(plan.media)) await cacheProjectMedia(currentProjectId, plan.media);
+  if (Array.isArray(plan.media) || plan.voiceoverAudio || plan.backgroundMusicAudio) {
+    await cacheProjectMedia(currentProjectId, plan.media || [], { voiceoverAudio: plan.voiceoverAudio, backgroundMusicAudio: plan.backgroundMusicAudio });
+  }
   return true;
 };
 
