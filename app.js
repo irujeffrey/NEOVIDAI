@@ -1415,6 +1415,33 @@ function loadRenderImage(url, timeoutMs = 15000) {
   });
 }
 
+function waitForRenderAudio(audio, timeoutMs = 15000) {
+  if (!audio) return Promise.resolve(false);
+  if (audio.readyState >= 3) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ready) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      audio.removeEventListener('canplay', onReady);
+      audio.removeEventListener('error', onError);
+      resolve(ready);
+    };
+    const onReady = () => finish(true);
+    const onError = () => finish(false);
+    const timeout = window.setTimeout(() => finish(false), Math.max(1, Number(timeoutMs) || 15000));
+    audio.addEventListener('canplay', onReady, { once: true });
+    audio.addEventListener('error', onError, { once: true });
+    try {
+      audio.load();
+      if (audio.readyState >= 3) finish(true);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
 function loadRenderMedia(item, timeoutMs = 15000) {
   if (!item) return Promise.resolve(null);
   if (item.type !== 'video' || !item.url) return loadRenderImage(item.preview || item.url);
@@ -1604,12 +1631,21 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   // Start audio only after scene media has loaded. This keeps narration time zero
   // aligned with the first rendered scene instead of losing audio during media loading.
   if (voiceoverElement) {
+    const narrationReady = await waitForRenderAudio(voiceoverElement);
+    if (!narrationReady) throw new Error('Narration audio could not be loaded. Check the audio file or connection and try rendering again.');
     voiceoverElement.currentTime = 0;
-    await voiceoverElement.play().catch(() => {});
+    try {
+      await voiceoverElement.play();
+    } catch {
+      throw new Error('Narration audio could not start. Check your browser audio permission and try rendering again.');
+    }
   }
   if (backgroundMusicElement) {
-    backgroundMusicElement.currentTime = 0;
-    await backgroundMusicElement.play().catch(() => {});
+    const musicReady = await waitForRenderAudio(backgroundMusicElement, 8000);
+    if (musicReady) {
+      backgroundMusicElement.currentTime = 0;
+      await backgroundMusicElement.play().catch(() => {});
+    }
   }
   let elapsedBeforeScene = 0;
   let thumbnailPromise = null;
