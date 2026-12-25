@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes, expandTopicScenes } = require('../api/_lib/scene-planning');
+const { countScriptWords, scriptSceneCount, splitNarration, expandScriptScenes, expandTopicScenes, hasCompleteSceneContent } = require('../api/_lib/scene-planning');
 
 test('a one-minute narration receives roughly twelve visual scenes', () => {
   const script = Array.from({ length: 138 }, (_, index) => 'word' + index).join(' ');
@@ -69,4 +69,15 @@ test('script demo planning uses narration-aware scene density', async () => {
   assert.equal(response.statusCode, 200);
   assert.equal(response.body.scenes.length, 12);
   assert.equal(response.body.scenes.map(scene => scene.narration).join(' '), script);
+});
+
+test('generated scene validation rejects missing, blank, and whitespace-only narration or visuals', () => {
+  assert.equal(hasCompleteSceneContent([{ visual: 'A clear scene.', narration: 'A complete sentence.' }]), true);
+  assert.equal(hasCompleteSceneContent([]), false);
+  assert.equal(hasCompleteSceneContent([{ visual: 'A clear scene.', narration: '' }]), false);
+  assert.equal(hasCompleteSceneContent([{ visual: 'A clear scene.', narration: '   ' }]), false);
+  assert.equal(hasCompleteSceneContent([{ visual: '   ', narration: 'A complete sentence.' }]), false);
+  assert.equal(hasCompleteSceneContent([{ narration: 'A complete sentence.' }]), false);
+  assert.equal(hasCompleteSceneContent([{ visual: 'A clear scene.' }]), false);
+  assert.equal(hasCompleteSceneContent(Array(41).fill({ visual: 'Scene', narration: 'Words' })), false);
 });
