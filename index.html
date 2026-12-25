@@ -9,19 +9,19 @@
     <link rel="stylesheet" href="jingle-studio.css" />
   </head>
   <body>
-    <a class="skip-link" href="#studio">Skip to creator studio</a>
+    <a class="skip-link" href="/studio">Skip to creator studio</a>
     <div class="app-shell">
       <aside class="sidebar">
-        <a class="brand" href="#top" aria-label="NEOVIDAI home">
+        <a class="brand" href="/studio" aria-label="NEOVIDAI home">
           <span class="brand-mark">N</span>
           <span>NEOVIDAI</span>
         </a>
 
         <nav class="primary-nav" aria-label="Main navigation">
           <a class="nav-item active" href="#studio"><span class="nav-icon">✦</span>Studio</a>
-          <a class="nav-item" href="#jingle-studio"><span class="nav-icon">♫</span>Jingle Studio</a>
-          <a class="nav-item" href="#projects"><span class="nav-icon">▣</span>Projects</a>
-          <a class="nav-item" href="#publishing"><span class="nav-icon">↗</span>Publishing</a>
+          <a class="nav-item" href="/jingle-studio"><span class="nav-icon">♫</span>Jingle Studio</a>
+          <a class="nav-item" href="/projects"><span class="nav-icon">▣</span>Projects</a>
+          <a class="nav-item" href="/publishing"><span class="nav-icon">↗</span>Publishing</a>
         </nav>
 
         <div class="sidebar-bottom">
@@ -29,7 +29,7 @@
             <div class="usage-label"><span>Workspace mode</span><span>Free-first</span></div>
             <p>No subscription is enabled. Any external provider usage requires your approval.</p>
           </div>
-          <a class="nav-item" href="#settings"><span class="nav-icon">⚙</span>Settings</a>
+          <a class="nav-item" href="/settings"><span class="nav-icon">⚙</span>Settings</a>
           <div class="profile"><span class="avatar">N</span><span><strong>Creator</strong><small>Personal account</small></span><span class="profile-more">•••</span></div>
         </div>
       </aside>
@@ -37,8 +37,8 @@
       <main class="main-content" id="top" tabindex="-1">
         <header class="topbar">
           <div>
-            <p class="eyebrow">Creator studio</p>
-            <h1>Make something people will watch.</h1>
+            <p class="eyebrow" id="pageEyebrow">Creator studio</p>
+            <h1 id="pageTitle">Make something people will watch.</h1>
           </div>
           <div class="topbar-actions">
             <button class="icon-button" aria-label="Notifications">♢</button>
@@ -47,7 +47,7 @@
           </div>
         </header>
 
-        <section class="hero-grid" id="studio">
+        <section class="hero-grid page-view" data-page-view="studio" id="studio">
           <div class="create-card">
             <div class="section-kicker"><span class="sparkle">✦</span> New video</div>
             <h2>What should we make today?</h2>
@@ -126,7 +126,7 @@
           </div>
         </section>
 
-        <section class="plan-panel" id="planPanel" hidden>
+        <section class="plan-panel page-view" data-page-view="studio" id="planPanel" hidden>
           <div class="section-heading"><div><p class="eyebrow">Generated plan</p><h2 id="planTitle">Your video plan</h2></div><span class="status-pill green" id="planStatus">Ready to review</span></div>
           <div class="plan-grid">
             <div class="plan-summary"><span class="plan-label">Hook</span><p id="planHook"></p><div class="plan-meta"><span id="planDuration"></span><span id="planVoice"></span><span id="planMedia"></span></div><button class="primary-button render-button" id="renderButton" type="button">▶ Render free video draft</button><a class="download-link" id="downloadLink" hidden download="neovidai-video-draft.webm">Download video draft →</a><button class="secondary-button upload-button" id="uploadButton" type="button" hidden>Cloud upload disabled in free mode</button><a class="download-link" id="cloudinaryLink" hidden target="_blank" rel="noreferrer">Open saved video →</a></div><section class="render-history" id="renderHistory" hidden><strong>Render history</strong><div id="renderHistoryList"></div></section>
@@ -135,7 +135,7 @@
           <div class="media-strip"><div><span class="plan-label">Media used in render</span><p class="media-note" id="mediaNote">Searching Pixabay for matching visuals…</p></div><div class="media-search"><input id="mediaSearch" type="search" maxlength="180" placeholder="Search stock media for a scene"><button class="secondary-button" id="mediaSearchButton" type="button">Search</button></div><div class="media-grid" id="mediaGrid"></div></div>
         </section>
 
-        <section class="projects-section" id="jingle-studio">
+        <section class="projects-section page-view" data-page-view="jingle-studio" id="jingle-studio">
           <div class="section-heading"><div><p class="eyebrow">Audio-led creative production</p><h2>Jingle Studio</h2></div><span class="status-pill">Free browser-based editor</span></div>
           <p class="jingle-intro">Turn your script, voiceover, soundtrack and supplied images or footage into a polished promotional video. NEOVIDAI plans the scenes, creates branded kinetic typography and renders a reviewable draft locally in your browser.</p>
           <p class="jingle-scope-note">Free voice preview is available through the voices installed on your device. It is a preview only: upload or record narration when you need audio embedded in the rendered video.</p>
@@ -174,7 +174,7 @@
 
 
 
-        <section class="workflow-section">
+        <section class="workflow-section page-view" data-page-view="studio">
           <div class="section-heading"><div><p class="eyebrow">The workflow</p><h2>From idea to everywhere.</h2></div><span class="muted small">Your content, your approval, your channels.</span></div>
           <div class="workflow-grid">
             <article class="workflow-card"><span class="step-number">01</span><span class="workflow-icon">✎</span><h3>Shape the story</h3><p>Turn a rough topic into a clear script and scene-by-scene plan.</p></article>
@@ -183,7 +183,7 @@
           </div>
         </section>
 
-        <section class="projects-section" id="publishing">
+        <section class="projects-section page-view" data-page-view="publishing" id="publishing">
           <div class="section-heading"><div><p class="eyebrow">Publishing preparation</p><h2>Prepare your video to publish</h2></div><span class="muted small">Create a reusable post package</span></div>
           <div class="publishing-panel">
             <p class="muted publishing-note">Prepare your title, description and hashtags for your chosen platform. This creates a downloadable package; it does not connect to or publish on social accounts.</p>
@@ -216,7 +216,7 @@
           </div>
         </section>
 
-        <section class="projects-section" id="projects">
+        <section class="projects-section page-view" data-page-view="projects" id="projects">
           <div class="section-heading"><div><p class="eyebrow">Recent work</p><h2>Projects in progress</h2></div><div class="project-backup-actions"><button class="secondary-button" id="exportLocalBackup" type="button">Export local backup</button><button class="secondary-button" id="importLocalBackupButton" type="button">Import backup</button><input id="importLocalBackupFile" type="file" accept="application/json,.json" hidden></div></div>
           <div class="project-tools"><label class="project-search-label" for="projectSearch">Search your projects</label><input id="projectSearch" class="project-search" type="search" placeholder="Search by project name or status"><label for="projectStatusFilter">Status<select id="projectStatusFilter"><option value="all">All statuses</option><option value="script_ready">Script ready</option><option value="rendering">Rendering</option><option value="rendered">Rendered</option><option value="render_failed">Render failed</option><option value="published">Published</option></select></label><label for="projectSort">Sort<select id="projectSort"><option value="updated_desc">Updated newest</option><option value="updated_asc">Updated oldest</option><option value="title_asc">Title A–Z</option></select></label></div>
           <div class="project-template-tools"><button class="secondary-button" id="saveProjectTemplate" type="button">Save current project as template</button><select id="projectTemplateSelect"><option value="">Choose a saved project template</option></select><button class="secondary-button" id="applyProjectTemplate" type="button">Use template</button><span class="muted small" id="projectTemplateStatus"></span></div>
@@ -224,7 +224,7 @@
           <div class="project-table" id="projectList"><div class="table-row table-head"><span>Project</span><span>Format</span><span>Updated</span><span>Status</span></div><div class="table-row project-empty"><span>Your local projects will appear here.</span></div></div>
         </section>
 
-        <section class="projects-section" id="settings"><div class="section-heading"><div><p class="eyebrow">Workspace preferences</p><h2>Settings</h2></div></div><div class="settings-panel"><p><strong>Personal workspace</strong><br><span class="muted">Projects save locally on this device without an account. Sign in with your private account to use cloud-synced projects. Public sign-up and paid features are disabled during this phase.</span></p><p><strong>Free narration</strong><br><span class="muted">Voice preview uses the speech voices available on your device. You can also record narration with your microphone or upload an audio file; no voice subscription is required.</span></p><p><strong>Local media and backups</strong><br><span class="muted">Uploaded visuals, narration and music stay in this browser session and must be re-added when reopening a project. Export a local workspace backup to protect your saved project plans.</span></p><p><strong>Cost policy</strong><br><span class="muted">NEOVIDAI will not automatically subscribe to paid services or upgrade provider plans.</span></p></div></section>
+        <section class="projects-section page-view" data-page-view="settings" id="settings"><div class="section-heading"><div><p class="eyebrow">Workspace preferences</p><h2>Settings</h2></div></div><div class="settings-panel"><p><strong>Personal workspace</strong><br><span class="muted">Projects save locally on this device without an account. Sign in with your private account to use cloud-synced projects. Public sign-up and paid features are disabled during this phase.</span></p><p><strong>Free narration</strong><br><span class="muted">Voice preview uses the speech voices available on your device. You can also record narration with your microphone or upload an audio file; no voice subscription is required.</span></p><p><strong>Local media and backups</strong><br><span class="muted">Uploaded visuals, narration and music stay in this browser session and must be re-added when reopening a project. Export a local workspace backup to protect your saved project plans.</span></p><p><strong>Cost policy</strong><br><span class="muted">NEOVIDAI will not automatically subscribe to paid services or upgrade provider plans.</span></p></div></section>
         <footer class="footer"><span>NEOVIDAI <span class="muted">· Make more. Move faster.</span></span><span class="muted">v0.1 prototype</span></footer>
       </main>
     </div>
@@ -233,5 +233,6 @@
     <script src="app.js"></script>
     <script src="free-editor.js?v=20261223-1"></script>
     <script src="jingle-studio.js"></script>
+    <script src="navigation.js"></script>
   </body>
 </html>
