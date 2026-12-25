@@ -432,7 +432,7 @@ function renderPublishingHistory(plan) {
   history.slice(0, 12).forEach((entry) => {
     const row = document.createElement('div'); row.className = 'publishing-history-item';
     const label = document.createElement('strong'); label.textContent = (entry.platform || 'YouTube') + ' · ' + (entry.visibility || 'private');
-    const detail = document.createElement('small'); detail.textContent = new Date(entry.at).toLocaleString() + (entry.title ? ' · ' + entry.title : '');
+    const detail = document.createElement('small'); detail.textContent = (entry.scheduledAt ? 'Scheduled for ' + new Date(entry.scheduledAt).toLocaleString() + ' · added ' : '') + new Date(entry.at).toLocaleString() + (entry.title ? ' · ' + entry.title : '');
     row.append(label, detail);
     if (entry.url) { const link = document.createElement('a'); link.href = entry.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open video'; row.append(link); }
     publishingHistoryList.append(row);
