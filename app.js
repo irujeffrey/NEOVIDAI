@@ -1567,14 +1567,6 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     recorder.onerror = () => reject(new Error('The browser could not finish encoding this video. Try Standard quality or a shorter video.'));
   });
   recorder.start(1000);
-  if (voiceoverElement) {
-    voiceoverElement.currentTime = 0;
-    voiceoverElement.play().catch(() => {});
-  }
-  if (backgroundMusicElement) {
-    backgroundMusicElement.currentTime = 0;
-    backgroundMusicElement.play().catch(() => {});
-  }
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((scene, index) => {
     const assignedIndex = Number.isInteger(scene.mediaIndex) ? scene.mediaIndex : -1;
@@ -1583,6 +1575,16 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       : media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
+  // Start audio only after scene media has loaded. This keeps narration time zero
+  // aligned with the first rendered scene instead of losing audio during media loading.
+  if (voiceoverElement) {
+    voiceoverElement.currentTime = 0;
+    await voiceoverElement.play().catch(() => {});
+  }
+  if (backgroundMusicElement) {
+    backgroundMusicElement.currentTime = 0;
+    await backgroundMusicElement.play().catch(() => {});
+  }
   let elapsedBeforeScene = 0;
   let thumbnailPromise = null;
   const previousFrame = document.createElement('canvas');
