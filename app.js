@@ -1617,21 +1617,34 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
   const finished = new Promise((resolve, reject) => {
     recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
-    recorder.onerror = () => reject(new Error('The browser could not finish encoding this video. Try Standard quality or a shorter video.'));
+    let recorderFailure = null;
+  recorder.onerror = () => {
+    recorderFailure = new Error('The browser could not finish encoding this video. Try Standard quality or a shorter video.');
+    reject(recorderFailure);
+  };
   });
   recorder.start(1000);
+  let resourcesCleaned = false;
+  const cleanupRender = async () => {
+    if (resourcesCleaned) return;
+    resourcesCleaned = true;
+    try { ambientMusic.stop(); } catch {}
+    for (const audio of [voiceoverElement, backgroundMusicElement]) {
+      if (!audio) continue;
+      try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
+    }
+    for (const stream of [videoStream, audioDestination.stream, combinedStream]) {
+      try { stream.getTracks().forEach(track => track.stop()); } catch {}
+    }
+    try { if (audioContext.state !== 'closed') await audioContext.close(); } catch {}
+  };
   const abortRender = async (message) => {
     try { if (recorder.state !== 'inactive') recorder.stop(); } catch {}
     await finished.catch(() => {});
-    ambientMusic.stop();
-    if (voiceoverElement) { voiceoverElement.pause(); voiceoverElement.removeAttribute('src'); voiceoverElement.load(); }
-    if (backgroundMusicElement) { backgroundMusicElement.pause(); backgroundMusicElement.removeAttribute('src'); backgroundMusicElement.load(); }
-    videoStream.getTracks().forEach(track => track.stop());
-    audioDestination.stream.getTracks().forEach(track => track.stop());
-    combinedStream.getTracks().forEach(track => track.stop());
-    await audioContext.close().catch(() => {});
+    await cleanupRender();
     throw new Error(message);
   };
+  try {
   const media = (plan.media || []).filter((item) => item.preview || item.url);
   const sceneMedia = await Promise.all(scenes.map((scene, index) => {
     const assignedIndex = Number.isInteger(scene.mediaIndex) ? scene.mediaIndex : -1;
@@ -1696,6 +1709,8 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     let lastProgressUpdate = 0;
     onProgress(elapsedBeforeScene / totalDuration, index + 1, scenes.length);
     while (performance.now() - started < sceneLength) {
+      if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+      if (recorderFailure) throw recorderFailure;
       const frameNow = performance.now();
       const elapsedSceneSeconds = (frameNow - started) / 1000;
       const progress = Math.min(elapsedSceneSeconds / sceneDurations[index], 1);
@@ -1815,14 +1830,14 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   recorder.stop();
   const result = await finished;
   const thumbnail = thumbnailPromise ? await thumbnailPromise : null;
-  ambientMusic.stop();
-  if (voiceoverElement) { voiceoverElement.pause(); voiceoverElement.removeAttribute('src'); voiceoverElement.load(); }
-  if (backgroundMusicElement) { backgroundMusicElement.pause(); backgroundMusicElement.removeAttribute('src'); backgroundMusicElement.load(); }
-  videoStream.getTracks().forEach(track => track.stop());
-  audioDestination.stream.getTracks().forEach(track => track.stop());
-  combinedStream.getTracks().forEach(track => track.stop());
-  await audioContext.close().catch(() => {});
+  await cleanupRender();
   return { video: result, thumbnail };
+  } catch (error) {
+    try { if (recorder.state !== 'inactive') recorder.stop(); } catch {}
+    await finished.catch(() => {});
+    await cleanupRender();
+    throw error;
+  }
 }
 
 renderButton.addEventListener('click', async () => {
