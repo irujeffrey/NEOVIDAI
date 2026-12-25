@@ -175,11 +175,19 @@ async function getLocalProject(id) {
   });
 }
 
+function restoreLocalMediaItems(items) {
+  return (Array.isArray(items) ? items : []).map((item) => {
+    if (!item?.localBlob || typeof URL.createObjectURL !== 'function') return item;
+    const url = URL.createObjectURL(item.localBlob);
+    return { ...item, preview: url, url };
+  });
+}
+
 async function getLocalMedia(projectId) {
   const db = await openLocalProjectDb();
   return new Promise((resolve, reject) => {
     const request = db.transaction('media', 'readonly').objectStore('media').get(projectId);
-    request.onsuccess = () => resolve(request.result?.items || []);
+    request.onsuccess = () => resolve(restoreLocalMediaItems(request.result?.items || []));
     request.onerror = () => reject(request.error || new Error('Could not load saved project visuals.'));
   });
 }
@@ -196,13 +204,29 @@ async function putLocalMedia(projectId, items) {
   });
 }
 
+async function serializeLocalMediaItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const localUrl = [item.preview, item.url].find((value) => typeof value === 'string' && value.startsWith('blob:'));
+  if (localUrl) {
+    const response = await fetch(localUrl);
+    if (!response.ok) throw new Error('A local visual could not be read for saving.');
+    const blob = await response.blob();
+    if (!/^image\\//i.test(blob.type) && !/^video\\//i.test(blob.type)) return null;
+    if (blob.size > 25 * 1024 * 1024) throw new Error('A local visual is larger than the 25 MB per-file storage limit.');
+    return {
+      type: typeof item.type === 'string' ? item.type.slice(0, 20) : (blob.type.startsWith('video/') ? 'video' : 'image'),
+      preview: '', url: '', page: '#',
+      author: typeof item.author === 'string' ? item.author.slice(0, 80) : 'Local upload',
+      generated: false, localBlob: blob
+    };
+  }
+  return sanitizeBackupMedia([item])[0] || null;
+}
+
 async function cacheProjectMedia(projectId, items) {
   try {
-    const safeItems = sanitizeBackupMedia(items);
-    const containsOnlySessionUploads = Array.isArray(items) && items.length > 0 &&
-      items.every((item) => typeof item?.preview === 'string' && item.preview.startsWith('blob:'));
-    if (containsOnlySessionUploads && !safeItems.length) return true;
-    await putLocalMedia(projectId, safeItems);
+    const storedItems = (await Promise.all((Array.isArray(items) ? items : []).slice(0, 40).map(serializeLocalMediaItem))).filter(Boolean);
+    if (storedItems.length || !items?.length) await putLocalMedia(projectId, storedItems);
     return true;
   } catch (error) {
     if (mediaNote) mediaNote.textContent = 'Your project was saved, but this browser could not cache its visuals: ' + error.message;
