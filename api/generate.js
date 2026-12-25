@@ -1,5 +1,5 @@
 const { normalizeVisualBible, normalizeSceneVisuals } = require('./_lib/visual-continuity');
-const { scriptSceneCount, expandScriptScenes, expandTopicScenes } = require('./_lib/scene-planning');
+const { scriptSceneCount, expandScriptScenes, expandTopicScenes, hasCompleteSceneContent } = require('./_lib/scene-planning');
 
 function topicSceneCount(topic) {
   return Math.max(5, Math.min(10, 4 + Math.ceil(topic.length / 90)));
@@ -119,7 +119,7 @@ module.exports = async function handler(req, res) {
     if (!plan || typeof plan !== 'object' || typeof plan.title !== 'string' ||
         typeof plan.hook !== 'string' || !Array.isArray(plan.scenes) ||
         plan.scenes.length < 1 || plan.scenes.length > 40 ||
-        !plan.scenes.every((scene) => scene && typeof scene.visual === 'string' && typeof scene.narration === 'string')) {
+        !hasCompleteSceneContent(plan.scenes)) {
       return res.status(502).json({ error: 'Gemini returned a video plan in an unexpected format. Please try again.' });
     }
     const visualBible = normalizeVisualBible(plan.visualBible, visualContinuity, creativeDirection);
