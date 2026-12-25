@@ -6,10 +6,11 @@ module.exports = async function handler(req, res) {
   try { session = await getUser(req, res); }
   catch (error) { return res.status(503).json({ error: error.message || 'Sign-in service unavailable.' }); }
   if (!session) return res.status(401).json({ error: req.body?.action === 'transcribe' ? 'Sign in before transcribing audio.' : 'Sign in before generating AI scene images.' });
-  if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) {
-    return res.status(503).json({ error: 'AI image generation is not configured. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to the Vercel project environment.' });
-  }
   const { action, prompt, aspectRatio, audioBase64, audioMimeType } = req.body || {};
+  if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) {
+    const service = action === 'transcribe' ? 'Audio transcription' : 'AI image generation';
+    return res.status(503).json({ error: `${service} is not configured. Add CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN to the Vercel project environment.` });
+  }
   if (action === 'transcribe') {
     if (typeof audioBase64 !== 'string' || !audioBase64.trim()) return res.status(400).json({ error: 'An audio file is required for transcription.' });
     if (audioBase64.length > 35 * 1024 * 1024) return res.status(413).json({ error: 'Audio is too large for free transcription. Choose an audio file under approximately 25 MB.' });
