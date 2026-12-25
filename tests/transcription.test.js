@@ -56,7 +56,7 @@ test('missing Cloudflare configuration names the requested service', async () =>
       headers: { cookie: 'neovidai_access=test-token' }
     });
     assert.equal(transcription.statusCode, 503);
-    assert.match(transcription.body.error, /^Audio transcription is not configured\\./);
+    assert.match(transcription.body.error, /^Audio transcription is not configured\./);
 
     const image = await invoke(handler, {
       method: 'POST',
@@ -64,7 +64,7 @@ test('missing Cloudflare configuration names the requested service', async () =>
       headers: { cookie: 'neovidai_access=test-token' }
     });
     assert.equal(image.statusCode, 503);
-    assert.match(image.body.error, /^AI image generation is not configured\\./);
+    assert.match(image.body.error, /^AI image generation is not configured\./);
     assert.equal(providerCalls, 0);
   } finally {
     global.fetch = previousFetch;
