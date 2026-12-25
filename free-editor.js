@@ -103,6 +103,11 @@ function buildCompactSceneImagePrompt(plan, scene) {
   visualBiblePanel.className = 'free-template-panel';
   visualBiblePanel.innerHTML = '<strong>Project visual bible · continuity lock</strong><p class="free-edit-note">Keep recurring people, places, props and visual style consistent. These details are reused whenever you generate or regenerate an AI scene image.</p><div class="free-bible-grid"><label>Visual style<input id="freeBibleStyle" type="text" maxlength="240" placeholder="Photorealistic cinematic documentary"></label><label>Colour palette<input id="freeBiblePalette" type="text" maxlength="180" placeholder="Warm earth tones, muted highlights"></label><label>Recurring characters · one per line<textarea id="freeBibleCharacters" rows="3" maxlength="1800" placeholder="Describe each recurring character fixed appearance and clothing"></textarea></label><label>Recurring locations · one per line<textarea id="freeBibleLocations" rows="3" maxlength="1800" placeholder="Describe recurring locations and their defining details"></textarea></label><label>Continuity rules · one per line<textarea id="freeBibleRules" rows="4" maxlength="2200" placeholder="Rules that must remain true in every scene"></textarea></label></div>';
   editor.querySelector('.free-timeline').before(visualBiblePanel);
+  const continuityAuditPanel = document.createElement('section');
+  continuityAuditPanel.className = 'free-template-panel';
+  continuityAuditPanel.id = 'freeContinuityAudit';
+  continuityAuditPanel.innerHTML = '<strong>Visual continuity review</strong><p class="free-edit-note">A quick structural check of your scenes. These are suggestions, not AI judgements; review the actual images and story context before rendering.</p><div id="freeContinuityAuditResults" aria-live="polite"></div>';
+  visualBiblePanel.after(continuityAuditPanel);
   const bibleStyleInput = visualBiblePanel.querySelector('#freeBibleStyle');
   const biblePaletteInput = visualBiblePanel.querySelector('#freeBiblePalette');
   const bibleCharactersInput = visualBiblePanel.querySelector('#freeBibleCharacters');
@@ -724,10 +729,45 @@ function buildCompactSceneImagePrompt(plan, scene) {
       editor.querySelector('#freeVoiceNote').textContent = error.message;
     } finally { button.disabled = false; button.textContent = 'AI video clip'; }
   }
+  function renderContinuityAudit(active) {
+    const output = continuityAuditPanel.querySelector('#freeContinuityAuditResults');
+    const scenes = Array.isArray(active?.scenes) ? active.scenes : [];
+    const issues = [];
+    scenes.forEach((scene, index) => {
+      const visual = String(scene.visual || '').trim();
+      const prompt = String(scene.visualPrompt || '').trim();
+      if (!visual && !prompt) issues.push('Scene ' + (index + 1) + ': no visual direction or AI image prompt.');
+      else if (!visual) issues.push('Scene ' + (index + 1) + ': add a short visual direction for easier review.');
+      if (visual && prompt && visual.toLowerCase() === prompt.toLowerCase()) issues.push('Scene ' + (index + 1) + ': visual direction and AI prompt are identical; consider adding shot, setting or camera details.');
+    });
+    const repeated = new Map();
+    scenes.forEach((scene, index) => {
+      const key = String(scene.visual || scene.visualPrompt || '').trim().toLowerCase().replace(/\\s+/g, ' ');
+      if (key.length > 24) {
+        if (!repeated.has(key)) repeated.set(key, []);
+        repeated.get(key).push(index + 1);
+      }
+    });
+    for (const indexes of repeated.values()) if (indexes.length > 1) issues.push('Scenes ' + indexes.join(', ') + ': identical visual descriptions may create repetitive imagery.');
+    output.replaceChildren();
+    const summary = document.createElement('p');
+    summary.className = 'free-edit-note';
+    summary.textContent = issues.length ? issues.length + ' item(s) to review across ' + scenes.length + ' scene(s).' : 'No obvious structural continuity issues found across ' + scenes.length + ' scene(s).';
+    output.append(summary);
+    if (issues.length) {
+      const list = document.createElement('ul');
+      list.className = 'free-edit-note';
+      list.style.cssText = 'margin:6px 0 0;padding-left:20px;line-height:1.6';
+      issues.slice(0, 12).forEach(issue => { const item = document.createElement('li'); item.textContent = issue; list.append(item); });
+      if (issues.length > 12) { const more = document.createElement('li'); more.textContent = (issues.length - 12) + ' more item(s).'; list.append(more); }
+      output.append(list);
+    }
+  }
   function renderEditor() {
     const active = getPlan();
     list.replaceChildren();
     if (!active || !Array.isArray(active.scenes)) return;
+    renderContinuityAudit(active);
     renderMusicControls(active);
     projectNameInput.value = active.projectName || document.querySelector('#topic')?.value || active.title || '';
     const bible = active.visualBible && typeof active.visualBible === 'object' ? active.visualBible : {};
