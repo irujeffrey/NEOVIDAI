@@ -727,6 +727,7 @@ async function loadProjects() {
           voiceInput.value = currentPlan.voice;
         }
         renderPlan(currentPlan);
+        window.neovidaiNavigate?.('studio');
         if (project.render_url) {
           cloudinaryLink.href = project.render_url;
           cloudinaryLink.hidden = false;
@@ -1342,6 +1343,7 @@ mediaSearch?.addEventListener('keydown', (event) => {
 });
 
 document.querySelector('#newProjectButton').addEventListener('click', async () => {
+  window.neovidaiNavigate?.('studio');
   if (window.neovidaiFlushEditorSave) await window.neovidaiFlushEditorSave();
   currentPlan = null;
   currentProjectId = null;
