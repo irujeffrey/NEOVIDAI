@@ -7,7 +7,7 @@ async function handleYouTubeUpload(req, res) {
     const auth = await getAccessToken(req, res);
     if (!auth.accessToken) return res.status(401).json({ error: 'Connect YouTube before publishing.' });
     if (auth.setCookie) appendCookies(res, auth.setCookie);
-    const { videoUrl, title, description = '', privacyStatus = 'private', tags = [], publishAt, categoryId = '24', madeForKids = false } = req.body || {};
+    const { videoUrl, title, description = '', privacyStatus = 'private', tags = [], publishAt, categoryId = '24', madeForKids = false, containsSyntheticMedia = false, language = 'en' } = req.body || {};
     if (typeof videoUrl !== 'string' || typeof title !== 'string' || !videoUrl || !title.trim()) {
       return res.status(400).json({ error: 'A saved video and title are required.' });
     }
@@ -46,14 +46,17 @@ async function handleYouTubeUpload(req, res) {
     const allowedCategories = new Set(['10','17','19','20','22','23','24','25','26','27','28']);
     if (!allowedCategories.has(String(categoryId))) return res.status(400).json({ error: 'Choose a valid YouTube category.' });
     if (typeof madeForKids !== 'boolean') return res.status(400).json({ error: 'Audience setting must be true or false.' });
+    if (typeof containsSyntheticMedia !== 'boolean') return res.status(400).json({ error: 'Synthetic media disclosure must be true or false.' });
+    if (typeof language !== 'string' || !/^[a-z]{2,3}(?:-[A-Z]{2})?$/.test(language)) return res.status(400).json({ error: 'Choose a valid video language.' });
     const metadata = {
       snippet: {
         title: title.trim().slice(0, 100),
         categoryId: String(categoryId),
+        defaultLanguage: language,
         description: String(description).slice(0, 5000),
         tags: Array.isArray(tags) ? tags.slice(0, 30).map((tag) => String(tag).replace(/[^\p{L}\p{N}_ -]/gu, '').trim().slice(0, 30)).filter(Boolean) : []
       },
-      status: { privacyStatus, selfDeclaredMadeForKids: madeForKids, ...(scheduledAt ? { publishAt: scheduledAt } : {}) }
+      status: { privacyStatus, selfDeclaredMadeForKids: madeForKids, containsSyntheticMedia, ...(scheduledAt ? { publishAt: scheduledAt } : {}) }
     };
     const start = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
       method: 'POST',
