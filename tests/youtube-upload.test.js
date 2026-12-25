@@ -111,7 +111,7 @@ test('YouTube upload sends a future publishAt as a private scheduled video', asy
     const handler = require('../api/youtube/status');
     const res = await invoke(handler, { method: 'POST', headers: { cookie: tokenCookie() }, body: {
       videoUrl: 'https://res.cloudinary.com/demo/video/upload/f_mp4/v1/sample.mp4',
-      title: 'Scheduled video', privacyStatus: 'private', publishAt, categoryId: '27', madeForKids: false, tags: ['education','learning']
+      title: 'Scheduled video', privacyStatus: 'private', publishAt, categoryId: '27', madeForKids: false, containsSyntheticMedia: true, language: 'en-US', tags: ['education','learning']
     } });
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.scheduledAt, publishAt);
@@ -122,6 +122,8 @@ test('YouTube upload sends a future publishAt as a private scheduled video', asy
     assert.equal(metadata.snippet.categoryId, '27');
     assert.deepEqual(metadata.snippet.tags, ['education','learning']);
     assert.equal(metadata.status.selfDeclaredMadeForKids, false);
+    assert.equal(metadata.status.containsSyntheticMedia, true);
+    assert.equal(metadata.snippet.defaultLanguage, 'en-US');
   } finally {
     global.fetch = previous.fetch;
     if (previous.url === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.url;
