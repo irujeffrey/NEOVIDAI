@@ -115,10 +115,20 @@ const publishPlatform = document.querySelector('#publishPlatform');
 const publishTitle = document.querySelector('#publishTitle');
 const publishDescription = document.querySelector('#publishDescription');
 const publishHashtags = document.querySelector('#publishHashtags');
+const publishTags = document.querySelector('#publishTags');
+const generatePublishMetadataButton = document.querySelector('#generatePublishMetadata');
+const youtubeCategory = document.querySelector('#youtubeCategory');
+const youtubeMadeForKids = document.querySelector('#youtubeMadeForKids');
+const youtubeSyntheticMedia = document.querySelector('#youtubeSyntheticMedia');
+const youtubeLanguage = document.querySelector('#youtubeLanguage');
+const youtubeUploadThumbnail = document.querySelector('#youtubeUploadThumbnail');
 const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
 const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
 const youtubePrivacy = document.querySelector('#youtubePrivacy');
+const youtubePublishMode = document.querySelector('#youtubePublishMode');
+const youtubeScheduleWrap = document.querySelector('#youtubeScheduleWrap');
+const youtubeScheduleAt = document.querySelector('#youtubeScheduleAt');
 const publishYoutubeButton = document.querySelector('#publishYoutubeButton');
 const youtubeVideoLink = document.querySelector('#youtubeVideoLink');
 const publishingHistoryPanel = document.querySelector('#publishingHistoryPanel');
@@ -389,23 +399,44 @@ function clearRenderedDraft() {
   mp4Link.hidden = true;
 }
 
+function generateVideoPublishingMetadata(plan) {
+  const scenes = Array.isArray(plan?.scenes) ? plan.scenes : [];
+  const source = [plan?.title, plan?.hook, plan?.sourceText, plan?.sourceScript, ...scenes.flatMap(scene => [scene?.visual, scene?.visualPrompt, scene?.narration])]
+    .filter(value => typeof value === 'string').join(' ');
+  const words = source.toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [];
+  const stop = new Set('the and for with that this from your you are was were has have had its into about after before then than them they their there here what when where which while will would could should can may might not but all any each how why who our out use using used video scene story make made more most some such just very over under also through between'.split(' '));
+  const counts = new Map();
+  for (const word of words) if (!stop.has(word) && !/^\d+$/.test(word)) counts.set(word, (counts.get(word) || 0) + 1);
+  const keywords = [...counts].sort((a,b) => b[1]-a[1] || a[0].localeCompare(b[0])).map(([word]) => word).slice(0, 12);
+  const title = String(plan?.title || plan?.sourceText || 'NEOVIDAI video').replace(/\s+/g, ' ').trim().slice(0, 100);
+  const hook = String(plan?.hook || '').trim();
+  const summary = scenes.map(scene => String(scene?.narration || scene?.visual || '').trim()).filter(Boolean).slice(0, 4).join(' ');
+  const descriptionParts = [hook, summary && summary !== hook ? summary : '', keywords.length ? 'Topics: ' + keywords.slice(0, 6).join(', ') + '.' : '', 'Created with NEOVIDAI.'];
+  const hashtags = [...new Set(['#NEOVIDAI', ...keywords.slice(0, 5).map(word => '#' + word.replace(/[^a-z0-9]/g, ''))])].join(' ');
+  return { title, description: descriptionParts.filter(Boolean).join('\n\n').slice(0, 5000), hashtags, tags: keywords.slice(0, 12).join(', ') };
+}
+
 function getPublishingMetadata(plan) {
   const saved = plan?.publishing || {};
+  const generated = generateVideoPublishingMetadata(plan || {});
   return {
     platform: ['youtube', 'tiktok', 'instagram', 'facebook'].includes(saved.platform) ? saved.platform : 'youtube',
-    title: typeof saved.title === 'string' ? saved.title : (plan?.title || ''),
-    description: typeof saved.description === 'string' ? saved.description : (plan?.hook || ''),
-    hashtags: typeof saved.hashtags === 'string' ? saved.hashtags : ''
+    title: typeof saved.title === 'string' ? saved.title : generated.title,
+    description: typeof saved.description === 'string' ? saved.description : generated.description,
+    hashtags: typeof saved.hashtags === 'string' ? saved.hashtags : generated.hashtags,
+    tags: typeof saved.tags === 'string' ? saved.tags : generated.tags
   };
 }
 
 function renderPublishingPanel(plan) {
   if (!publishPlatform || !publishTitle || !publishDescription || !publishHashtags || !downloadPublishPack) return;
+  if (generatePublishMetadataButton) generatePublishMetadataButton.disabled = !plan;
   if (!plan) {
     publishPlatform.value = 'youtube';
     publishTitle.value = '';
     publishDescription.value = '';
     publishHashtags.value = '';
+    if (publishTags) publishTags.value = '';
     downloadPublishPack.disabled = true;
     publishStatus.textContent = 'Generate or open a project to prepare its publishing details.';
     renderPublishingHistory(null);
@@ -416,6 +447,7 @@ function renderPublishingPanel(plan) {
   publishTitle.value = metadata.title;
   publishDescription.value = metadata.description;
   publishHashtags.value = metadata.hashtags;
+  if (publishTags) publishTags.value = metadata.tags;
   downloadPublishPack.disabled = false;
   publishStatus.textContent = 'Publishing details are ready to edit. Download a package when you are satisfied.';
   renderPublishingHistory(plan);
@@ -429,7 +461,7 @@ function renderPublishingHistory(plan) {
   history.slice(0, 12).forEach((entry) => {
     const row = document.createElement('div'); row.className = 'publishing-history-item';
     const label = document.createElement('strong'); label.textContent = (entry.platform || 'YouTube') + ' · ' + (entry.visibility || 'private');
-    const detail = document.createElement('small'); detail.textContent = new Date(entry.at).toLocaleString() + (entry.title ? ' · ' + entry.title : '');
+    const detail = document.createElement('small'); detail.textContent = (entry.scheduledAt ? 'Scheduled for ' + new Date(entry.scheduledAt).toLocaleString() + ' · added ' : '') + new Date(entry.at).toLocaleString() + (entry.title ? ' · ' + entry.title : '');
     row.append(label, detail);
     if (entry.url) { const link = document.createElement('a'); link.href = entry.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Open video'; row.append(link); }
     publishingHistoryList.append(row);
@@ -489,7 +521,8 @@ function savePublishingMetadata() {
       platform: publishPlatform.value,
       title: publishTitle.value.trim(),
       description: publishDescription.value.trim(),
-      hashtags: publishHashtags.value.trim()
+      hashtags: publishHashtags.value.trim(),
+      tags: publishTags?.value.trim() || ''
     }
   };
   currentPlan = next;
@@ -909,8 +942,21 @@ document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventList
   showToast('You are up to date. Publishing alerts will appear here when channel connections are available.');
 });
 
-[publishPlatform, publishTitle, publishDescription, publishHashtags].forEach((field) => {
+[publishPlatform, publishTitle, publishDescription, publishHashtags, publishTags].forEach((field) => {
   field?.addEventListener('change', savePublishingMetadata);
+});
+
+generatePublishMetadataButton?.addEventListener('click', () => {
+  const active = window.neovidaiPlan || currentPlan;
+  if (!active) return;
+  const generated = generateVideoPublishingMetadata(active);
+  publishTitle.value = generated.title;
+  publishDescription.value = generated.description;
+  publishHashtags.value = generated.hashtags;
+  if (publishTags) publishTags.value = generated.tags;
+  savePublishingMetadata();
+  publishStatus.textContent = 'Title, description, hashtags and search tags generated from this video. Review and edit before publishing.';
+  showToast('Publishing details generated from your video.');
 });
 downloadPublishPack?.addEventListener('click', () => {
   if (!currentPlan) return;
@@ -929,7 +975,10 @@ downloadPublishPack?.addEventListener('click', () => {
     'HASHTAGS',
     metadata.hashtags,
     '',
-    'Note: This file prepares your post details. It does not publish or connect to a social account.'
+    'YOUTUBE SEARCH TAGS',
+    metadata.tags,
+    '',
+    'Note: Generated metadata is based on the current video plan. Review it before publishing.'
   ].join('\n');
   const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -1377,49 +1426,113 @@ async function refreshYouTubeStatus() {
   }
 }
 
+function updateYouTubeScheduleControls() {
+  const scheduled = youtubePublishMode?.value === 'schedule';
+  if (youtubeScheduleWrap) youtubeScheduleWrap.hidden = !scheduled;
+  if (youtubeScheduleAt) {
+    youtubeScheduleAt.required = scheduled;
+    const minimum = new Date(Date.now() + 2 * 60_000);
+    const localMinimum = new Date(minimum.getTime() - minimum.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+    youtubeScheduleAt.min = localMinimum;
+  }
+  if (youtubePrivacy) {
+    if (scheduled) youtubePrivacy.value = 'private';
+    youtubePrivacy.disabled = scheduled;
+  }
+  if (publishYoutubeButton) publishYoutubeButton.textContent = scheduled ? '◷ Schedule video on YouTube' : '↗ Publish rendered video to YouTube';
+}
+youtubePublishMode?.addEventListener('change', updateYouTubeScheduleControls);
+updateYouTubeScheduleControls();
+
 publishYoutubeButton?.addEventListener('click', async () => {
   const active = window.neovidaiPlan || currentPlan;
   if (!active?.mp4Url) {
     showToast('Render your video and save it to Cloudinary before publishing.');
     return;
   }
-  if (youtubePrivacy.value === 'public' && !window.confirm('This will publish the video publicly on your YouTube channel. Anyone may be able to view it. Continue?')) return;
+  const isScheduled = youtubePublishMode?.value === 'schedule';
+  let publishAt = null;
+  if (isScheduled) {
+    publishAt = youtubeScheduleAt?.value ? new Date(youtubeScheduleAt.value) : null;
+    if (!publishAt || !Number.isFinite(publishAt.getTime()) || publishAt.getTime() <= Date.now() + 60_000) {
+      showToast('Choose a publication time at least one minute in the future.');
+      return;
+    }
+    if (!window.confirm('Schedule this video to publish automatically on YouTube at ' + publishAt.toLocaleString() + '?')) return;
+  } else if (youtubePrivacy.value === 'public' && !window.confirm('This will publish the video publicly on your YouTube channel. Anyone may be able to view it. Continue?')) return;
   publishYoutubeButton.disabled = true;
-  publishYoutubeButton.textContent = 'Publishing…';
-  youtubeChannelStatus.textContent = 'Uploading your video to YouTube. Keep this page open.';
+  publishYoutubeButton.textContent = isScheduled ? 'Scheduling…' : 'Publishing…';
+  youtubeChannelStatus.textContent = isScheduled ? 'Uploading and scheduling your video on YouTube. Keep this page open.' : 'Uploading your video to YouTube. Keep this page open.';
   try {
-    const tags = publishHashtags.value.trim().split(/\s+/).map((tag) => tag.replace(/^#/, '')).filter(Boolean).slice(0, 30);
+    const tags = (publishTags?.value || '').split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 30);
+    const description = [publishDescription.value.trim(), publishHashtags.value.trim()].filter(Boolean).join('\n\n');
     const response = await fetch('/api/youtube/status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         videoUrl: active.mp4Url,
         title: publishTitle.value.trim() || active.title || 'NEOVIDAI video',
-        description: publishDescription.value.trim(),
+        description,
         tags,
-        privacyStatus: youtubePrivacy.value
+        categoryId: youtubeCategory?.value || '24',
+        language: youtubeLanguage?.value || 'en',
+        madeForKids: Boolean(youtubeMadeForKids?.checked),
+        containsSyntheticMedia: Boolean(youtubeSyntheticMedia?.checked),
+        privacyStatus: isScheduled ? 'private' : youtubePrivacy.value,
+        ...(isScheduled ? { publishAt: publishAt.toISOString() } : {})
       })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
-    const publishEntry = { platform: 'YouTube', title: publishTitle.value.trim() || active.title || 'NEOVIDAI video', videoId: data.id || '', url: data.url || '', visibility: youtubePrivacy.value, at: new Date().toISOString() };
+    let thumbnailWarning = '';
+    if (youtubeUploadThumbnail?.checked && thumbnailUrl && data.id) {
+      try {
+        const thumbResponse = await fetch(thumbnailUrl);
+        if (!thumbResponse.ok) throw new Error('Generated thumbnail could not be read.');
+        const thumbBlob = await thumbResponse.blob();
+        if (thumbBlob.size > 2 * 1024 * 1024) throw new Error('Generated thumbnail exceeds YouTube’s 2 MB limit.');
+        const bytes = new Uint8Array(await thumbBlob.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        const thumbUpload = await fetch('/api/youtube/thumbnail', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ videoId: data.id, mimeType: thumbBlob.type || 'image/png', imageBase64: btoa(binary) })
+        });
+        const thumbData = await thumbUpload.json();
+        if (!thumbUpload.ok) throw new Error(thumbData.error || 'YouTube thumbnail upload failed.');
+      } catch (thumbError) { thumbnailWarning = ' Video uploaded, but thumbnail was not set: ' + thumbError.message; }
+    }
+    const publishEntry = {
+      platform: 'YouTube',
+      title: publishTitle.value.trim() || active.title || 'NEOVIDAI video',
+      videoId: data.id || '',
+      url: data.url || '',
+      visibility: isScheduled ? 'scheduled' : youtubePrivacy.value,
+      scheduledAt: data.scheduledAt || null,
+      at: new Date().toISOString()
+    };
     currentPlan = { ...active, youtubeUrl: data.url, youtubeVideoId: data.id, publishingHistory: [publishEntry, ...(Array.isArray(active.publishingHistory) ? active.publishingHistory : [])].slice(0, 12) };
     window.neovidaiPlan = currentPlan;
     renderPublishingHistory(currentPlan);
     if (window.neovidaiSaveCurrentPlan) await window.neovidaiSaveCurrentPlan(currentPlan);
-    try { await setCurrentProjectStatus('published'); }
-    catch (statusError) { youtubeChannelStatus.textContent = 'Published, but project status could not be updated: ' + statusError.message; }
+    if (!isScheduled) {
+      try { await setCurrentProjectStatus('published'); }
+      catch (statusError) { youtubeChannelStatus.textContent = 'Published, but project status could not be updated: ' + statusError.message; }
+    }
     if (youtubeVideoLink) {
       youtubeVideoLink.href = data.url || '';
       youtubeVideoLink.hidden = !data.url;
+      youtubeVideoLink.textContent = isScheduled ? 'Open scheduled YouTube video' : 'Open published YouTube video';
     }
-    youtubeChannelStatus.textContent = 'Published: ' + (data.title || currentPlan.title);
-    showToast('Your video has been published to YouTube.');
+    const scheduledLabel = data.scheduledAt ? new Date(data.scheduledAt).toLocaleString() : publishAt?.toLocaleString();
+    youtubeChannelStatus.textContent = (isScheduled ? 'Scheduled for ' + scheduledLabel : 'Published: ' + (data.title || currentPlan.title)) + thumbnailWarning;
+    showToast(isScheduled ? 'Your video has been scheduled on YouTube.' : 'Your video has been published to YouTube.');
   } catch (error) {
     youtubeChannelStatus.textContent = error.message;
     showToast(error.message);
   } finally {
-    publishYoutubeButton.textContent = '↗ Publish rendered video to YouTube';
+    publishYoutubeButton.textContent = youtubePublishMode?.value === 'schedule' ? '◷ Schedule video on YouTube' : '↗ Publish rendered video to YouTube';
     publishYoutubeButton.disabled = !youtubeConnected || !(currentPlan?.mp4Url);
   }
 });

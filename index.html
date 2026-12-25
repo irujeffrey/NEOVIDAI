@@ -186,27 +186,47 @@
         <section class="projects-section page-view" data-page-view="publishing" id="publishing">
           <div class="section-heading"><div><p class="eyebrow">Publishing preparation</p><h2>Prepare your video to publish</h2></div><span class="muted small">Create a reusable post package</span></div>
           <div class="publishing-panel">
-            <p class="muted publishing-note">Prepare your title, description and hashtags for your chosen platform. This creates a downloadable package; it does not connect to or publish on social accounts.</p>
+            <p class="muted publishing-note">Generate publishing details from your video, review the title, description, hashtags and search tags, then publish now or schedule directly to your connected YouTube channel.</p>
             <div class="publishing-grid">
               <label>Destination platform
                 <select id="publishPlatform"><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram Reels</option><option value="facebook">Facebook Reels</option></select>
               </label>
               <label>Post title
-                <input id="publishTitle" type="text" maxlength="180" placeholder="Your video title">
+                <input id="publishTitle" type="text" maxlength="100" placeholder="Your video title">
               </label>
             </div>
             <label for="publishDescription">Description / caption
               <textarea id="publishDescription" rows="4" maxlength="5000" placeholder="Write the description or caption for your video..."></textarea>
             </label>
+            <div class="publishing-actions"><button class="secondary-button" id="generatePublishMetadata" type="button" disabled>✦ Generate details from this video</button><span class="muted small">Uses this video's script, scenes and topic.</span></div>
             <label for="publishHashtags">Hashtags
-              <input id="publishHashtags" type="text" maxlength="1000" placeholder="#NEOVIDAI #VideoCreator">
+              <input id="publishHashtags" type="text" maxlength="1000" placeholder="#VideoTopic #NEOVIDAI">
+            </label>
+            <label for="publishTags">YouTube search tags (comma-separated)
+              <input id="publishTags" type="text" maxlength="500" placeholder="video topic, related keywords, channel">
             </label>
             <div class="publishing-actions"><button class="secondary-button" id="downloadPublishPack" type="button" disabled>Download publishing package</button><span class="muted small" id="publishStatus">Generate or open a project to prepare its publishing details.</span></div>
             <div class="publishing-actions youtube-publishing-actions">
               <span class="muted small" id="youtubeChannelStatus">YouTube is not connected.</span>
+              <label>Publish timing
+                <select id="youtubePublishMode"><option value="now" selected>Publish immediately</option><option value="schedule">Schedule for later</option></select>
+              </label>
+              <label id="youtubeScheduleWrap" hidden>Publication date and time
+                <input id="youtubeScheduleAt" type="datetime-local">
+                <small class="muted small">Uses your device's local time. YouTube will publish the video automatically at this time.</small>
+              </label>
               <label>Visibility
                 <select id="youtubePrivacy"><option value="private" selected>Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select>
               </label>
+              <label>YouTube category
+                <select id="youtubeCategory"><option value="24" selected>Entertainment</option><option value="22">People &amp; Blogs</option><option value="27">Education</option><option value="26">Howto &amp; Style</option><option value="28">Science &amp; Technology</option><option value="20">Gaming</option><option value="10">Music</option><option value="23">Comedy</option><option value="25">News &amp; Politics</option><option value="17">Sports</option><option value="19">Travel &amp; Events</option></select>
+              </label>
+              <label>Video language
+                <select id="youtubeLanguage"><option value="en" selected>English</option><option value="en-US">English (United States)</option><option value="en-GB">English (United Kingdom)</option><option value="es">Spanish</option><option value="fr">French</option><option value="pt">Portuguese</option><option value="ar">Arabic</option><option value="hi">Hindi</option><option value="yo">Yoruba</option><option value="ha">Hausa</option><option value="ig">Igbo</option></select>
+              </label>
+              <label class="youtube-kids-option"><input id="youtubeMadeForKids" type="checkbox"> This video is made for kids</label>
+              <label class="youtube-kids-option"><input id="youtubeSyntheticMedia" type="checkbox"> This video contains realistic AI-generated or altered content that could be mistaken for real footage</label>
+              <label class="youtube-kids-option"><input id="youtubeUploadThumbnail" type="checkbox" checked> Upload the generated video thumbnail</label>
               <button class="secondary-button" id="publishYoutubeButton" type="button" disabled>↗ Publish rendered video to YouTube</button>
               <a class="download-link" id="youtubeVideoLink" hidden target="_blank" rel="noopener noreferrer">Open published YouTube video</a>
             </div>
