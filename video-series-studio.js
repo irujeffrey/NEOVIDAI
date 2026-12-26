@@ -158,12 +158,12 @@
         }
         if (part.mp4Url) {
           controls.uploadButton.textContent = '✓ Saved to Cloudinary';
-          controls.publishButton.disabled = false;
+          controls.publishButton.disabled = Boolean(part.youtubeUrl || part.youtubeVideoId || part.youtubeScheduledAt);
         }
         if (part.youtubeUrl) {
           controls.publishStatus.textContent = 'Published Part ' + (index + 1) + ': ' + part.youtubeUrl;
         } else if (part.youtubeScheduledAt) {
-          controls.publishStatus.textContent = 'Scheduled for ' + part.youtubeScheduledAt;
+          controls.publishStatus.textContent = 'Scheduled for ' + part.youtubeScheduledAt + '. Publishing is locked to prevent an accidental duplicate.';
         }
       });
       if (audioStatus) audioStatus.textContent = 'Your previous Video Series Studio draft was restored from this device.';
