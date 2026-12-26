@@ -151,3 +151,18 @@ test('restored published or scheduled series parts cannot be accidentally publis
   assert.ok(script.includes('controls.publishButton.disabled = Boolean(part.youtubeUrl || part.youtubeVideoId || part.youtubeScheduledAt)'));
   assert.ok(script.includes('Publishing is locked to prevent an accidental duplicate.'));
 });
+
+
+test('clearing a series draft deletes the IndexedDB record, prevents stale queued saves, and revokes local preview URLs', () => {
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  const clearHandler = script.slice(script.indexOf("clearButton.addEventListener('click'"), script.indexOf("narrationInput.addEventListener('input'"));
+  assert.ok(script.includes('let draftCleared = false'));
+  assert.ok(script.includes('if (draftCleared) return;'));
+  assert.ok(clearHandler.includes('draftCleared = true'));
+  assert.ok(clearHandler.includes('activeSeriesRender.renderCancelled = true'));
+  assert.ok(clearHandler.includes('URL.revokeObjectURL(url)'));
+  assert.ok(clearHandler.includes('draftSaveQueue = draftSaveQueue.then(() => clearStoredDraft())'));
+  assert.ok(clearHandler.includes('window.neovidaiVideoSeriesDraft = null'));
+  assert.ok(clearHandler.includes('Wait for the current transcription or scene-planning task to finish before clearing.'));
+  assert.ok(!clearHandler.includes('updateDraft()'));
+});
