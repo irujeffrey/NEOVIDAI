@@ -133,6 +133,92 @@
     updateDraft();
   }
 
+  async function renderSeriesPart(index) {
+    const part = currentParts[index];
+    const controls = partCardNodes[index]?._seriesRender;
+    if (!part || !part.scenePlan || !controls || activeSeriesRender) return;
+    const plan = part.scenePlan;
+    if (!Array.isArray(plan.scenes) || !plan.scenes.length) return;
+    const selectedFormat = document.getElementById('format')?.value || 'short';
+    const aspectRatio = selectedFormat === 'landscape' ? '16:9' : selectedFormat === 'square' ? '1:1' : '9:16';
+    const renderFormat = selectedFormat === 'landscape' || selectedFormat === 'square' ? selectedFormat : 'portrait';
+    part.renderCancelled = false;
+    part.rendering = true;
+    activeSeriesRender = part;
+    controls.renderButton.disabled = true;
+    controls.cancelButton.hidden = false;
+    controls.renderProgress.hidden = false;
+    controls.renderProgress.value = 0;
+    controls.renderStatus.textContent = 'Preparing scene visuals for part ' + (index + 1) + '…';
+    controls.output.replaceChildren();
+    try {
+      const visuals = [];
+      for (let sceneIndex = 0; sceneIndex < plan.scenes.length; sceneIndex += 1) {
+        if (part.renderCancelled) throw new Error('Rendering cancelled.');
+        const scene = plan.scenes[sceneIndex];
+        controls.renderStatus.textContent = 'Generating visual ' + (sceneIndex + 1) + ' of ' + plan.scenes.length + '…';
+        const prompt = [
+          'Photorealistic cinematic scene image. No text, captions, logos or watermark.',
+          'Story: ' + String(part.customTitle || plan.title || '').slice(0, 100),
+          'Visual style: ' + String(plan.creativeDirection || 'cinematic').slice(0, 100),
+          'Scene: ' + String(scene.visualPrompt || scene.visual || scene.narration || scene.title || '').slice(0, 900),
+          'Maintain consistent characters, clothing, locations and props across this video part.'
+        ].join(' ');
+        const response = await fetch('/api/generate-image', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ aspectRatio, prompt })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Visual generation failed for scene ' + (sceneIndex + 1) + '.');
+        if (!data.dataUrl || !data.dataUrl.startsWith('data:image/')) throw new Error('The image provider returned an invalid visual for scene ' + (sceneIndex + 1) + '.');
+        visuals.push({ type: 'image', preview: data.dataUrl, url: data.dataUrl, generated: true });
+        controls.renderProgress.value = Math.round((sceneIndex + 1) / plan.scenes.length * 25);
+      }
+      if (part.renderCancelled) throw new Error('Rendering cancelled.');
+      plan.title = part.customTitle || plan.title || 'Part ' + (index + 1);
+      plan.media = visuals;
+      plan.renderQuality = plan.renderQuality || 'standard';
+      controls.renderStatus.textContent = 'All scene visuals ready. Rendering the video…';
+      const result = await window.neovidaiRenderSeriesPart(plan, (progress, scene, total) => {
+        if (part.renderCancelled) return;
+        controls.renderProgress.value = 25 + Math.round(Math.max(0, Math.min(1, progress)) * 75);
+        controls.renderStatus.textContent = progress >= 1
+          ? 'Finalizing part ' + (index + 1) + '…'
+          : 'Rendering scene ' + scene + ' of ' + total + ' · ' + controls.renderProgress.value + '%';
+      }, { format: renderFormat, shouldCancel: () => part.renderCancelled });
+      if (part.renderCancelled) throw new Error('Rendering cancelled.');
+      if (part.renderUrl) URL.revokeObjectURL(part.renderUrl);
+      if (part.thumbnailUrl) URL.revokeObjectURL(part.thumbnailUrl);
+      part.renderUrl = URL.createObjectURL(result.video);
+      part.thumbnailUrl = result.thumbnail ? URL.createObjectURL(result.thumbnail) : null;
+      const video = document.createElement('video');
+      video.controls = true; video.playsInline = true; video.preload = 'metadata'; video.src = part.renderUrl;
+      const download = document.createElement('a');
+      download.className = 'download-link'; download.href = part.renderUrl;
+      download.download = 'neovidai-part-' + (index + 1) + '.webm'; download.textContent = 'Download Part ' + (index + 1) + ' video';
+      controls.output.append(video, download);
+      if (part.thumbnailUrl) {
+        const thumbnail = document.createElement('img');
+        thumbnail.src = part.thumbnailUrl; thumbnail.alt = 'Part ' + (index + 1) + ' thumbnail preview';
+        const thumbDownload = document.createElement('a');
+        thumbDownload.className = 'download-link'; thumbDownload.href = part.thumbnailUrl;
+        thumbDownload.download = 'neovidai-part-' + (index + 1) + '-thumbnail.png'; thumbDownload.textContent = 'Download custom thumbnail';
+        controls.output.append(thumbnail, thumbDownload);
+      }
+      controls.renderProgress.value = 100;
+      controls.renderStatus.textContent = 'Part ' + (index + 1) + ' video is ready. It is independent of the other parts.';
+      updateDraft();
+    } catch (error) {
+      controls.renderStatus.textContent = error.message || 'This part could not be rendered. Retry this part.';
+    } finally {
+      part.rendering = false;
+      activeSeriesRender = null;
+      controls.renderButton.disabled = !part.scenePlan;
+      controls.cancelButton.hidden = true;
+      updateDraft();
+    }
+  }
+
   generatePlansButton?.addEventListener('click', async () => {
     if (!currentParts.length) {
       if (plansStatus) plansStatus.textContent = 'Split and review your narration before generating scene plans.';
