@@ -84,3 +84,13 @@ test('series parts render independently with generated visuals, per-part cancell
   assert.ok(app.includes('window.neovidaiRenderVisualDraft = renderVisualDraft;'));
   assert.ok(script.includes('if (!part || !part.scenePlan || !controls || activeSeriesRender) return;'));
 });
+
+
+test('each video series part has its own validated custom thumbnail upload', () => {
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  assert.ok(script.includes("thumbnailInput.accept = 'image/png,image/jpeg,.png,.jpg,.jpeg'"));
+  assert.ok(script.includes("!['image/png', 'image/jpeg'].includes(file.type) || file.size > 2 * 1024 * 1024"));
+  assert.ok(script.includes('customThumbnailFile = file'));
+  assert.ok(script.includes('customThumbnailUrl = URL.createObjectURL(file)'));
+  assert.ok(script.includes('Custom thumbnail selected for Part '));
+});
