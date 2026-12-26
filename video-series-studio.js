@@ -42,7 +42,7 @@
   function renderParts(result) {
     partsList.replaceChildren();
     partCardNodes = [];
-    currentParts = result.parts.map((part) => ({ ...part, customTitle: part.title, scenePlan: null, renderUrl: null, thumbnailUrl: null, rendering: false, renderCancelled: false }));
+    currentParts = result.parts.map((part) => ({ ...part, customTitle: part.title, scenePlan: null, renderUrl: null, thumbnailUrl: null, rendering: false, renderCancelled: false, customThumbnailFile: null, customThumbnailUrl: null }));
 
     result.parts.forEach((part, index) => {
       const card = document.createElement('article');
@@ -109,6 +109,34 @@
       renderActions.append(renderButton, cancelButton);
       card.append(renderActions, renderStatus, renderProgress, output);
       card._seriesRender = { renderButton, cancelButton, renderStatus, renderProgress, output };
+      const thumbnailLabel = document.createElement('label');
+      thumbnailLabel.className = 'series-custom-thumbnail';
+      thumbnailLabel.textContent = 'Custom thumbnail for this part (PNG/JPEG, max 2 MB)';
+      const thumbnailInput = document.createElement('input');
+      thumbnailInput.type = 'file'; thumbnailInput.accept = 'image/png,image/jpeg,.png,.jpg,.jpeg';
+      thumbnailInput.addEventListener('change', () => {
+        const file = thumbnailInput.files && thumbnailInput.files[0];
+        if (!file) return;
+        if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+          thumbnailInput.value = '';
+          renderStatus.textContent = 'Choose a PNG or JPEG image no larger than 2 MB.';
+          return;
+        }
+        if (currentParts[index].customThumbnailUrl) URL.revokeObjectURL(currentParts[index].customThumbnailUrl);
+        currentParts[index].customThumbnailFile = file;
+        currentParts[index].customThumbnailUrl = URL.createObjectURL(file);
+        const preview = document.createElement('img');
+        preview.src = currentParts[index].customThumbnailUrl;
+        preview.alt = 'Custom thumbnail for part ' + (index + 1);
+        preview.className = 'series-custom-thumbnail-preview';
+        const oldPreview = card.querySelector('.series-custom-thumbnail-preview');
+        if (oldPreview) oldPreview.remove();
+        thumbnailLabel.append(preview);
+        renderStatus.textContent = 'Custom thumbnail selected for Part ' + (index + 1) + '. It will be available for this part’s YouTube publishing step.';
+        updateDraft();
+      });
+      thumbnailLabel.append(thumbnailInput);
+      card.append(thumbnailLabel);
       const planPanel = document.createElement('section');
       planPanel.className = 'series-scene-plan';
       const planHeading = document.createElement('strong');
