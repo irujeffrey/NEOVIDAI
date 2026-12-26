@@ -12,6 +12,8 @@
   const resultWarning = document.getElementById('seriesSplitWarning');
   const partsList = document.getElementById('seriesPartsList');
   const clearButton = document.getElementById('clearSeriesButton');
+  const generatePlansButton = document.getElementById('generateSeriesPlansButton');
+  const plansStatus = document.getElementById('seriesPlansStatus');
   const audioInput = document.getElementById('seriesAudioFile');
   const transcribeButton = document.getElementById('transcribeSeriesAudio');
   const audioStatus = document.getElementById('seriesAudioStatus');
@@ -22,6 +24,7 @@
   const helper = window.NEOVIDAIVideoSeries;
 
   let currentParts = [];
+  let partCardNodes = [];
   let sourceAudioFile = null;
   let transcriptionResult = null;
 
@@ -37,7 +40,8 @@
 
   function renderParts(result) {
     partsList.replaceChildren();
-    currentParts = result.parts.map((part) => ({ ...part, customTitle: part.title }));
+    partCardNodes = [];
+    currentParts = result.parts.map((part) => ({ ...part, customTitle: part.title, scenePlan: null }));
 
     result.parts.forEach((part, index) => {
       const card = document.createElement('article');
@@ -74,6 +78,9 @@
       narration.addEventListener('input', () => {
         currentParts[index].narration = narration.value;
         currentParts[index].wordCount = helper.countWords(narration.value);
+        currentParts[index].scenePlan = null;
+        const planStatus = card.querySelector('.series-scene-plan-status');
+        if (planStatus) planStatus.textContent = 'Narration changed. Generate this part’s scene plan again.';
         duration.textContent = currentParts[index].wordCount + ' words · approx. ' + Math.max(1, Math.ceil(currentParts[index].wordCount / 2.3 / 60)) + ' min';
         updateDraft();
       });
@@ -82,16 +89,89 @@
       const note = document.createElement('p');
       note.className = 'series-part-note';
       note.textContent = 'This part is prepared independently. Rendering, thumbnails and YouTube scheduling will be added in later production steps.';
-      card.append(heading, titleLabel, narrationLabel, note);
+      const planPanel = document.createElement('section');
+      planPanel.className = 'series-scene-plan';
+      const planHeading = document.createElement('strong');
+      planHeading.textContent = 'Scene plan';
+      const planStatus = document.createElement('p');
+      planStatus.className = 'series-scene-plan-status';
+      planStatus.textContent = 'Not generated yet.';
+      const sceneList = document.createElement('ol');
+      sceneList.className = 'series-scene-plan-list';
+      planPanel.append(planHeading, planStatus, sceneList);
+      card.append(heading, titleLabel, narrationLabel, note, planPanel);
       partsList.append(card);
+      partCardNodes.push(card);
     });
 
     resultSummary.textContent = result.actualPartCount + ' parts created · ' + result.totalWords + ' words total. Review and edit each part below.';
     resultWarning.textContent = result.warning || '';
     resultWarning.hidden = !result.warning;
+    if (generatePlansButton) generatePlansButton.disabled = false;
+    if (plansStatus) plansStatus.textContent = 'Generate a separate scene plan for each part. Plans are created one part at a time.';
     resultPanel.hidden = false;
     updateDraft();
   }
+
+  generatePlansButton?.addEventListener('click', async () => {
+    if (!currentParts.length) {
+      if (plansStatus) plansStatus.textContent = 'Split and review your narration before generating scene plans.';
+      return;
+    }
+    const settings = {
+      detailLevel: document.getElementById('detailLevel')?.value || 'standard',
+      format: document.getElementById('format')?.selectedOptions?.[0]?.textContent || '9:16',
+      voice: document.getElementById('voice')?.value || 'default',
+      mediaSource: document.getElementById('mediaSource')?.value || 'Stock media',
+      creativeDirection: document.getElementById('creativeDirection')?.value || '',
+      visualContinuity: document.getElementById('visualContinuity')?.value || ''
+    };
+    generatePlansButton.disabled = true;
+    const originalLabel = generatePlansButton.textContent;
+    try {
+      for (let index = 0; index < currentParts.length; index += 1) {
+        const part = currentParts[index];
+        const card = partCardNodes[index];
+        const status = card?.querySelector('.series-scene-plan-status');
+        const list = card?.querySelector('.series-scene-plan-list');
+        if (status) status.textContent = 'Generating scene plan…';
+        if (list) list.replaceChildren();
+        if (plansStatus) plansStatus.textContent = 'Generating scene plan ' + (index + 1) + ' of ' + currentParts.length + '…';
+        generatePlansButton.textContent = 'Planning ' + (index + 1) + '/' + currentParts.length + '…';
+        const response = await fetch('/api/generate', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ inputMode: 'script', topic: '', script: part.narration,
+            detailLevel: settings.detailLevel, format: settings.format, voice: settings.voice,
+            mediaSource: settings.mediaSource, creativeDirection: settings.creativeDirection,
+            visualContinuity: settings.visualContinuity })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Scene planning failed for part ' + (index + 1) + '.');
+        if (!Array.isArray(data.scenes) || !data.scenes.length) throw new Error('The planner returned no scenes for part ' + (index + 1) + '.');
+        part.scenePlan = data;
+        if (status) status.textContent = data.scenes.length + ' scenes planned for this part.';
+        if (list) data.scenes.forEach((scene, sceneIndex) => {
+          const item = document.createElement('li');
+          const title = document.createElement('strong');
+          title.textContent = scene.title || 'Scene ' + (sceneIndex + 1);
+          const detail = document.createElement('span');
+          detail.textContent = scene.narration || scene.visualPrompt || scene.visual || 'Scene details are ready.';
+          item.append(title, detail); list.append(item);
+        });
+        updateDraft();
+      }
+      if (plansStatus) plansStatus.textContent = 'Scene plans are ready for all ' + currentParts.length + ' parts. No videos have been rendered.';
+    } catch (error) {
+      if (plansStatus) plansStatus.textContent = error.message + ' Completed part plans are retained; retry to continue.';
+      const failedIndex = currentParts.findIndex((part) => !part.scenePlan);
+      const failedStatus = partCardNodes[failedIndex]?.querySelector('.series-scene-plan-status');
+      if (failedStatus) failedStatus.textContent = error.message;
+    } finally {
+      generatePlansButton.disabled = false;
+      generatePlansButton.textContent = originalLabel;
+      updateDraft();
+    }
+  });
 
   transcribeButton.addEventListener('click', async () => {
     const file = audioInput.files && audioInput.files[0];
@@ -191,6 +271,8 @@
     resultWarning.hidden = true;
     partsList.replaceChildren();
     currentParts = [];
+    partCardNodes = [];
+    if (plansStatus) plansStatus.textContent = '';
     updateDraft();
     narrationInput.focus();
   });
@@ -198,6 +280,7 @@
   narrationInput.addEventListener('input', () => {
     resultPanel.hidden = true;
     currentParts = [];
+    partCardNodes = [];
     updateDraft();
   });
 
@@ -211,6 +294,7 @@
   partCountInput.addEventListener('change', () => {
     resultPanel.hidden = true;
     currentParts = [];
+    partCardNodes = [];
     updateDraft();
   });
 })();
