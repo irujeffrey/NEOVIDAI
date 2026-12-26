@@ -1564,7 +1564,7 @@ window.neovidaiSeriesPublishing = {
     if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed.');
     return {
       secureUrl: data.secure_url,
-      mp4Url: data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\\.[^/.]+$/, '.mp4'),
+      mp4Url: data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4'),
       publicId: data.public_id
     };
   },
