@@ -144,3 +144,10 @@ test('editing a part narration invalidates stale rendered and uploadable output 
   assert.ok(script.includes('controls.publishButton.disabled = true'));
   assert.ok(script.includes('The previously published or scheduled YouTube video is unchanged.'));
 });
+
+
+test('restored published or scheduled series parts cannot be accidentally published a second time', () => {
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  assert.ok(script.includes('controls.publishButton.disabled = Boolean(part.youtubeUrl || part.youtubeVideoId || part.youtubeScheduledAt)'));
+  assert.ok(script.includes('Publishing is locked to prevent an accidental duplicate.'));
+});
