@@ -82,7 +82,11 @@
 
   function updateDraft() {
     const snapshot = {
-      parts: currentParts.map((part) => ({ ...part, renderUrl: null, thumbnailUrl: null, customThumbnailUrl: null, rendering: false, renderCancelled: false })),
+      parts: currentParts.map((part) => {
+        const scenePlan = part.scenePlan ? { ...part.scenePlan } : null;
+        if (scenePlan) delete scenePlan.media;
+        return { ...part, scenePlan, renderUrl: null, thumbnailUrl: null, customThumbnailUrl: null, rendering: false, renderCancelled: false };
+      }),
       sourceNarration: narrationInput.value,
       requestedPartCount: Number(partCountInput.value) || 2,
       sourceAudioFile,
@@ -617,7 +621,6 @@
   });
 
   clearButton.addEventListener('click', () => {
-    clearStoredDraft().catch(() => {});
     narrationInput.value = '';
     audioInput.value = '';
     sourceAudioFile = null;
