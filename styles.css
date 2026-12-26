@@ -251,3 +251,10 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .series-custom-thumbnail{display:grid;gap:8px;margin-top:14px;font-size:13px}
 .series-custom-thumbnail input{max-width:100%}
 .series-custom-thumbnail-preview{display:block;width:min(100%,240px);height:auto;border-radius:9px;object-fit:cover}
+
+
+.series-publish-panel{display:grid;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line,#444)}
+.series-publish-panel label{display:flex;align-items:center;gap:8px;font-size:13px}
+.series-publish-panel input[type="datetime-local"]{max-width:100%}
+.series-publish-status{font-size:13px;overflow-wrap:anywhere}
+.series-publish-status a{display:inline-block;margin-left:6px}
