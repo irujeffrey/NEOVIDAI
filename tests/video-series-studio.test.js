@@ -40,3 +40,17 @@ test('series page offers audio transcription using the existing NEOVIDAI transcr
   assert.ok(script.includes('sourceAudioFile'));
   assert.ok(script.includes('transcriptionResult'));
 });
+
+
+test('series page generates independent scene plans sequentially and keeps them with each part draft', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  assert.ok(html.includes('id="generateSeriesPlansButton"'));
+  assert.ok(html.includes('id="seriesPlansStatus"'));
+  assert.ok(script.includes("fetch('/api/generate'"));
+  assert.ok(script.includes("inputMode: 'script'"));
+  assert.ok(script.includes('part.scenePlan = data'));
+  assert.ok(script.includes('for (let index = 0; index < currentParts.length; index += 1)'));
+  assert.ok(script.includes('Narration changed. Generate this part’s scene plan again.'));
+  assert.ok(script.includes('No videos have been rendered.'));
+});
