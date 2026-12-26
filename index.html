@@ -22,6 +22,7 @@
           <a class="nav-item" href="/jingle-studio"><span class="nav-icon">♫</span>Jingle Studio</a>
           <a class="nav-item" href="/projects"><span class="nav-icon">▣</span>Projects</a>
           <a class="nav-item" href="/publishing"><span class="nav-icon">↗</span>Publishing</a>
+          <a class="nav-item" href="/video-series-studio"><span class="nav-icon">▤</span>Video Series</a>
           <a class="nav-item" href="/settings"><span class="nav-icon">⚙</span>Settings</a>
         </nav>
 
@@ -240,6 +241,33 @@
           </div>
         </section>
 
+        <section class="projects-section page-view" data-page-view="video-series-studio" id="video-series-studio">
+          <div class="section-heading"><div><p class="eyebrow">Multi-part production</p><h2>Video Series Studio</h2></div><span class="status-pill">Part-by-part workflow</span></div>
+          <div class="series-intro">
+            <p class="muted">Turn one long narration into a sequence of separate videos. NEOVIDAI balances the parts around complete sentence boundaries so the story is not cut in the middle of a sentence.</p>
+            <div class="series-workflow-steps"><span>1. Split narration</span><span>2. Review each part</span><span>3. Produce and schedule separately</span></div>
+          </div>
+          <div class="publishing-panel series-builder">
+            <form id="videoSeriesForm">
+              <label for="seriesNarration">Full narration transcript</label>
+              <textarea id="seriesNarration" rows="10" maxlength="60000" placeholder="Paste the complete transcript of your long narration here. The split will preserve the wording and keep full sentences together." required></textarea>
+              <p class="form-note">This first step uses a transcript. Audio-file transcription and direct audio splitting will be connected in a later batch.</p>
+              <div class="series-controls">
+                <label for="seriesPartCount">Number of parts
+                  <select id="seriesPartCount"><option value="2">2 parts</option><option value="3" selected>3 parts</option><option value="4">4 parts</option><option value="5">5 parts</option><option value="6">6 parts</option><option value="7">7 parts</option><option value="8">8 parts</option><option value="9">9 parts</option><option value="10">10 parts</option><option value="12">12 parts</option><option value="15">15 parts</option><option value="20">20 parts</option></select>
+                </label>
+                <div class="series-actions"><button class="primary-button" id="splitSeriesButton" type="submit">Split into parts →</button><button class="secondary-button" id="clearSeriesButton" type="button">Clear</button></div>
+              </div>
+            </form>
+          </div>
+          <section class="series-results" id="seriesSplitResult" hidden>
+            <div class="section-heading"><div><p class="eyebrow">Review your series</p><h3>Separate video parts</h3><p class="muted small" id="seriesSplitSummary"></p></div></div>
+            <p class="series-warning" id="seriesSplitWarning" role="status" hidden></p>
+            <div class="series-parts-list" id="seriesPartsList"></div>
+            <p class="series-next-note">Your reviewed split is held in this page for the next production step. No videos have been rendered or uploaded yet.</p>
+          </section>
+        </section>
+
         <section class="projects-section page-view" data-page-view="projects" id="projects">
           <div class="section-heading"><div><p class="eyebrow">Recent work</p><h2>Projects in progress</h2></div><div class="project-backup-actions"><button class="secondary-button" id="exportLocalBackup" type="button">Export local backup</button><button class="secondary-button" id="importLocalBackupButton" type="button">Import backup</button><input id="importLocalBackupFile" type="file" accept="application/json,.json" hidden></div></div>
           <div class="project-tools"><label class="project-search-label" for="projectSearch">Search your projects</label><input id="projectSearch" class="project-search" type="search" placeholder="Search by project name or status"><label for="projectStatusFilter">Status<select id="projectStatusFilter"><option value="all">All statuses</option><option value="script_ready">Script ready</option><option value="rendering">Rendering</option><option value="rendered">Rendered</option><option value="render_failed">Render failed</option><option value="published">Published</option></select></label><label for="projectSort">Sort<select id="projectSort"><option value="updated_desc">Updated newest</option><option value="updated_asc">Updated oldest</option><option value="title_asc">Title A–Z</option></select></label></div>
@@ -257,6 +285,8 @@
     <script src="app.js"></script>
     <script src="free-editor.js?v=20261223-1"></script>
     <script src="jingle-studio.js"></script>
+    <script src="video-series.js"></script>
+    <script src="video-series-studio.js"></script>
     <script src="navigation.js"></script>
   </body>
 </html>
