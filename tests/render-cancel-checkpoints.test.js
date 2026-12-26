@@ -13,11 +13,11 @@ test('cancellation is checked after scene media loading', () => {
   const loadEnd = renderSource.indexOf('const sceneMedia = await Promise.all');
   const nextStage = renderSource.indexOf('const previousFrame', loadEnd);
   assert.ok(loadEnd >= 0 && nextStage > loadEnd);
-  assert.match(renderSource.slice(loadEnd, nextStage), /if \(renderCancelRequested\) throw new Error\('Render cancelled by creator\.'\)/);
+  assert.match(renderSource.slice(loadEnd, nextStage), /if \(isCancelled\(\)\) throw new Error\('Render cancelled by creator\.'\)/);
 });
 
 test('cancellation is checked after the recorder finalizes the video blob', () => {
   const recorderStop = renderSource.indexOf('const result = await finished;');
   assert.ok(recorderStop >= 0);
-  assert.match(renderSource.slice(recorderStop, recorderStop + 180), /if \(renderCancelRequested\) throw new Error\('Render cancelled by creator\.'\)/);
+  assert.match(renderSource.slice(recorderStop, recorderStop + 180), /if \(isCancelled\(\)\) throw new Error\('Render cancelled by creator\.'\)/);
 });
