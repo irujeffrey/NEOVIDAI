@@ -1728,7 +1728,9 @@ function buildCaptionSegments(text, durationSeconds) {
   });
 }
 
-async function renderVisualDraft(plan, onProgress = () => {}) {
+async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
+  const isCancelled = () => typeof options.shouldCancel === 'function' ? Boolean(options.shouldCancel()) : renderCancelRequested;
+  const renderFormat = ['landscape', 'square', 'portrait'].includes(options.format) ? options.format : format.value;
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const audioContext = new AudioContext();
   await audioContext.resume();
@@ -1786,9 +1788,9 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   const highQuality = plan.renderQuality === 'high';
   const mobileRender = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches
     || (Number(navigator.deviceMemory) > 0 && Number(navigator.deviceMemory) <= 4);
-  const dimensions = format.value === 'landscape'
+  const dimensions = renderFormat === 'landscape'
     ? (mobileRender ? (highQuality ? [960, 540] : [854, 480]) : (highQuality ? [1920, 1080] : [1280, 720]))
-    : format.value === 'square'
+    : renderFormat === 'square'
       ? (mobileRender ? (highQuality ? [720, 720] : [540, 540]) : (highQuality ? [1080, 1080] : [720, 720]))
       : (mobileRender ? (highQuality ? [720, 1280] : [540, 960]) : (highQuality ? [1080, 1920] : [720, 1280]));
   [canvas.width, canvas.height] = dimensions;
@@ -1840,7 +1842,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       : media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
-  if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+  if (isCancelled()) throw new Error('Render cancelled by creator.');
   // Start audio only after scene media has loaded. This keeps narration time zero
   // aligned with the first rendered scene instead of losing audio during media loading.
   if (voiceoverElement) {
@@ -1866,7 +1868,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   previousFrame.width = canvas.width; previousFrame.height = canvas.height;
   const previousFrameContext = previousFrame.getContext('2d');
   for (let index = 0; index < scenes.length; index += 1) {
-    if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+    if (isCancelled()) throw new Error('Render cancelled by creator.');
     const scene = scenes[index];
     const activeMedia = sceneMedia[index];
     let videoTrimStart = 0;
@@ -1897,7 +1899,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     let lastProgressUpdate = 0;
     onProgress(elapsedBeforeScene / totalDuration, index + 1, scenes.length);
     while (performance.now() - started < sceneLength) {
-      if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+      if (isCancelled()) throw new Error('Render cancelled by creator.');
       if (recorderFailure) throw recorderFailure;
       const frameNow = performance.now();
       const elapsedSceneSeconds = (frameNow - started) / 1000;
@@ -2017,7 +2019,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   }
   recorder.stop();
   const result = await finished;
-  if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+  if (isCancelled()) throw new Error('Render cancelled by creator.');
   const thumbnail = thumbnailPromise ? await thumbnailPromise : null;
   await cleanupRender();
   return { video: result, thumbnail };
