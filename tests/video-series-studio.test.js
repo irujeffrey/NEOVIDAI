@@ -26,3 +26,17 @@ test('page controller edits parts locally and does not claim they have been rend
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.ok(html.includes('No videos have been rendered or uploaded yet.'));
 });
+
+
+test('series page offers audio transcription using the existing NEOVIDAI transcription module', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  assert.ok(html.includes('id="seriesAudioFile"'));
+  assert.ok(html.includes('id="transcribeSeriesAudio"'));
+  assert.ok(html.includes('id="seriesTranscriptionProgress"'));
+  assert.ok(html.includes('src="free-editor.js'));
+  assert.ok(html.indexOf('src="free-editor.js') < html.indexOf('src="video-series-studio.js"'));
+  assert.ok(script.includes('window.neovidaiTranscribeAudio(file'));
+  assert.ok(script.includes('sourceAudioFile'));
+  assert.ok(script.includes('transcriptionResult'));
+});
