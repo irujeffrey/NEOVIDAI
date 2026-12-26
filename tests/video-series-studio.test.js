@@ -23,5 +23,6 @@ test('page controller edits parts locally and does not claim they have been rend
   assert.ok(script.includes('window.neovidaiVideoSeriesDraft'));
   assert.ok(script.includes('currentParts[index].customTitle'));
   assert.ok(script.includes('currentParts[index].narration'));
-  assert.ok(script.includes('No videos have been rendered or uploaded yet.'));
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(html.includes('No videos have been rendered or uploaded yet.'));
 });
