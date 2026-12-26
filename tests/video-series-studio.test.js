@@ -94,3 +94,20 @@ test('each video series part has its own validated custom thumbnail upload', () 
   assert.ok(script.includes('customThumbnailUrl = URL.createObjectURL(file)'));
   assert.ok(script.includes('Custom thumbnail selected for Part '));
 });
+
+
+test('series parts can upload independently and publish or schedule with their own thumbnail', () => {
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.ok(script.includes('async function uploadSeriesPart(index)'));
+  assert.ok(script.includes('async function publishSeriesPart(index)'));
+  assert.ok(script.includes('part.mp4Url = result.mp4Url'));
+  assert.ok(script.includes('publishAt,'));
+  assert.ok(script.includes('thumbnailFile: part.customThumbnailFile || null'));
+  assert.ok(script.includes('thumbnailUrl: part.customThumbnailFile ? null : part.thumbnailUrl'));
+  assert.ok(script.includes('Schedule this part on YouTube'));
+  assert.ok(app.includes('window.neovidaiSeriesPublishing ='));
+  assert.ok(app.includes("fetch('/api/youtube/status'"));
+  assert.ok(app.includes("fetch('/api/youtube/thumbnail'"));
+  assert.ok(app.includes("replace(/\\.[^/.]+$/, '.mp4')"));
+});
