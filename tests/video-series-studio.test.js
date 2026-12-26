@@ -111,3 +111,25 @@ test('series parts can upload independently and publish or schedule with their o
   assert.ok(app.includes("fetch('/api/youtube/thumbnail'"));
   assert.ok(app.includes("replace(/\\.[^/.]+$/, '.mp4')"));
 });
+
+
+test('video series draft persists and restores part plans, blobs, thumbnails and publishing state in IndexedDB', () => {
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  assert.ok(script.includes("indexedDB.open(draftDatabaseName, 1)"));
+  assert.ok(script.includes("objectStore(draftStoreName).put(record, 'active')"));
+  assert.ok(script.includes("objectStore(draftStoreName).get('active')"));
+  assert.ok(script.includes('async function restoreDraft()'));
+  assert.ok(script.includes('part.videoBlob'));
+  assert.ok(script.includes('part.customThumbnailFile'));
+  assert.ok(script.includes('part.mp4Url'));
+  assert.ok(script.includes('part.youtubeUrl'));
+  assert.ok(script.includes('if (scenePlan) delete scenePlan.media'));
+  assert.ok(script.includes('restoreDraft();'));
+});
+
+test('video series production controls have mobile-sized touch targets and responsive media', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'styles.css'), 'utf8');
+  assert.ok(css.includes('.series-part-card button{min-height:44px'));
+  assert.ok(css.includes('.series-render-actions,.series-render-actions button,.series-publish-panel>button{width:100%}'));
+  assert.ok(css.includes('.series-render-output video{max-height:260px}'));
+});
