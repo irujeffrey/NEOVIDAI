@@ -133,3 +133,14 @@ test('video series production controls have mobile-sized touch targets and respo
   assert.ok(css.includes('.series-render-actions,.series-render-actions button,.series-publish-panel>button{width:100%}'));
   assert.ok(css.includes('.series-render-output video{max-height:260px}'));
 });
+
+
+test('editing a part narration invalidates stale rendered and uploadable output without altering the prior YouTube publication', () => {
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  assert.ok(script.includes('function invalidatePartProduction(index, reason)'));
+  assert.ok(script.includes('invalidatePartProduction(index, \'Narration changed.'));
+  assert.ok(script.includes('part.videoBlob = null'));
+  assert.ok(script.includes('part.mp4Url = null'));
+  assert.ok(script.includes('controls.publishButton.disabled = true'));
+  assert.ok(script.includes('The previously published or scheduled YouTube video is unchanged.'));
+});
