@@ -213,7 +213,7 @@
       narration.addEventListener('input', () => {
         currentParts[index].narration = narration.value;
         currentParts[index].wordCount = helper.countWords(narration.value);
-        currentParts[index].scenePlan = null;
+        invalidatePartProduction(index, 'Narration changed. Generate a new scene plan and render this updated part.');
         const planStatus = card.querySelector('.series-scene-plan-status');
         if (planStatus) planStatus.textContent = 'Narration changed. Generate this part’s scene plan again.';
         duration.textContent = currentParts[index].wordCount + ' words · approx. ' + Math.max(1, Math.ceil(currentParts[index].wordCount / 2.3 / 60)) + ' min';
@@ -315,6 +315,34 @@
     if (plansStatus) plansStatus.textContent = 'Generate a separate scene plan for each part. Plans are created one part at a time.';
     resultPanel.hidden = false;
     updateDraft();
+  }
+
+  function invalidatePartProduction(index, reason) {
+    const part = currentParts[index];
+    const controls = partCardNodes[index]?._seriesRender;
+    if (!part || !controls) return;
+    if (part.renderUrl) URL.revokeObjectURL(part.renderUrl);
+    if (part.thumbnailUrl) URL.revokeObjectURL(part.thumbnailUrl);
+    part.renderUrl = null;
+    part.thumbnailUrl = null;
+    part.videoBlob = null;
+    part.thumbnailBlob = null;
+    part.mp4Url = null;
+    part.cloudinaryUrl = null;
+    part.scenePlan = null;
+    controls.output.replaceChildren();
+    controls.renderProgress.hidden = true;
+    controls.renderProgress.value = 0;
+    controls.renderButton.disabled = true;
+    controls.uploadButton.disabled = true;
+    controls.uploadButton.textContent = 'Save this part to Cloudinary';
+    controls.publishButton.disabled = true;
+    controls.renderStatus.textContent = reason;
+    if (part.youtubeUrl || part.youtubeVideoId || part.youtubeScheduledAt) {
+      controls.publishStatus.textContent = 'The previously published or scheduled YouTube video is unchanged. This edited version must be rendered, uploaded and published separately.';
+    } else {
+      controls.publishStatus.textContent = 'Render and upload this updated part before publishing.';
+    }
   }
 
   async function uploadSeriesPart(index) {
