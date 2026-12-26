@@ -226,7 +226,11 @@
               </label>
               <label class="youtube-kids-option"><input id="youtubeMadeForKids" type="checkbox"> This video is made for kids</label>
               <label class="youtube-kids-option"><input id="youtubeSyntheticMedia" type="checkbox"> This video contains realistic AI-generated or altered content that could be mistaken for real footage</label>
-              <label class="youtube-kids-option"><input id="youtubeUploadThumbnail" type="checkbox" checked> Upload the generated video thumbnail</label>
+              <label class="youtube-kids-option"><input id="youtubeUploadThumbnail" type="checkbox" checked> Upload a thumbnail to YouTube</label>
+              <label>Custom thumbnail image (optional)
+                <input id="youtubeCustomThumbnail" type="file" accept="image/png,image/jpeg">
+                <small class="muted small">Choose your own PNG or JPEG (maximum 2 MB). If no custom image is selected, NEOVIDAI uses the generated video thumbnail.</small>
+              </label>
               <button class="secondary-button" id="publishYoutubeButton" type="button" disabled>↗ Publish rendered video to YouTube</button>
               <a class="download-link" id="youtubeVideoLink" hidden target="_blank" rel="noopener noreferrer">Open published YouTube video</a>
             </div>
