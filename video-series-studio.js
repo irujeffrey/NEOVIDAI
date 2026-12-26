@@ -27,6 +27,7 @@
   let partCardNodes = [];
   let sourceAudioFile = null;
   let transcriptionResult = null;
+  let activeSeriesRender = null;
 
   function updateDraft() {
     window.neovidaiVideoSeriesDraft = {
@@ -41,7 +42,7 @@
   function renderParts(result) {
     partsList.replaceChildren();
     partCardNodes = [];
-    currentParts = result.parts.map((part) => ({ ...part, customTitle: part.title, scenePlan: null }));
+    currentParts = result.parts.map((part) => ({ ...part, customTitle: part.title, scenePlan: null, renderUrl: null, thumbnailUrl: null, rendering: false, renderCancelled: false }));
 
     result.parts.forEach((part, index) => {
       const card = document.createElement('article');
@@ -88,7 +89,26 @@
 
       const note = document.createElement('p');
       note.className = 'series-part-note';
-      note.textContent = 'This part is prepared independently. Rendering, thumbnails and YouTube scheduling will be added in later production steps.';
+      note.textContent = 'Each part gets its own visuals, video render, preview and download. Render one part at a time to keep phone memory use manageable.';
+      const renderActions = document.createElement('div');
+      renderActions.className = 'series-render-actions';
+      const renderButton = document.createElement('button');
+      renderButton.type = 'button'; renderButton.className = 'primary-button';
+      renderButton.textContent = 'Generate visuals & render this part';
+      renderButton.disabled = true;
+      renderButton.addEventListener('click', () => renderSeriesPart(index));
+      const cancelButton = document.createElement('button');
+      cancelButton.type = 'button'; cancelButton.className = 'secondary-button';
+      cancelButton.textContent = 'Cancel this part'; cancelButton.hidden = true;
+      cancelButton.addEventListener('click', () => { if (currentParts[index]) currentParts[index].renderCancelled = true; });
+      const renderStatus = document.createElement('p');
+      renderStatus.className = 'series-render-status'; renderStatus.setAttribute('role', 'status'); renderStatus.setAttribute('aria-live', 'polite');
+      const renderProgress = document.createElement('progress');
+      renderProgress.className = 'series-render-progress'; renderProgress.max = 100; renderProgress.value = 0; renderProgress.hidden = true;
+      const output = document.createElement('div'); output.className = 'series-render-output';
+      renderActions.append(renderButton, cancelButton);
+      card.append(renderActions, renderStatus, renderProgress, output);
+      card._seriesRender = { renderButton, cancelButton, renderStatus, renderProgress, output };
       const planPanel = document.createElement('section');
       planPanel.className = 'series-scene-plan';
       const planHeading = document.createElement('strong');
@@ -150,6 +170,7 @@
         if (!Array.isArray(data.scenes) || !data.scenes.length) throw new Error('The planner returned no scenes for part ' + (index + 1) + '.');
         part.scenePlan = data;
         if (status) status.textContent = data.scenes.length + ' scenes planned for this part.';
+        if (card?._seriesRender?.renderButton) card._seriesRender.renderButton.disabled = false;
         if (list) data.scenes.forEach((scene, sceneIndex) => {
           const item = document.createElement('li');
           const title = document.createElement('strong');
