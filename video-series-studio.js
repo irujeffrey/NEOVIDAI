@@ -649,10 +649,13 @@
   });
 
   clearButton.addEventListener('click', async () => {
+    if (transcribeButton.disabled || generatePlansButton?.disabled) {
+      audioStatus.textContent = 'Wait for the current transcription or scene-planning task to finish before clearing.';
+      return;
+    }
     draftCleared = true;
     if (activeSeriesRender) {
-      const activePart = currentParts[activeSeriesRender.index];
-      if (activePart) activePart.renderCancelled = true;
+      activeSeriesRender.renderCancelled = true;
     }
     currentParts.forEach((part) => {
       [part.renderUrl, part.thumbnailUrl, part.customThumbnailUrl].filter(Boolean).forEach((url) => URL.revokeObjectURL(url));
