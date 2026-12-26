@@ -122,6 +122,7 @@ const youtubeMadeForKids = document.querySelector('#youtubeMadeForKids');
 const youtubeSyntheticMedia = document.querySelector('#youtubeSyntheticMedia');
 const youtubeLanguage = document.querySelector('#youtubeLanguage');
 const youtubeUploadThumbnail = document.querySelector('#youtubeUploadThumbnail');
+const youtubeCustomThumbnail = document.querySelector('#youtubeCustomThumbnail');
 const downloadPublishPack = document.querySelector('#downloadPublishPack');
 const publishStatus = document.querySelector('#publishStatus');
 const youtubeChannelStatus = document.querySelector('#youtubeChannelStatus');
@@ -1485,12 +1486,20 @@ publishYoutubeButton?.addEventListener('click', async () => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
     let thumbnailWarning = '';
-    if (youtubeUploadThumbnail?.checked && thumbnailUrl && data.id) {
+    if (youtubeUploadThumbnail?.checked && data.id && (youtubeCustomThumbnail?.files?.[0] || thumbnailUrl)) {
       try {
-        const thumbResponse = await fetch(thumbnailUrl);
-        if (!thumbResponse.ok) throw new Error('Generated thumbnail could not be read.');
-        const thumbBlob = await thumbResponse.blob();
-        if (thumbBlob.size > 2 * 1024 * 1024) throw new Error('Generated thumbnail exceeds YouTube’s 2 MB limit.');
+        const customFile = youtubeCustomThumbnail?.files?.[0];
+        let thumbBlob;
+        if (customFile) {
+          if (!['image/png', 'image/jpeg'].includes(customFile.type)) throw new Error('Choose a PNG or JPEG thumbnail image.');
+          if (customFile.size > 2 * 1024 * 1024) throw new Error('Custom thumbnail must be 2 MB or smaller.');
+          thumbBlob = customFile;
+        } else {
+          const thumbResponse = await fetch(thumbnailUrl);
+          if (!thumbResponse.ok) throw new Error('Generated thumbnail could not be read.');
+          thumbBlob = await thumbResponse.blob();
+          if (thumbBlob.size > 2 * 1024 * 1024) throw new Error('Generated thumbnail exceeds YouTube’s 2 MB limit.');
+        }
         const bytes = new Uint8Array(await thumbBlob.arrayBuffer());
         let binary = '';
         for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
