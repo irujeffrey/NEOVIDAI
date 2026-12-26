@@ -249,9 +249,13 @@
           </div>
           <div class="publishing-panel series-builder">
             <form id="videoSeriesForm">
+              <label for="seriesAudioFile">Upload long narration audio (optional)</label>
+              <input id="seriesAudioFile" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac">
+              <div class="series-audio-actions"><button class="secondary-button" id="transcribeSeriesAudio" type="button">Transcribe narration audio</button><span class="muted small" id="seriesAudioStatus" role="status" aria-live="polite">You can also paste a transcript below. Audio transcription reuses NEOVIDAI’s existing transcription workflow.</span></div>
+              <section class="series-transcription-progress" id="seriesTranscriptionProgress" role="status" aria-live="polite" hidden><strong id="seriesTranscriptionLabel">Preparing audio…</strong><progress id="seriesTranscriptionBar" max="100" value="0"></progress><span id="seriesTranscriptionDetail"></span></section>
               <label for="seriesNarration">Full narration transcript</label>
-              <textarea id="seriesNarration" rows="10" maxlength="60000" placeholder="Paste the complete transcript of your long narration here. The split will preserve the wording and keep full sentences together." required></textarea>
-              <p class="form-note">This first step uses a transcript. Audio-file transcription and direct audio splitting will be connected in a later batch.</p>
+              <textarea id="seriesNarration" rows="10" maxlength="60000" placeholder="Paste the complete transcript here, or upload audio and transcribe it. Review the transcript before splitting." required></textarea>
+              <p class="form-note">Audio is transcribed in segments using the existing provider configured for NEOVIDAI. Provider usage may consume its configured quota. Review the transcript before splitting; the audio itself is not yet cut into separate files.</p>
               <div class="series-controls">
                 <label for="seriesPartCount">Number of parts
                   <select id="seriesPartCount"><option value="2">2 parts</option><option value="3" selected>3 parts</option><option value="4">4 parts</option><option value="5">5 parts</option><option value="6">6 parts</option><option value="7">7 parts</option><option value="8">8 parts</option><option value="9">9 parts</option><option value="10">10 parts</option><option value="12">12 parts</option><option value="15">15 parts</option><option value="20">20 parts</option></select>
