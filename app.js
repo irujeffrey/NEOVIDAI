@@ -2031,6 +2031,8 @@ async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
   }
 }
 
+window.neovidaiRenderVisualDraft = renderVisualDraft;
+
 renderButton.addEventListener('click', async () => {
   if (!currentPlan) return;
   renderCancelRequested = false;
