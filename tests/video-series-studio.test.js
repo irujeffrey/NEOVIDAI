@@ -69,3 +69,18 @@ test('shared renderer supports per-series format and isolated cancellation witho
   assert.ok(renderer.includes(': format.value'));
   assert.ok(renderer.includes('if (isCancelled())'));
 });
+
+
+test('series parts render independently with generated visuals, per-part cancellation, previews and downloads', () => {
+  const script = fs.readFileSync(path.join(__dirname, '..', 'video-series-studio.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.ok(script.includes('async function renderSeriesPart(index)'));
+  assert.ok(script.includes("fetch('/api/generate-image'"));
+  assert.ok(script.includes('part.renderCancelled'));
+  assert.ok(script.includes('shouldCancel: () => part.renderCancelled'));
+  assert.ok(script.includes('window.neovidaiRenderSeriesPart'));
+  assert.ok(script.includes("download.download = 'neovidai-part-' + (index + 1) + '.webm'"));
+  assert.ok(script.includes('part.thumbnailUrl'));
+  assert.ok(app.includes('window.neovidaiRenderVisualDraft = renderVisualDraft;'));
+  assert.ok(script.includes('if (!part || !part.scenePlan || !controls || activeSeriesRender) return;'));
+});
