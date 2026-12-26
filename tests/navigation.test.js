@@ -22,6 +22,7 @@ test('legacy section links resolve to their dedicated pages', () => {
   assert.equal(resolvePageRoute('/', '#jingle-studio'), 'jingle-studio');
   assert.equal(resolvePageRoute('/', '#projects'), 'projects');
   assert.equal(resolvePageRoute('/', '#publishing'), 'publishing');
+  assert.equal(resolvePageRoute('/', '#video-series-studio'), 'video-series-studio');
   assert.equal(resolvePageRoute('/', '#settings'), 'settings');
 });
 
