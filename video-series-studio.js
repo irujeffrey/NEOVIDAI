@@ -29,6 +29,7 @@
   let transcriptionResult = null;
   let activeSeriesRender = null;
   let draftSaveQueue = Promise.resolve();
+  let draftCleared = false;
   const draftDatabaseName = 'neovidai-video-series';
   const draftStoreName = 'drafts';
 
@@ -81,6 +82,7 @@
   }
 
   function updateDraft() {
+    if (draftCleared) return;
     const snapshot = {
       parts: currentParts.map((part) => {
         const scenePlan = part.scenePlan ? { ...part.scenePlan } : null;
@@ -625,6 +627,7 @@
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    draftCleared = false;
     if (!helper) {
       resultWarning.textContent = 'The series splitting tool did not load. Refresh the page and try again.';
       resultWarning.hidden = false;
@@ -645,7 +648,15 @@
     renderParts(result);
   });
 
-  clearButton.addEventListener('click', () => {
+  clearButton.addEventListener('click', async () => {
+    draftCleared = true;
+    if (activeSeriesRender) {
+      const activePart = currentParts[activeSeriesRender.index];
+      if (activePart) activePart.renderCancelled = true;
+    }
+    currentParts.forEach((part) => {
+      [part.renderUrl, part.thumbnailUrl, part.customThumbnailUrl].filter(Boolean).forEach((url) => URL.revokeObjectURL(url));
+    });
     narrationInput.value = '';
     audioInput.value = '';
     sourceAudioFile = null;
@@ -658,11 +669,18 @@
     currentParts = [];
     partCardNodes = [];
     if (plansStatus) plansStatus.textContent = '';
-    updateDraft();
+    window.neovidaiVideoSeriesDraft = null;
+    draftSaveQueue = draftSaveQueue.then(() => clearStoredDraft()).then(() => {
+      if (audioStatus) audioStatus.textContent = 'Series draft cleared from this device.';
+    }).catch((error) => {
+      draftCleared = false;
+      if (audioStatus) audioStatus.textContent = 'The page was cleared, but the saved draft could not be deleted: ' + error.message;
+    });
     narrationInput.focus();
   });
 
   narrationInput.addEventListener('input', () => {
+    draftCleared = false;
     resultPanel.hidden = true;
     currentParts = [];
     partCardNodes = [];
@@ -670,6 +688,7 @@
   });
 
   audioInput.addEventListener('change', () => {
+    draftCleared = false;
     sourceAudioFile = audioInput.files && audioInput.files[0] || null;
     transcriptionResult = null;
     audioStatus.textContent = sourceAudioFile ? 'Audio selected. Click Transcribe narration audio to extract the spoken words.' : 'You can upload narration audio or paste a transcript.';
@@ -677,6 +696,7 @@
   });
 
   partCountInput.addEventListener('change', () => {
+    draftCleared = false;
     resultPanel.hidden = true;
     currentParts = [];
     partCardNodes = [];
