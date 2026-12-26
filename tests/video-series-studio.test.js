@@ -54,3 +54,18 @@ test('series page generates independent scene plans sequentially and keeps them 
   assert.ok(script.includes('Narration changed. Generate this part’s scene plan again.'));
   assert.ok(script.includes('No videos have been rendered.'));
 });
+
+
+test('shared renderer supports per-series format and isolated cancellation without changing Creator Studio defaults', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const start = app.indexOf('async function renderVisualDraft(');
+  const end = app.indexOf("\\nrenderButton.addEventListener('click'", start);
+  assert.ok(start >= 0 && end > start);
+  const renderer = app.slice(start, end);
+  assert.ok(renderer.includes('options = {}'));
+  assert.ok(renderer.includes('options.shouldCancel'));
+  assert.ok(renderer.includes('options.format'));
+  assert.ok(renderer.includes(': renderCancelRequested'));
+  assert.ok(renderer.includes(': format.value'));
+  assert.ok(renderer.includes('if (isCancelled())'));
+});
