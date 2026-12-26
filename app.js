@@ -1576,7 +1576,7 @@ window.neovidaiSeriesPublishing = {
       body: JSON.stringify({
         videoUrl: mp4Url,
         title: String(title || 'NEOVIDAI video').slice(0, 100),
-        description: [publishDescription?.value?.trim() || '', publishHashtags?.value?.trim() || ''].filter(Boolean).join('\\n\\n'),
+        description: [publishDescription?.value?.trim() || '', publishHashtags?.value?.trim() || ''].filter(Boolean).join('\n\n'),
         tags: (publishTags?.value || '').split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 30),
         categoryId: youtubeCategory?.value || '24',
         language: youtubeLanguage?.value || 'en',
