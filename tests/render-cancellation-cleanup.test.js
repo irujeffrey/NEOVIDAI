@@ -11,7 +11,7 @@ const renderSource = source.slice(start, end);
 
 test('render cancellation is checked during each animation frame, not only between scenes', () => {
   const frameLoop = renderSource.slice(renderSource.indexOf('while (performance.now() - started < sceneLength)'));
-  assert.match(frameLoop, /if \(renderCancelRequested\) throw new Error\('Render cancelled by creator\.'\)/);
+  assert.match(frameLoop, /if \(isCancelled\(\)\) throw new Error\('Render cancelled by creator\.'\)/);
 });
 
 test('recorder failures are surfaced during frame rendering', () => {

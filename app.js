@@ -1546,6 +1546,73 @@ publishYoutubeButton?.addEventListener('click', async () => {
   }
 });
 
+
+window.neovidaiSeriesPublishing = {
+  isConnected: () => youtubeConnected,
+  async upload(blob, filename) {
+    const signatureResponse = await fetch('/api/cloudinary');
+    const signature = await signatureResponse.json();
+    if (!signatureResponse.ok) throw new Error(signature.error || 'Cloudinary is not configured.');
+    const body = new FormData();
+    body.append('file', blob, filename || 'neovidai-series-part.webm');
+    body.append('api_key', signature.apiKey);
+    body.append('timestamp', signature.timestamp);
+    body.append('folder', signature.folder);
+    body.append('signature', signature.signature);
+    const response = await fetch('https://api.cloudinary.com/v1_1/' + signature.cloudName + '/video/upload', { method: 'POST', body });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed.');
+    return {
+      secureUrl: data.secure_url,
+      mp4Url: data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\.[^/.]+$/, '.mp4'),
+      publicId: data.public_id
+    };
+  },
+  async publish({ mp4Url, title, publishAt, thumbnailFile, thumbnailUrl }) {
+    if (!youtubeConnected) throw new Error('Connect your YouTube channel first.');
+    const scheduled = Boolean(publishAt);
+    const response = await fetch('/api/youtube/status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        videoUrl: mp4Url,
+        title: String(title || 'NEOVIDAI video').slice(0, 100),
+        description: [publishDescription?.value?.trim() || '', publishHashtags?.value?.trim() || ''].filter(Boolean).join('\n\n'),
+        tags: (publishTags?.value || '').split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 30),
+        categoryId: youtubeCategory?.value || '24',
+        language: youtubeLanguage?.value || 'en',
+        madeForKids: Boolean(youtubeMadeForKids?.checked),
+        containsSyntheticMedia: Boolean(youtubeSyntheticMedia?.checked),
+        privacyStatus: scheduled ? 'private' : (youtubePrivacy?.value || 'private'),
+        ...(scheduled ? { publishAt: new Date(publishAt).toISOString() } : {})
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
+    let thumbnailWarning = '';
+    if (data.id && (thumbnailFile || thumbnailUrl)) {
+      try {
+        let blob = thumbnailFile;
+        if (!blob && thumbnailUrl) {
+          const imageResponse = await fetch(thumbnailUrl);
+          if (!imageResponse.ok) throw new Error('Generated thumbnail could not be read.');
+          blob = await imageResponse.blob();
+        }
+        if (!['image/png', 'image/jpeg'].includes(blob.type) || blob.size > 2 * 1024 * 1024) throw new Error('YouTube thumbnails must be PNG or JPEG and no larger than 2 MB.');
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        const thumbResponse = await fetch('/api/youtube/thumbnail', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ videoId: data.id, mimeType: blob.type, imageBase64: btoa(binary) })
+        });
+        const thumbData = await thumbResponse.json();
+        if (!thumbResponse.ok) throw new Error(thumbData.error || 'Thumbnail upload failed.');
+      } catch (error) { thumbnailWarning = ' Video uploaded, but thumbnail was not set: ' + error.message; }
+    }
+    return { ...data, thumbnailWarning, scheduled };
+  }
+};
+
 youtubeButton.addEventListener('click', async () => {
   if (!currentUser) {
     authDialog.showModal();
@@ -1728,7 +1795,9 @@ function buildCaptionSegments(text, durationSeconds) {
   });
 }
 
-async function renderVisualDraft(plan, onProgress = () => {}) {
+async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
+  const isCancelled = () => typeof options.shouldCancel === 'function' ? Boolean(options.shouldCancel()) : renderCancelRequested;
+  const renderFormat = ['landscape', 'square', 'portrait'].includes(options.format) ? options.format : format.value;
   if (!('MediaRecorder' in window)) throw new Error('This browser does not support video rendering.');
   const audioContext = new AudioContext();
   await audioContext.resume();
@@ -1786,9 +1855,9 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   const highQuality = plan.renderQuality === 'high';
   const mobileRender = window.matchMedia?.('(max-width: 768px), (pointer: coarse)').matches
     || (Number(navigator.deviceMemory) > 0 && Number(navigator.deviceMemory) <= 4);
-  const dimensions = format.value === 'landscape'
+  const dimensions = renderFormat === 'landscape'
     ? (mobileRender ? (highQuality ? [960, 540] : [854, 480]) : (highQuality ? [1920, 1080] : [1280, 720]))
-    : format.value === 'square'
+    : renderFormat === 'square'
       ? (mobileRender ? (highQuality ? [720, 720] : [540, 540]) : (highQuality ? [1080, 1080] : [720, 720]))
       : (mobileRender ? (highQuality ? [720, 1280] : [540, 960]) : (highQuality ? [1080, 1920] : [720, 1280]));
   [canvas.width, canvas.height] = dimensions;
@@ -1840,7 +1909,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
       : media.length ? media[index % media.length] : null;
     return loadRenderMedia(item);
   }));
-  if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+  if (isCancelled()) throw new Error('Render cancelled by creator.');
   // Start audio only after scene media has loaded. This keeps narration time zero
   // aligned with the first rendered scene instead of losing audio during media loading.
   if (voiceoverElement) {
@@ -1866,7 +1935,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   previousFrame.width = canvas.width; previousFrame.height = canvas.height;
   const previousFrameContext = previousFrame.getContext('2d');
   for (let index = 0; index < scenes.length; index += 1) {
-    if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+    if (isCancelled()) throw new Error('Render cancelled by creator.');
     const scene = scenes[index];
     const activeMedia = sceneMedia[index];
     let videoTrimStart = 0;
@@ -1897,7 +1966,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     let lastProgressUpdate = 0;
     onProgress(elapsedBeforeScene / totalDuration, index + 1, scenes.length);
     while (performance.now() - started < sceneLength) {
-      if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+      if (isCancelled()) throw new Error('Render cancelled by creator.');
       if (recorderFailure) throw recorderFailure;
       const frameNow = performance.now();
       const elapsedSceneSeconds = (frameNow - started) / 1000;
@@ -2017,7 +2086,7 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
   }
   recorder.stop();
   const result = await finished;
-  if (renderCancelRequested) throw new Error('Render cancelled by creator.');
+  if (isCancelled()) throw new Error('Render cancelled by creator.');
   const thumbnail = thumbnailPromise ? await thumbnailPromise : null;
   await cleanupRender();
   return { video: result, thumbnail };
@@ -2028,6 +2097,8 @@ async function renderVisualDraft(plan, onProgress = () => {}) {
     throw error;
   }
 }
+
+window.neovidaiRenderVisualDraft = renderVisualDraft;
 
 renderButton.addEventListener('click', async () => {
   if (!currentPlan) return;

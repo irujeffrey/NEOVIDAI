@@ -6,6 +6,7 @@
     'jingle-studio': { path: '/jingle-studio', eyebrow: 'Jingle Studio', title: 'Create audio-led videos for your brand.' },
     projects: { path: '/projects', eyebrow: 'Your workspace', title: 'All your creative work in one place.' },
     publishing: { path: '/publishing', eyebrow: 'Publishing', title: 'Prepare your video for every platform.' },
+    'video-series-studio': { path: '/video-series-studio', eyebrow: 'Video Series Studio', title: 'Turn one long narration into a video series.' },
     settings: { path: '/settings', eyebrow: 'Workspace settings', title: 'Manage your NEOVIDAI workspace.' }
   });
 
@@ -19,6 +20,7 @@
         '#jingle-studio': 'jingle-studio',
         '#projects': 'projects',
         '#publishing': 'publishing',
+        '#video-series-studio': 'video-series-studio',
         '#settings': 'settings'
       };
       if (legacy[hash]) return legacy[hash];
