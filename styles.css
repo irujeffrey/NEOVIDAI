@@ -258,3 +258,21 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .series-publish-panel input[type="datetime-local"]{max-width:100%}
 .series-publish-status{font-size:13px;overflow-wrap:anywhere}
 .series-publish-status a{display:inline-block;margin-left:6px}
+
+
+/* Video Series Studio: compact, touch-friendly mobile layout */
+.series-part-card{overflow:hidden}
+.series-part-card button{min-height:44px;touch-action:manipulation}
+.series-render-actions button,.series-publish-panel button{min-height:44px}
+.series-part-card input[type="file"]{font-size:12px;max-width:100%}
+.series-part-card input[type="datetime-local"]{width:100%;min-height:44px}
+.series-render-output video{max-width:100%;object-fit:contain}
+.series-render-output a,.series-publish-status a{min-height:40px;display:inline-flex;align-items:center;overflow-wrap:anywhere}
+@media(max-width:700px){
+  .series-part-card{padding:12px;gap:12px}
+  .series-part-card input,.series-part-card textarea{font-size:16px}
+  .series-render-actions,.series-render-actions button,.series-publish-panel>button{width:100%}
+  .series-custom-thumbnail input{width:100%;font-size:14px}
+  .series-publish-panel label{align-items:flex-start;line-height:1.5}
+  .series-render-output video{max-height:260px}
+}
