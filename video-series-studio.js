@@ -28,21 +28,151 @@
   let sourceAudioFile = null;
   let transcriptionResult = null;
   let activeSeriesRender = null;
+  let draftSaveQueue = Promise.resolve();
+  const draftDatabaseName = 'neovidai-video-series';
+  const draftStoreName = 'drafts';
+
+  function openDraftDatabase() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('Local draft storage is unavailable in this browser.'));
+      const request = indexedDB.open(draftDatabaseName, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(draftStoreName)) request.result.createObjectStore(draftStoreName);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Could not open local draft storage.'));
+    });
+  }
+
+  async function writeStoredDraft(record) {
+    const db = await openDraftDatabase();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(draftStoreName, 'readwrite');
+        tx.objectStore(draftStoreName).put(record, 'active');
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('Could not save the series draft.'));
+        tx.onabort = () => reject(tx.error || new Error('Series draft save was interrupted.'));
+      });
+    } finally { db.close(); }
+  }
+
+  async function readStoredDraft() {
+    const db = await openDraftDatabase();
+    try {
+      return await new Promise((resolve, reject) => {
+        const request = db.transaction(draftStoreName, 'readonly').objectStore(draftStoreName).get('active');
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error || new Error('Could not restore the series draft.'));
+      });
+    } finally { db.close(); }
+  }
+
+  async function clearStoredDraft() {
+    const db = await openDraftDatabase();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(draftStoreName, 'readwrite');
+        tx.objectStore(draftStoreName).delete('active');
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error('Could not clear the saved draft.'));
+      });
+    } finally { db.close(); }
+  }
 
   function updateDraft() {
-    window.neovidaiVideoSeriesDraft = {
-      parts: currentParts.map((part) => ({ ...part })),
+    const snapshot = {
+      parts: currentParts.map((part) => ({ ...part, renderUrl: null, thumbnailUrl: null, customThumbnailUrl: null, rendering: false, renderCancelled: false })),
       sourceNarration: narrationInput.value,
       requestedPartCount: Number(partCountInput.value) || 2,
       sourceAudioFile,
-      transcription: transcriptionResult
+      transcription: transcriptionResult,
+      savedAt: Date.now()
     };
+    window.neovidaiVideoSeriesDraft = snapshot;
+    draftSaveQueue = draftSaveQueue.then(() => writeStoredDraft(snapshot)).catch((error) => {
+      if (audioStatus) audioStatus.textContent = 'Draft is available in this page, but local saving failed: ' + error.message;
+    });
+  }
+
+  async function restoreDraft() {
+    try {
+      const saved = await readStoredDraft();
+      if (!saved) return;
+      narrationInput.value = saved.sourceNarration || '';
+      partCountInput.value = String(saved.requestedPartCount || 3);
+      sourceAudioFile = saved.sourceAudioFile || null;
+      transcriptionResult = saved.transcription || null;
+      currentParts = Array.isArray(saved.parts) ? saved.parts : [];
+      if (!currentParts.length) {
+        window.neovidaiVideoSeriesDraft = saved;
+        return;
+      }
+      const totalWords = currentParts.reduce((sum, part) => sum + (Number(part.wordCount) || helper.countWords(part.narration)), 0);
+      renderParts({ parts: currentParts, actualPartCount: currentParts.length, totalWords, warning: '' });
+      currentParts.forEach((part, index) => {
+        const card = partCardNodes[index];
+        const controls = card?._seriesRender;
+        if (!controls) return;
+        if (part.scenePlan) {
+          const status = card.querySelector('.series-scene-plan-status');
+          const list = card.querySelector('.series-scene-plan-list');
+          if (status) status.textContent = part.scenePlan.scenes.length + ' scenes restored.';
+          if (list) part.scenePlan.scenes.forEach((scene, sceneIndex) => {
+            const item = document.createElement('li');
+            const title = document.createElement('strong');
+            title.textContent = scene.title || 'Scene ' + (sceneIndex + 1);
+            const detail = document.createElement('span');
+            detail.textContent = scene.narration || scene.visualPrompt || scene.visual || 'Scene details are ready.';
+            item.append(title, detail); list.append(item);
+          });
+          controls.renderButton.disabled = false;
+        }
+        if (part.customThumbnailFile) {
+          part.customThumbnailUrl = URL.createObjectURL(part.customThumbnailFile);
+          const preview = document.createElement('img');
+          preview.src = part.customThumbnailUrl;
+          preview.alt = 'Custom thumbnail for part ' + (index + 1);
+          preview.className = 'series-custom-thumbnail-preview';
+          card.querySelector('.series-custom-thumbnail')?.append(preview);
+        }
+        if (part.videoBlob) {
+          part.renderUrl = URL.createObjectURL(part.videoBlob);
+          const video = document.createElement('video');
+          video.controls = true; video.playsInline = true; video.preload = 'metadata'; video.src = part.renderUrl;
+          const download = document.createElement('a');
+          download.className = 'download-link'; download.href = part.renderUrl;
+          download.download = 'neovidai-part-' + (index + 1) + '.webm'; download.textContent = 'Download Part ' + (index + 1) + ' video';
+          controls.output.append(video, download);
+          controls.uploadButton.disabled = false;
+        }
+        if (part.thumbnailBlob) {
+          part.thumbnailUrl = URL.createObjectURL(part.thumbnailBlob);
+          const image = document.createElement('img');
+          image.src = part.thumbnailUrl; image.alt = 'Generated thumbnail for part ' + (index + 1);
+          controls.output.append(image);
+        }
+        if (part.mp4Url) {
+          controls.uploadButton.textContent = '✓ Saved to Cloudinary';
+          controls.publishButton.disabled = false;
+        }
+        if (part.youtubeUrl) {
+          controls.publishStatus.textContent = 'Published Part ' + (index + 1) + ': ' + part.youtubeUrl;
+        } else if (part.youtubeScheduledAt) {
+          controls.publishStatus.textContent = 'Scheduled for ' + part.youtubeScheduledAt;
+        }
+      });
+      if (audioStatus) audioStatus.textContent = 'Your previous Video Series Studio draft was restored from this device.';
+      updateDraft();
+    } catch (error) {
+      if (audioStatus) audioStatus.textContent = 'Could not restore the saved series draft: ' + error.message;
+    }
   }
 
   function renderParts(result) {
     partsList.replaceChildren();
     partCardNodes = [];
-    currentParts = result.parts.map((part) => ({ ...part, customTitle: part.title, scenePlan: null, renderUrl: null, thumbnailUrl: null, rendering: false, renderCancelled: false, customThumbnailFile: null, customThumbnailUrl: null }));
+    currentParts = result.parts.map((part) => ({ ...part, customTitle: part.customTitle || part.title, scenePlan: part.scenePlan || null, renderUrl: null, thumbnailUrl: null, rendering: false, renderCancelled: false, customThumbnailFile: part.customThumbnailFile || null, customThumbnailUrl: null }));
 
     result.parts.forEach((part, index) => {
       const card = document.createElement('article');
@@ -487,6 +617,7 @@
   });
 
   clearButton.addEventListener('click', () => {
+    clearStoredDraft().catch(() => {});
     narrationInput.value = '';
     audioInput.value = '';
     sourceAudioFile = null;
@@ -523,4 +654,6 @@
     partCardNodes = [];
     updateDraft();
   });
+
+  restoreDraft();
 })();
