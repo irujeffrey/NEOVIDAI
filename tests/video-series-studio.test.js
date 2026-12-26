@@ -59,7 +59,7 @@ test('series page generates independent scene plans sequentially and keeps them 
 test('shared renderer supports per-series format and isolated cancellation without changing Creator Studio defaults', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   const start = app.indexOf('async function renderVisualDraft(');
-  const end = app.indexOf("\\nrenderButton.addEventListener('click'", start);
+  const end = app.indexOf('renderButton.addEventListener', start);
   assert.ok(start >= 0 && end > start);
   const renderer = app.slice(start, end);
   assert.ok(renderer.includes('options = {}'));
