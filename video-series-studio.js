@@ -241,7 +241,6 @@
       renderProgress.className = 'series-render-progress'; renderProgress.max = 100; renderProgress.value = 0; renderProgress.hidden = true;
       const output = document.createElement('div'); output.className = 'series-render-output';
       renderActions.append(renderButton, cancelButton);
-      card.append(renderActions, renderStatus, renderProgress, output);
       card._seriesRender = { renderButton, cancelButton, renderStatus, renderProgress, output };
       const thumbnailLabel = document.createElement('label');
       thumbnailLabel.className = 'series-custom-thumbnail';
@@ -270,7 +269,6 @@
         updateDraft();
       });
       thumbnailLabel.append(thumbnailInput);
-      card.append(thumbnailLabel);
       const publishPanel = document.createElement('section');
       publishPanel.className = 'series-publish-panel';
       const uploadButton = document.createElement('button');
@@ -290,7 +288,6 @@
       const publishStatus = document.createElement('p');
       publishStatus.className = 'series-publish-status'; publishStatus.setAttribute('role', 'status'); publishStatus.setAttribute('aria-live', 'polite');
       publishPanel.append(uploadButton, scheduleLabel, scheduleInput, publishButton, publishStatus);
-      card.append(publishPanel);
       card._seriesRender.uploadButton = uploadButton;
       card._seriesRender.publishButton = publishButton;
       card._seriesRender.scheduleToggle = scheduleToggle;
@@ -306,7 +303,7 @@
       const sceneList = document.createElement('ol');
       sceneList.className = 'series-scene-plan-list';
       planPanel.append(planHeading, planStatus, sceneList);
-      card.append(heading, titleLabel, narrationLabel, note, planPanel);
+      card.append(heading, titleLabel, narrationLabel, note, planPanel, renderActions, renderStatus, renderProgress, output, thumbnailLabel, publishPanel);
       partsList.append(card);
       partCardNodes.push(card);
     });
