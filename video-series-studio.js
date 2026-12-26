@@ -137,6 +137,31 @@
       });
       thumbnailLabel.append(thumbnailInput);
       card.append(thumbnailLabel);
+      const publishPanel = document.createElement('section');
+      publishPanel.className = 'series-publish-panel';
+      const uploadButton = document.createElement('button');
+      uploadButton.type = 'button'; uploadButton.className = 'secondary-button';
+      uploadButton.textContent = 'Save this part to Cloudinary'; uploadButton.disabled = true;
+      uploadButton.addEventListener('click', () => uploadSeriesPart(index));
+      const scheduleLabel = document.createElement('label');
+      const scheduleToggle = document.createElement('input'); scheduleToggle.type = 'checkbox';
+      scheduleToggle.addEventListener('change', () => { scheduleInput.hidden = !scheduleToggle.checked; });
+      scheduleLabel.append(scheduleToggle, document.createTextNode(' Schedule this part on YouTube'));
+      const scheduleInput = document.createElement('input');
+      scheduleInput.type = 'datetime-local'; scheduleInput.hidden = true;
+      const publishButton = document.createElement('button');
+      publishButton.type = 'button'; publishButton.className = 'primary-button';
+      publishButton.textContent = 'Publish this part to YouTube'; publishButton.disabled = true;
+      publishButton.addEventListener('click', () => publishSeriesPart(index));
+      const publishStatus = document.createElement('p');
+      publishStatus.className = 'series-publish-status'; publishStatus.setAttribute('role', 'status'); publishStatus.setAttribute('aria-live', 'polite');
+      publishPanel.append(uploadButton, scheduleLabel, scheduleInput, publishButton, publishStatus);
+      card.append(publishPanel);
+      card._seriesRender.uploadButton = uploadButton;
+      card._seriesRender.publishButton = publishButton;
+      card._seriesRender.scheduleToggle = scheduleToggle;
+      card._seriesRender.scheduleInput = scheduleInput;
+      card._seriesRender.publishStatus = publishStatus;
       const planPanel = document.createElement('section');
       planPanel.className = 'series-scene-plan';
       const planHeading = document.createElement('strong');
@@ -159,6 +184,69 @@
     if (plansStatus) plansStatus.textContent = 'Generate a separate scene plan for each part. Plans are created one part at a time.';
     resultPanel.hidden = false;
     updateDraft();
+  }
+
+  async function uploadSeriesPart(index) {
+    const part = currentParts[index];
+    const controls = partCardNodes[index]?._seriesRender;
+    if (!part?.videoBlob || !controls || !window.neovidaiSeriesPublishing) return;
+    controls.uploadButton.disabled = true;
+    controls.uploadButton.textContent = 'Saving to Cloudinary…';
+    controls.publishStatus.textContent = 'Uploading this part independently. Keep this page open.';
+    try {
+      const result = await window.neovidaiSeriesPublishing.upload(part.videoBlob, 'neovidai-part-' + (index + 1) + '.webm');
+      part.mp4Url = result.mp4Url;
+      part.cloudinaryUrl = result.secureUrl;
+      controls.publishButton.disabled = false;
+      controls.uploadButton.textContent = '✓ Saved to Cloudinary';
+      controls.publishStatus.textContent = 'This part is saved and ready for its own YouTube publish or schedule action.';
+      updateDraft();
+    } catch (error) {
+      controls.uploadButton.disabled = false;
+      controls.uploadButton.textContent = 'Retry Cloudinary upload';
+      controls.publishStatus.textContent = error.message;
+    }
+  }
+
+  async function publishSeriesPart(index) {
+    const part = currentParts[index];
+    const controls = partCardNodes[index]?._seriesRender;
+    if (!part?.mp4Url || !controls || !window.neovidaiSeriesPublishing) return;
+    const scheduleValue = controls.scheduleToggle.checked ? controls.scheduleInput.value : '';
+    let publishAt = null;
+    if (controls.scheduleToggle.checked) {
+      publishAt = scheduleValue ? new Date(scheduleValue) : null;
+      if (!publishAt || !Number.isFinite(publishAt.getTime()) || publishAt.getTime() <= Date.now() + 60000) {
+        controls.publishStatus.textContent = 'Choose a schedule time at least one minute in the future.';
+        return;
+      }
+      if (!window.confirm('Schedule Part ' + (index + 1) + ' on YouTube for ' + publishAt.toLocaleString() + '?')) return;
+    } else if (!window.confirm('Publish Part ' + (index + 1) + ' to YouTube now?')) return;
+    controls.publishButton.disabled = true;
+    controls.publishStatus.textContent = 'Publishing this part independently to YouTube…';
+    try {
+      const result = await window.neovidaiSeriesPublishing.publish({
+        mp4Url: part.mp4Url,
+        title: part.customTitle || 'Part ' + (index + 1),
+        publishAt,
+        thumbnailFile: part.customThumbnailFile || null,
+        thumbnailUrl: part.customThumbnailFile ? null : part.thumbnailUrl
+      });
+      part.youtubeUrl = result.url || '';
+      part.youtubeVideoId = result.id || '';
+      part.youtubeScheduledAt = result.scheduledAt || (publishAt ? publishAt.toISOString() : null);
+      controls.publishStatus.textContent = (result.scheduled ? 'Scheduled' : 'Published') + ' Part ' + (index + 1) + ': ' + (result.url || 'YouTube accepted the video.') + (result.thumbnailWarning || '');
+      if (result.url) {
+        const link = document.createElement('a');
+        link.href = result.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        link.textContent = 'Open Part ' + (index + 1) + ' on YouTube';
+        controls.publishStatus.append(document.createTextNode(' '), link);
+      }
+      updateDraft();
+    } catch (error) {
+      controls.publishStatus.textContent = error.message;
+      controls.publishButton.disabled = false;
+    }
   }
 
   async function renderSeriesPart(index) {
@@ -217,6 +305,8 @@
       if (part.renderCancelled) throw new Error('Rendering cancelled.');
       if (part.renderUrl) URL.revokeObjectURL(part.renderUrl);
       if (part.thumbnailUrl) URL.revokeObjectURL(part.thumbnailUrl);
+      part.videoBlob = result.video;
+      part.thumbnailBlob = result.thumbnail || null;
       part.renderUrl = URL.createObjectURL(result.video);
       part.thumbnailUrl = result.thumbnail ? URL.createObjectURL(result.thumbnail) : null;
       const video = document.createElement('video');
@@ -234,6 +324,7 @@
         controls.output.append(thumbnail, thumbDownload);
       }
       controls.renderProgress.value = 100;
+      controls.uploadButton.disabled = false;
       controls.renderStatus.textContent = 'Part ' + (index + 1) + ' video is ready. It is independent of the other parts.';
       updateDraft();
     } catch (error) {
