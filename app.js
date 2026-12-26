@@ -1546,6 +1546,73 @@ publishYoutubeButton?.addEventListener('click', async () => {
   }
 });
 
+
+window.neovidaiSeriesPublishing = {
+  isConnected: () => youtubeConnected,
+  async upload(blob, filename) {
+    const signatureResponse = await fetch('/api/cloudinary');
+    const signature = await signatureResponse.json();
+    if (!signatureResponse.ok) throw new Error(signature.error || 'Cloudinary is not configured.');
+    const body = new FormData();
+    body.append('file', blob, filename || 'neovidai-series-part.webm');
+    body.append('api_key', signature.apiKey);
+    body.append('timestamp', signature.timestamp);
+    body.append('folder', signature.folder);
+    body.append('signature', signature.signature);
+    const response = await fetch('https://api.cloudinary.com/v1_1/' + signature.cloudName + '/video/upload', { method: 'POST', body });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error?.message || 'Cloudinary upload failed.');
+    return {
+      secureUrl: data.secure_url,
+      mp4Url: data.secure_url.replace('/video/upload/', '/video/upload/f_mp4/').replace(/\\.[^/.]+$/, '.mp4'),
+      publicId: data.public_id
+    };
+  },
+  async publish({ mp4Url, title, publishAt, thumbnailFile, thumbnailUrl }) {
+    if (!youtubeConnected) throw new Error('Connect your YouTube channel first.');
+    const scheduled = Boolean(publishAt);
+    const response = await fetch('/api/youtube/status', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        videoUrl: mp4Url,
+        title: String(title || 'NEOVIDAI video').slice(0, 100),
+        description: [publishDescription?.value?.trim() || '', publishHashtags?.value?.trim() || ''].filter(Boolean).join('\\n\\n'),
+        tags: (publishTags?.value || '').split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 30),
+        categoryId: youtubeCategory?.value || '24',
+        language: youtubeLanguage?.value || 'en',
+        madeForKids: Boolean(youtubeMadeForKids?.checked),
+        containsSyntheticMedia: Boolean(youtubeSyntheticMedia?.checked),
+        privacyStatus: scheduled ? 'private' : (youtubePrivacy?.value || 'private'),
+        ...(scheduled ? { publishAt: new Date(publishAt).toISOString() } : {})
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'YouTube upload failed.');
+    let thumbnailWarning = '';
+    if (data.id && (thumbnailFile || thumbnailUrl)) {
+      try {
+        let blob = thumbnailFile;
+        if (!blob && thumbnailUrl) {
+          const imageResponse = await fetch(thumbnailUrl);
+          if (!imageResponse.ok) throw new Error('Generated thumbnail could not be read.');
+          blob = await imageResponse.blob();
+        }
+        if (!['image/png', 'image/jpeg'].includes(blob.type) || blob.size > 2 * 1024 * 1024) throw new Error('YouTube thumbnails must be PNG or JPEG and no larger than 2 MB.');
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        const thumbResponse = await fetch('/api/youtube/thumbnail', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ videoId: data.id, mimeType: blob.type, imageBase64: btoa(binary) })
+        });
+        const thumbData = await thumbResponse.json();
+        if (!thumbResponse.ok) throw new Error(thumbData.error || 'Thumbnail upload failed.');
+      } catch (error) { thumbnailWarning = ' Video uploaded, but thumbnail was not set: ' + error.message; }
+    }
+    return { ...data, thumbnailWarning, scheduled };
+  }
+};
+
 youtubeButton.addEventListener('click', async () => {
   if (!currentUser) {
     authDialog.showModal();
