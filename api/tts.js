@@ -32,7 +32,7 @@ module.exports = async function handler(req, res) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
-        model: process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts',
+        model: process.env.GEMINI_TTS_MODEL === 'gemini-3.8-flash-lite-tts' ? 'gemini-3.8-flash-lite-tts' : 'gemini-3.8-flash-tts',
         input: [{
           type: 'user_input',
           content: [{
