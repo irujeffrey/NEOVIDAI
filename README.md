@@ -6,6 +6,7 @@ NEOVIDAI is an AI-assisted video creation workspace. This repository contains th
 
 - `index.html`, `styles.css`, `app.js`, `free-editor.js` — browser-based creator studio, local-first project workspace, and zero-cost scene editor.
 - `api/generate.js` — Gemini-powered script and scene-plan generation, with a clearly labelled demo fallback.
+- `api/tts.js` — authenticated Gemini 3.8 Flash TTS narration, guarded by a dedicated Free Tier API key and an explicit Free-Tier-only switch.
 - `api/media.js` — Pixabay stock image/video search.
 - `api/voice.js` — ElevenLabs narration generation.
 - `api/cloudinary.js` — authenticated, creator-scoped signed Cloudinary uploads.
@@ -45,6 +46,9 @@ Configure these as server-side environment variables in the hosting provider:
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Google Gemini | Live script and scene-plan generation |
 | `GEMINI_MODEL` | Optional model override | Defaults to the model configured in `api/generate.js` |
+| `GEMINI_TTS_API_KEY` | Dedicated Google Gemini API key | AI narration; use a project verified as Free Tier only |
+| `GEMINI_TTS_FREE_TIER_ONLY` | Safety switch | Must be set to `true` after verifying the TTS key's project is Free Tier; defaults off |
+| `GEMINI_TTS_MODEL` | Optional TTS model override | Defaults to `gemini-3.8-flash-tts` |
 | `PIXABAY_API_KEY` | Pixabay | Stock media search |
 | `ELEVENLABS_API_KEY` | ElevenLabs | Narration generation |
 | `ELEVENLABS_VOICE_ID` | Optional voice override | Selects a configured ElevenLabs voice |
@@ -74,7 +78,8 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 ### Present in the code
 - Gemini plan generation, plus a demo fallback when the API key is absent.
 - Pixabay stock-media search.
-- Optional ElevenLabs endpoint remains in the API but is not called by the zero-cost creator workflow.
+- Topic/script generation can automatically request a Gemini 3.8 Flash TTS WAV narration track when the dedicated Free Tier key and explicit safety switch are configured. The endpoint has no paid-provider fallback; when the Free Tier quota is unavailable or exhausted, it returns an error and leaves manual upload/recording available. Free Tier prompts and outputs may be used by Google to improve its products.
+- The older ElevenLabs endpoint remains separate and is not called by the zero-cost creator workflow.
 - Browser-side WebM draft rendering with generated ambient tones, adjustable soundtrack volume/mute, uploaded or microphone-recorded local narration audio and optional uploaded background music mixed into the export, adjustable audio levels, and optional burned-in captions. Uploaded narration can be transcribed from the actual audio in the browser; users can review and edit the transcript and its word-level timing before rendering. Device speech preview remains separate and is not embedded in the video.
 - Local IndexedDB project storage and editor auto-save work without a Supabase account, with editable project names and local workspace backup/restore; cloud project storage is optional and requires the user's own Supabase setup. Local visuals, narration audio and background music must be re-added after reopening a project.
 - Publishing preparation fields for platform, title, description and hashtags, with a downloadable text package. This does not publish to social accounts.

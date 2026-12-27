@@ -1086,6 +1086,52 @@ format.addEventListener('change', () => {
   }
 });
 
+window.neovidaiGenerateNarration = async (targetPlan = window.neovidaiPlan) => {
+  if (!targetPlan || !Array.isArray(targetPlan.scenes) || !targetPlan.scenes.length) throw new Error('Generate a video plan before creating narration.');
+  const narrationText = targetPlan.scenes.map(scene => String(scene.narration || '').trim()).filter(Boolean).join('\n\n').trim();
+  if (!narrationText) throw new Error('There is no scene narration to speak.');
+  if (narrationText.length > 12000) throw new Error('This narration is too long for one automatic voice-generation request. Shorten the script or split it into smaller videos.');
+  const response = await fetch('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: narrationText, voice: targetPlan.voice || document.querySelector('#voice')?.value || 'Warm confident narrator' })
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || 'Automatic narration could not be generated.');
+  }
+  const blob = await response.blob();
+  if (!blob.type.startsWith('audio/')) throw new Error('The narration service returned an unsupported audio file.');
+  const url = URL.createObjectURL(blob);
+  const metadataAudio = new Audio();
+  metadataAudio.preload = 'metadata';
+  metadataAudio.src = url;
+  const duration = await new Promise(resolve => {
+    metadataAudio.addEventListener('loadedmetadata', () => resolve(Number.isFinite(metadataAudio.duration) ? metadataAudio.duration : null), { once: true });
+    metadataAudio.addEventListener('error', () => resolve(null), { once: true });
+  });
+  const nextPlan = {
+    ...targetPlan,
+    voiceoverAudio: { url, name: 'AI narration · Gemini Free Tier.wav', type: blob.type },
+    voiceoverSync: duration ? 'fit' : (targetPlan.voiceoverSync || 'original'),
+    ...(duration ? {
+      audioDurationSeconds: duration,
+      scenes: fitScenesToAudioDuration(targetPlan.scenes, duration),
+      duration: Math.round(duration) + ' seconds · generated narration'
+    } : {})
+  };
+  currentPlan = nextPlan;
+  window.neovidaiPlan = nextPlan;
+  window.dispatchEvent(new CustomEvent('neovidai:plan-updated', { detail: { plan: nextPlan, source: 'ai-narration' } }));
+  try {
+    await window.neovidaiSaveCurrentPlan?.(nextPlan);
+  } catch (error) {
+    showToast('Narration generated, but project saving failed: ' + error.message);
+  }
+  showToast('AI narration generated and attached. It will be included in your next video export.');
+  return nextPlan;
+};
+
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const mode = ['script', 'audio'].includes(inputMode?.value) ? inputMode.value : 'topic';
@@ -1206,6 +1252,11 @@ form.addEventListener('submit', async (event) => {
       loadMedia(plan.title || value.slice(0, 100));
       if (audioTranscript) window.dispatchEvent(new CustomEvent('neovidai:audio-source-ready', { detail: { file: audioSource.files[0] } }));
       projectSavePromise = saveProject(plan, plan.title || value.slice(0, 180)).catch((error) => { showToast(`Plan created, but saving failed: ${error.message}`); return null; });
+      if (plan.status === 'ready' && mode !== 'audio' && !audioTranscript) {
+        projectSavePromise.then(() => window.neovidaiGenerateNarration(plan)).catch((error) => {
+          showToast('Your video plan is ready, but automatic narration was not generated: ' + error.message);
+        });
+      }
       showToast(!currentUser
         ? (plan.status === 'demo' ? 'Demo plan created and saved on this device. Add GEMINI_API_KEY for live AI generation.' : 'Your plan was created and saved on this device.')
         : plan.status === 'demo' ? 'Demo plan created. Add GEMINI_API_KEY for live generation.' : 'Your video plan is ready to review.');
