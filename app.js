@@ -1858,7 +1858,9 @@ async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
   const scenes = plan.voiceoverAudio?.url && Number.isFinite(narrationDuration) && narrationDuration > 0
     ? fitScenesToAudioDuration(sourceScenes, narrationDuration)
     : sourceScenes;
-  const sceneDurations = scenes.map((scene) => Math.max(2, Math.min(120, Number(scene.durationSeconds) || 5)));
+  // Keep short fitted scenes below two seconds when needed. A two-second floor can
+  // stretch the video beyond the narration and leave the final section silent.
+  const sceneDurations = scenes.map((scene) => Math.max(0.25, Math.min(120, Number(scene.durationSeconds) || 5)));
   const totalDuration = Math.max(1, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
   const audioCaptions = Array.isArray(plan.audioCaptions)
     ? plan.audioCaptions.filter(caption => caption && Number.isFinite(Number(caption.start)) && Number.isFinite(Number(caption.end)) && Number(caption.end) > Number(caption.start) && typeof caption.text === 'string' && caption.text.trim())
@@ -1912,12 +1914,18 @@ async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
       ? (mobileRender ? (highQuality ? [720, 720] : [540, 540]) : (highQuality ? [1080, 1080] : [720, 720]))
       : (mobileRender ? (highQuality ? [720, 1280] : [540, 960]) : (highQuality ? [1080, 1920] : [720, 1280]));
   [canvas.width, canvas.height] = dimensions;
-  const ctx = canvas.getContext('2d', { alpha: false });
+  // Desynchronized canvas contexts reduce compositor back-pressure during live capture.
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d', { alpha: false });
   if (!ctx) throw new Error('Your browser could not create the video render canvas. Close other tabs and try again.');
   const frameRate = mobileRender ? 24 : 30;
   const videoStream = canvas.captureStream(frameRate);
   const combinedStream = new MediaStream([...videoStream.getVideoTracks(), ...audioDestination.stream.getAudioTracks()]);
-  const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm';
+  // Prefer VP8 on mobile: it is broadly hardware-decoded and less prone to playback
+  // stalls on mid-range Android devices. Keep VP9 as the desktop preference.
+  const mimeCandidates = mobileRender
+    ? ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm']
+    : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const mimeType = mimeCandidates.find((type) => MediaRecorder.isTypeSupported(type)) || 'video/webm';
   const videoBitrate = mobileRender ? (highQuality ? 2800000 : 1600000) : (highQuality ? 6500000 : 3500000);
   const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: videoBitrate, audioBitsPerSecond: 96000 });
   const chunks = [];
