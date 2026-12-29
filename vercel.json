@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/api/auth/facebook",
+      "destination": "/api/auth?route=facebook"
+    },
+    {
+      "source": "/api/auth/facebook/callback",
+      "destination": "/api/auth?route=facebook%2Fcallback"
+    },
+    {
       "source": "/api/auth/login",
       "destination": "/api/auth?route=login"
     },
