@@ -2026,17 +2026,14 @@ async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
         onProgress(Math.min(1, (elapsedBeforeScene + elapsedSceneSeconds) / totalDuration), index + 1, scenes.length);
         lastProgressUpdate = frameNow;
       }
-      const hue = (index * 58 + progress * 25) % 360;
-      const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-      gradient.addColorStop(0, `hsl(${hue}, 35%, 13%)`);
-      gradient.addColorStop(1, `hsl(${(hue + 45) % 360}, 42%, 24%)`);
-      ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      // Scene media is the complete visual frame. Do not paint a decorative
+      // gradient or secondary background underneath AI-generated images.
       if (activeMedia?.kind === 'video' && videoTrimEnd > videoTrimStart && activeMedia.source.currentTime >= videoTrimEnd - 0.04) {
         try { activeMedia.source.currentTime = videoTrimStart; activeMedia.source.play().catch(() => {}); } catch {}
       }
       if (sceneMedia[index]) {
         ctx.save();
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 1;
         const motionOptions = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'static'];
         const requestedMotion = [...motionOptions, 'random'].includes(scene.motionStyle)
           ? scene.motionStyle
@@ -2049,16 +2046,11 @@ async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
         const motionZoom = motionStyle === 'zoom-in' ? progress * 0.055 : motionStyle === 'zoom-out' ? (1 - progress) * 0.055 : 0;
         drawCoverMedia(ctx, sceneMedia[index], canvas.width, canvas.height, motionOffset, motionZoom, motionOffsetY);
         ctx.restore();
-        const imageShade = ctx.createLinearGradient(0, 0, 0, canvas.height);
-        imageShade.addColorStop(0, 'rgba(10, 8, 12, .34)');
-        imageShade.addColorStop(.48, 'rgba(10, 8, 12, .56)');
-        imageShade.addColorStop(1, 'rgba(10, 8, 12, .82)');
-        ctx.fillStyle = imageShade;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
       }
       const margin = canvas.width * 0.072;
       const maxTextWidth = canvas.width - margin * 2;
-      ctx.fillStyle = 'rgba(255, 112, 70, .15)'; ctx.beginPath(); ctx.arc(canvas.width * (.7 + progress * .05), canvas.height * .22, canvas.width * .25 + progress * 40, 0, Math.PI * 2); ctx.fill();
+
       ctx.fillStyle = '#f5f3ef'; ctx.font = `800 ${Math.round(canvas.width * .065)}px Arial`;
       if (index === 0 && plan.title) {
         const titleLines = wrapCanvasText(ctx, plan.title, maxTextWidth);
