@@ -57,7 +57,7 @@ Configure these as server-side environment variables in the hosting provider:
 | `CLOUDINARY_API_SECRET` | Cloudinary | Signed browser upload |
 | `YOUTUBE_CLIENT_ID` | Google OAuth | Connect a YouTube channel |
 | `YOUTUBE_CLIENT_SECRET` | Google OAuth | Server-side token exchange and encryption key |
-| `YOUTUBE_REDIRECT_URI` | Google OAuth | Must exactly match the callback registered in Google Cloud |
+| `YOUTUBE_REDIRECT_URI` | Google OAuth | Must exactly match the callback registered in Google Cloud |\n| `FACEBOOK_APP_ID` | Meta developer app | Connect Facebook Pages |\n| `FACEBOOK_APP_SECRET` | Meta developer app | Server-side OAuth exchange and encrypted token storage |\n| `FACEBOOK_REDIRECT_URI` | Meta OAuth | Must exactly match `https://YOUR-DOMAIN/api/auth/facebook/callback` in the Meta app |\n| `FACEBOOK_GRAPH_API_VERSION` | Optional Meta Graph API version | Defaults to `v27.0` |
 
 Never place provider secrets in browser code or commit them to Git.
 
@@ -65,7 +65,7 @@ Never place provider secrets in browser code or commit them to Git.
 
 The `api/` directory uses serverless-style Node.js handlers and can be deployed with a compatible platform such as Vercel. The root HTML/CSS/JS files are the static frontend.
 
-YouTube channel connection uses serverless routes under `api/auth/youtube/` and `api/youtube/status.js`, so it can run on Vercel when the three OAuth environment variables are configured. Video uploads use the YouTube Data API and the creator's explicit approval; no video is published automatically. The current repository also has no Facebook Pages OAuth or publishing implementation.
+YouTube channel connection uses serverless routes under `api/auth/youtube/` and `api/youtube/status.js`, so it can run on Vercel when the three OAuth environment variables are configured. Video uploads use the YouTube Data API and the creator's explicit approval; no video is published automatically. Facebook Pages OAuth and Page discovery are implemented behind the same signed-in creator session. Configure the Meta app credentials above and register the exact callback URI before connecting. The initial integration requests `pages_show_list`, `pages_read_engagement`, and `pages_manage_posts`; Meta app review/advanced access may be required before other people can connect Pages. Facebook video/Reels publishing is the next implementation step and is not yet enabled.
 
 A push to `main` only triggers automatic deployment if the repository is connected to a hosting provider and that provider's deployment integration is enabled. Verify the actual deployment in the hosting dashboard.
 
