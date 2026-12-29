@@ -3,25 +3,28 @@ function buildCompactSceneImagePrompt(plan, scene) {
   const text = (value, limit) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit);
   const list = (value, limit) => Array.isArray(value) ? value.map(item => text(item, 130)).filter(Boolean).slice(0, limit).join('; ') : '';
   const bible = plan.visualBible && typeof plan.visualBible === 'object' ? plan.visualBible : {};
+  const sceneVisual = text(scene.visual, 560);
+  const scenePrompt = text(scene.visualPrompt, 760);
+  const explicitStyle = text(scene.visualStyle || scene.visualTreatment || scene.artStyle || scene.style, 220);
   const sections = [
-    'Photorealistic cinematic scene image. No text, captions, logos or watermark.',
-    'Story: ' + text(plan.title, 100),
-    'Style: ' + text(bible.style || plan.creativeDirection || 'cinematic', 100),
-    'Palette: ' + text(bible.palette, 90),
-    'Recurring characters: ' + list(bible.characters, 3),
-    'Locations: ' + list(bible.locations, 2),
-    'Continuity: ' + list(bible.continuityRules, 3),
-    'Scene: ' + text(scene.visualPrompt || scene.visual, 430),
-    'Shot: ' + text(scene.shotType || 'cinematic medium-wide shot', 70),
-    'Camera: ' + text(scene.camera || 'stable cinematic camera', 70),
-    'Lighting: ' + text(scene.lighting || 'natural cinematic lighting', 70),
-    'Scene continuity: ' + text(scene.continuityNotes, 120),
-    'Narration: ' + text(scene.narration, 180),
-    'Match the same recurring faces, clothing, locations and props across scenes. Compose with clear subject focus and caption-safe space.'
+    'Create one image for this exact scene. The scene-specific visual treatment is mandatory and takes priority over generic project defaults.',
+    explicitStyle ? 'MANDATORY SCENE VISUAL STYLE / MEDIUM: ' + explicitStyle : '',
+    sceneVisual ? 'SCENE DESCRIPTION (preserve its visual style, period, medium, mood and details): ' + sceneVisual : '',
+    scenePrompt && scenePrompt.toLowerCase() !== sceneVisual.toLowerCase() ? 'ADDITIONAL SCENE IMAGE INSTRUCTIONS: ' + scenePrompt : '',
+    'Do not replace or reinterpret the requested scene style as generic photorealistic or cinematic imagery. If the scene specifies a historical photograph, Polaroid, film stock, illustration, painting, archival image or other medium, reproduce that medium visibly and consistently.',
+    bible.style && !/^(cinematic|photorealistic|documentary)$/i.test(text(bible.style, 100))
+      ? 'Project-wide style reference (secondary to the scene-specific treatment): ' + text(bible.style, 120) : '',
+    bible.palette ? 'Project palette: ' + text(bible.palette, 90) : '',
+    list(bible.characters, 3) ? 'Recurring characters: ' + list(bible.characters, 3) : '',
+    list(bible.locations, 2) ? 'Locations: ' + list(bible.locations, 2) : '',
+    list(bible.continuityRules, 3) ? 'Continuity rules: ' + list(bible.continuityRules, 3) : '',
+    scene.shotType ? 'Composition / shot: ' + text(scene.shotType, 70) : '',
+    scene.camera ? 'Camera: ' + text(scene.camera, 70) : '',
+    scene.lighting ? 'Lighting: ' + text(scene.lighting, 70) : '',
+    scene.continuityNotes ? 'Scene continuity: ' + text(scene.continuityNotes, 120) : '',
+    'Keep recurring faces, clothing, locations and props consistent without changing the specified visual medium. No added text, captions, logos or watermark unless the scene explicitly calls for them.'
   ];
-  let prompt = sections.filter(section => !section.endsWith(': ')).join('. ');
-  if (prompt.length > 1850) prompt = prompt.slice(0, 1850);
-  return prompt;
+  return sections.filter(Boolean).join('. ').slice(0, 1800);
 }
 
   const panel = document.querySelector('#planPanel');
