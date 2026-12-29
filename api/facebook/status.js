@@ -1,4 +1,4 @@
-const { getFacebookSession, config, cookie, appendCookies, encodeTokens, tokenCookie } = require('../_facebook');
+const { getFacebookSession, config } = require('../_facebook');
 
 module.exports = async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
@@ -14,8 +14,6 @@ module.exports = async function handler(req, res) {
     if (!response.ok) return res.status(200).json({ connected: false, pages: [], error: data.error?.message || 'Facebook Pages access needs attention. Reconnect Facebook.' });
     const pages = Array.isArray(data.data) ? data.data.filter(page => page && typeof page.id === 'string' && typeof page.name === 'string' && typeof page.access_token === 'string') : [];
     const safePages = pages.map(({ id, name, tasks }) => ({ id, name, tasks: Array.isArray(tasks) ? tasks : [] }));
-    const updated = { ...tokens, pages };
-    appendCookies(res, cookie(tokenCookie, encodeTokens(updated), { maxAge: Math.max(60, Math.min(60 * 60 * 24 * 30, Math.floor((tokens.expires_at - Date.now()) / 1000))) }));
     return res.status(200).json({ connected: true, pages: safePages });
   } catch (error) {
     return res.status(200).json({ connected: false, pages: [], error: error.message || 'Facebook Pages could not be checked.' });
