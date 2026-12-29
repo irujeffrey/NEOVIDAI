@@ -41,6 +41,8 @@ const previewTitle = document.querySelector('#previewTitle');
 const toast = document.querySelector('#toast');
 const projectList = document.querySelector('#projectList');
 const youtubeButton = document.querySelector('#youtubeButton');
+const facebookButton = document.querySelector('#facebookButton');
+const facebookPageStatus = document.querySelector('#facebookPageStatus');
 const accountButton = document.querySelector('#accountButton');
 const authDialog = document.querySelector('#authDialog');
 const authForm = document.querySelector('#authForm');
@@ -1478,6 +1480,53 @@ async function refreshYouTubeStatus() {
   }
 }
 
+async function refreshFacebookStatus() {
+  if (!facebookButton || !facebookPageStatus) return;
+  try {
+    const response = await fetch('/api/facebook/status');
+    const status = await response.json();
+    if (response.ok && status.connected) {
+      const pages = Array.isArray(status.pages) ? status.pages : [];
+      facebookPageStatus.textContent = pages.length
+        ? 'Connected · ' + pages.length + ' Page' + (pages.length === 1 ? ': ' : 's: ') + pages.map(page => page.name).join(', ')
+        : 'Facebook connected, but no eligible Pages were returned.';
+      facebookButton.textContent = '✓ Facebook connected';
+    } else {
+      facebookPageStatus.textContent = status.error || 'Facebook Pages is not connected.';
+      facebookButton.textContent = '↗ Connect Facebook Pages';
+    }
+  } catch {
+    facebookPageStatus.textContent = 'Facebook connection could not be checked.';
+    facebookButton.textContent = '↗ Connect Facebook Pages';
+  }
+}
+facebookButton?.addEventListener('click', async () => {
+  if (!currentUser) {
+    authDialog.showModal();
+    showToast('Sign in before connecting Facebook Pages.');
+    return;
+  }
+  try {
+    const response = await fetch('/api/facebook/status');
+    const status = await response.json();
+    if (response.ok && status.connected) {
+      await refreshFacebookStatus();
+      showToast('Your Facebook Pages connection is already active.');
+      return;
+    }
+    window.location.href = '/api/auth/facebook';
+  } catch { showToast('Could not reach the Facebook connection service.'); }
+});
+const facebookParams = new URLSearchParams(window.location.search);
+if (facebookParams.get('facebook') === 'connected') {
+  showToast('Facebook connected. Your available Pages are being checked.');
+  window.history.replaceState({}, document.title, window.location.pathname);
+  refreshFacebookStatus();
+} else if (facebookParams.get('facebook') === 'error') {
+  showToast('Facebook connection failed: ' + (facebookParams.get('message') || 'Please try again.'));
+  window.history.replaceState({}, document.title, window.location.pathname);
+}
+
 function updateYouTubeScheduleControls() {
   const scheduled = youtubePublishMode?.value === 'schedule';
   if (youtubeScheduleWrap) youtubeScheduleWrap.hidden = !scheduled;
@@ -2273,6 +2322,7 @@ uploadButton.addEventListener('click', async () => {
     }
     uploadButton.textContent = '✓ Saved to Cloudinary';
     await refreshYouTubeStatus();
+refreshFacebookStatus();
     showToast('Video saved to Cloudinary. Its MP4 version is ready for your explicit YouTube publishing approval.');
   } catch (error) {
     uploadButton.disabled = false;

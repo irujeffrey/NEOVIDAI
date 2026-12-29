@@ -1,5 +1,6 @@
 const { config, authRequest, setSessionCookies, clearSessionCookies, revokeSession, getUser } = require('./_lib/supabase');
 const { config: youtubeConfig, cookie, appendCookies, crypto, stateCookie, tokenCookie, exchangeCode, encodeTokens, parseCookies } = require('./_youtube');
+const facebook = require('./_facebook');
 
 function routeName(req) {
   const value = req.query?.route;
@@ -67,6 +68,40 @@ async function youtubeCallback(req, res) {
   } catch (error) { return res.redirect(`/?youtube=error&message=${encodeURIComponent(String(error.message || 'YouTube authorization failed.').slice(0, 200))}`); }
 }
 
+
+async function facebookStart(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+  try {
+    const session = await getUser(req, res);
+    if (!session) return res.status(401).json({ error: 'Sign in before connecting Facebook.' });
+    const { appId, redirectUri } = facebook.config();
+    const state = crypto.randomBytes(24).toString('hex');
+    const params = new URLSearchParams({
+      client_id: appId, redirect_uri: redirectUri, response_type: 'code', state,
+      scope: 'pages_show_list,pages_read_engagement,pages_manage_posts'
+    });
+    facebook.appendCookies(res, facebook.cookie(facebook.stateCookie, `${state}.${session.user.id}`, { maxAge: 600 }));
+    return res.redirect(`https://www.facebook.com/${facebook.config().apiVersion}/dialog/oauth?${params}`);
+  } catch (error) { return res.status(503).json({ error: error.message || 'Facebook connection could not start.' }); }
+}
+
+async function facebookCallback(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed.' });
+  try {
+    facebook.config();
+    const { code, state, error } = req.query || {};
+    const session = await getUser(req, res);
+    if (!session) return res.status(401).json({ error: 'Your NEOVIDAI session expired. Sign in and connect Facebook again.' });
+    const cookies = facebook.parseCookies(req);
+    if (error) return res.redirect(`/publishing?facebook=error&message=${encodeURIComponent(String(error).slice(0, 180))}`);
+    const [storedState, storedOwnerId] = (cookies[facebook.stateCookie] || '').split('.');
+    if (typeof code !== 'string' || typeof state !== 'string' || storedState !== state || storedOwnerId !== session.user.id) return res.status(400).json({ error: 'Invalid or expired Facebook authorization state.' });
+    const tokens = { ...(await facebook.exchangeCode(code)), owner_id: session.user.id };
+    facebook.appendCookies(res, [facebook.cookie(facebook.tokenCookie, facebook.encodeTokens(tokens), { maxAge: 60 * 60 * 24 * 30 }), facebook.cookie(facebook.stateCookie, '', { maxAge: 0 })]);
+    return res.redirect('/publishing?facebook=connected');
+  } catch (error) { return res.redirect(`/publishing?facebook=error&message=${encodeURIComponent(String(error.message || 'Facebook authorization failed.').slice(0, 180))}`); }
+}
+
 module.exports = async function handler(req, res) {
   const route = routeName(req);
   if (route === 'login') return login(req, res);
@@ -74,5 +109,7 @@ module.exports = async function handler(req, res) {
   if (route === 'me') return me(req, res);
   if (route === 'youtube') return youtubeStart(req, res);
   if (route === 'youtube/callback') return youtubeCallback(req, res);
+  if (route === 'facebook') return facebookStart(req, res);
+  if (route === 'facebook/callback') return facebookCallback(req, res);
   return res.status(404).json({ error: 'Authentication route not found.' });
 };
