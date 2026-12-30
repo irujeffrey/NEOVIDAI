@@ -8,7 +8,7 @@ const appSource = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
 test('fitted narration does not get stretched by a two-second scene minimum', () => {
   assert.match(
     appSource,
-    /const sceneDurations = scenes\.map\(\(scene\) => Math\.max\(0\.25, Math\.min\(120, Number\(scene\.durationSeconds\) \|\| 5\)\)\)/
+    /const sceneDurations = scenes\.map\(\(scene\) => Math\.max\(0\.25, Math\.min\(120, Number\(scene\.durationSeconds\) \|\| 3\)\)\)/
   );
   assert.doesNotMatch(
     appSource,
