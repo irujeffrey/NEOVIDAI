@@ -17,7 +17,7 @@ function countScriptWords(script) {
 
 function scriptSceneCount(script) {
   const words = countScriptWords(script);
-  return words ? Math.max(1, Math.min(40, Math.ceil(words / 12))) : 1;
+  return words ? Math.max(1, Math.min(40, Math.ceil(words / 7))) : 1;
 }
 
 function splitNarration(script, sceneCount) {
