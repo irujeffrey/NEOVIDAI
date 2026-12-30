@@ -1860,7 +1860,7 @@ async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
     : sourceScenes;
   // Keep short fitted scenes below two seconds when needed. A two-second floor can
   // stretch the video beyond the narration and leave the final section silent.
-  const sceneDurations = scenes.map((scene) => Math.max(0.25, Math.min(120, Number(scene.durationSeconds) || 5)));
+  const sceneDurations = scenes.map((scene) => Math.max(0.25, Math.min(120, Number(scene.durationSeconds) || 3)));
   const totalDuration = Math.max(1, sceneDurations.reduce((sum, seconds) => sum + seconds, 0));
   const audioCaptions = Array.isArray(plan.audioCaptions)
     ? plan.audioCaptions.filter(caption => caption && Number.isFinite(Number(caption.start)) && Number.isFinite(Number(caption.end)) && Number(caption.end) > Number(caption.start) && typeof caption.text === 'string' && caption.text.trim())
