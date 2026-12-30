@@ -839,13 +839,13 @@ function buildCompactSceneImagePrompt(plan, scene) {
     bibleLocationsInput.value = Array.isArray(bible.locations) ? bible.locations.join('\n') : '';
     bibleRulesInput.value = Array.isArray(bible.continuityRules) ? bible.continuityRules.join('\n') : '';
     timelineTrack.replaceChildren();
-    const totalSeconds = active.scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 5), 0);
+    const totalSeconds = active.scenes.reduce((sum, scene) => sum + Math.max(1, Number(scene.durationSeconds) || 3), 0);
     timelineTotal.textContent = active.scenes.length + ' scenes · ' + totalSeconds + ' seconds';
     active.scenes.forEach((scene, index) => {
       const clip = document.createElement('button'); clip.type='button'; clip.className='free-timeline-clip';
-      clip.style.flexGrow = String(Math.max(1, Number(scene.durationSeconds) || 5));
+      clip.style.flexGrow = String(Math.max(1, Number(scene.durationSeconds) || 3));
       const clipTitle=document.createElement('strong');clipTitle.textContent='Scene '+(index+1);
-      const clipDuration=document.createElement('span');clipDuration.textContent=(Number(scene.durationSeconds)||5)+' sec';
+      const clipDuration=document.createElement('span');clipDuration.textContent=(Number(scene.durationSeconds)||3)+' sec';
       clip.append(clipTitle,clipDuration);
       clip.addEventListener('click',()=>{ selectedSceneIndex = index; list.children[index]?.scrollIntoView({behavior:'smooth',block:'center'}); });
       timelineTrack.append(clip);
@@ -876,8 +876,8 @@ function buildCompactSceneImagePrompt(plan, scene) {
       actions.append(clipButton);
       top.append(heading,actions); card.append(top);
       const durationWrap=document.createElement('label');durationWrap.className='free-duration';durationWrap.textContent='Scene duration (seconds)';
-      const durationInput=document.createElement('input');durationInput.type='number';durationInput.min='2';durationInput.max='30';durationInput.step='1';durationInput.value=String(Math.max(2,Math.min(30,Number(scene.durationSeconds)||5)));
-      durationInput.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,durationSeconds:Math.max(2,Math.min(30,Number(durationInput.value)||5))}:item)};updatePlan(copy)});
+      const durationInput=document.createElement('input');durationInput.type='number';durationInput.min='2';durationInput.max='30';durationInput.step='1';durationInput.value=String(Math.max(2,Math.min(30,Number(scene.durationSeconds)||3)));
+      durationInput.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,durationSeconds:Math.max(2,Math.min(30,Number(durationInput.value)||3))}:item)};updatePlan(copy)});
       durationWrap.append(durationInput);card.append(durationWrap);
       [['time','Timing','text'],['visual','Visual direction','text'],['visualPrompt','AI visual prompt · edit for precise imagery','textarea'],['narration','Narration','textarea']].forEach(([key,label,type])=>{
         const wrap=document.createElement('label');wrap.textContent=label;
@@ -1012,7 +1012,7 @@ function buildCompactSceneImagePrompt(plan, scene) {
   }
   function plainScript() {
     const p=getPlan();if(!p)return '';
-    return [p.title||'Untitled video','', 'HOOK',p.hook||'','',...(p.scenes||[]).flatMap((s,i)=>['SCENE '+(i+1)+' · '+(s.time||'')+' · '+(s.durationSeconds||5)+' seconds','VISUAL: '+(s.visual||''),'NARRATION: '+(s.narration||''),'']), 'CAPTIONS',...(p.captions||[])].join('\n');
+    return [p.title||'Untitled video','', 'HOOK',p.hook||'','',...(p.scenes||[]).flatMap((s,i)=>['SCENE '+(i+1)+' · '+(s.time||'')+' · '+(s.durationSeconds||3)+' seconds','VISUAL: '+(s.visual||''),'NARRATION: '+(s.narration||''),'']), 'CAPTIONS',...(p.captions||[])].join('\n');
   }
   function srtTime(seconds){const ms=Math.max(0,Math.round(seconds*1000));const h=String(Math.floor(ms/3600000)).padStart(2,'0');const m=String(Math.floor(ms%3600000/60000)).padStart(2,'0');const s=String(Math.floor(ms%60000/1000)).padStart(2,'0');const milli=String(ms%1000).padStart(3,'0');return h+':'+m+':'+s+','+milli}
   function buildCaptionSegments(text, durationSeconds) {
@@ -1028,9 +1028,9 @@ function buildCompactSceneImagePrompt(plan, scene) {
       return { start, end: cursor, text: chunk.join(' ') };
     });
   }
-  editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=40){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 40 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.',durationSeconds:5,transition:'cut',transitionDurationSeconds:0.7}]})});
+  editor.querySelector('#freeAddScene').addEventListener('click',()=>{const p=getPlan();if(!p)return;if(p.scenes.length>=40){editor.querySelector('#freeVoiceNote').textContent='A project can contain up to 40 scenes. Remove a scene before adding another.';return}updatePlan({...p,scenes:[...p.scenes,{time:'New scene',visual:'Describe the visual for this scene.',narration:'Write the narration for this scene.',durationSeconds:3,transition:'cut',transitionDurationSeconds:0.7}]})});
   editor.querySelector('#freeExportScript').addEventListener('click',()=>{const p=getPlan();if(!p)return;download('neovidai-edited-script.txt',plainScript(),'text/plain;charset=utf-8')});
-  editor.querySelector('#freeExportSrt').addEventListener('click',()=>{const p=getPlan();if(!p)return;let cursor=0;let cue=0;const entries=[];(p.scenes||[]).forEach(scene=>{const duration=Math.max(2,Math.min(30,Number(scene.durationSeconds)||5));buildCaptionSegments(scene.narration,duration).forEach(segment=>{cue+=1;entries.push(cue+'\n'+srtTime(cursor+segment.start)+' --> '+srtTime(cursor+segment.end)+'\n'+segment.text)});cursor+=duration});const srt=entries.join('\n\n');download('neovidai-subtitles-estimated.srt',srt+'\n','text/plain;charset=utf-8');editor.querySelector('#freeVoiceNote').textContent='SRT captions use the same estimated word-group timing as the burned-in captions. Adjust scene duration or narration pacing if needed.'});
+  editor.querySelector('#freeExportSrt').addEventListener('click',()=>{const p=getPlan();if(!p)return;let cursor=0;let cue=0;const entries=[];(p.scenes||[]).forEach(scene=>{const duration=Math.max(2,Math.min(30,Number(scene.durationSeconds)||3));buildCaptionSegments(scene.narration,duration).forEach(segment=>{cue+=1;entries.push(cue+'\n'+srtTime(cursor+segment.start)+' --> '+srtTime(cursor+segment.end)+'\n'+segment.text)});cursor+=duration});const srt=entries.join('\n\n');download('neovidai-subtitles-estimated.srt',srt+'\n','text/plain;charset=utf-8');editor.querySelector('#freeVoiceNote').textContent='SRT captions use the same estimated word-group timing as the burned-in captions. Adjust scene duration or narration pacing if needed.'});
   const localMediaInput = editor.querySelector('#freeLocalMedia');
   const localMediaUrls = [];
   localMediaInput.addEventListener('change', () => {
