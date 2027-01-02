@@ -456,7 +456,7 @@
       plan.media = visuals;
       plan.renderQuality = plan.renderQuality || 'standard';
       controls.renderStatus.textContent = 'All scene visuals ready. Rendering the video…';
-      const result = await window.neovidaiRenderSeriesPart(plan, (progress, scene, total) => {
+      const result = await window.neovidaiRenderVisualDraft(plan, (progress, scene, total) => {
         if (part.renderCancelled) return;
         controls.renderProgress.value = 25 + Math.round(Math.max(0, Math.min(1, progress)) * 75);
         controls.renderStatus.textContent = progress >= 1
