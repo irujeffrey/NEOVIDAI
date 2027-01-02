@@ -10,6 +10,7 @@ on:
       - main
       - "neovidai/**"
       - "fix/**"
+      - "feat/**"
   pull_request:
     branches:
       - main
