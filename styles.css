@@ -293,3 +293,6 @@ select { height: 40px; padding: 0 12px; appearance: none; background-image: line
 .thumbnail-studio-controls button,.thumbnail-studio-controls a{grid-column:1/-1;width:100%;min-height:44px}
 .thumbnail-studio-controls a{margin-top:0}
 @media(max-width:700px){.thumbnail-studio{padding:12px}.thumbnail-studio-heading{display:grid}.thumbnail-studio-controls{grid-template-columns:1fr}.thumbnail-studio-controls label:first-child{grid-column:auto}.thumbnail-studio-controls button,.thumbnail-studio-controls a{grid-column:auto}.thumbnail-studio-controls input,.thumbnail-studio-controls select{font-size:16px;min-height:44px}}
+
+.thumbnail-artwork-note{grid-column:1/-1;margin:-4px 0 2px;font-size:11px;line-height:1.45}
+@media(max-width:700px){.thumbnail-artwork-note{grid-column:auto}}

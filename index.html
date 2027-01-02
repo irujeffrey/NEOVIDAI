@@ -131,13 +131,15 @@
           <div class="plan-grid">
             <div class="plan-summary"><span class="plan-label">Hook</span><p id="planHook"></p><div class="plan-meta"><span id="planDuration"></span><span id="planVoice"></span><span id="planMedia"></span></div><button class="primary-button render-button" id="renderButton" type="button">▶ Render free video draft</button><a class="download-link" id="downloadLink" hidden download="neovidai-video-draft.webm">Download video draft →</a>
               <section class="thumbnail-studio" id="thumbnailStudio" hidden aria-labelledby="thumbnailStudioTitle">
-                <div class="thumbnail-studio-heading"><div><p class="eyebrow">Thumbnail studio</p><h3 id="thumbnailStudioTitle">Create a professional cover</h3><p class="muted small">Designed in 16:9 at 1280 × 720 using your video's opening frame. No extra AI service or paid API is required.</p></div><span class="status-pill">YouTube ready</span></div>
+                <div class="thumbnail-studio-heading"><div><p class="eyebrow">Thumbnail studio</p><h3 id="thumbnailStudioTitle">Create a professional cover</h3><p class="muted small">Create original 16:9 thumbnail artwork from your video's story with the existing Cloudflare FLUX image generator, then add editable professional typography. You can still use the opening frame as a fallback.</p></div><span class="status-pill">YouTube ready</span></div>
                 <div class="thumbnail-studio-preview" id="thumbnailStudioPreview"></div>
                 <div class="thumbnail-studio-controls">
                   <label for="thumbnailHeadline">Thumbnail headline<input id="thumbnailHeadline" type="text" maxlength="110" placeholder="A powerful, short headline"></label>
                   <label for="thumbnailKicker">Small top label<input id="thumbnailKicker" type="text" maxlength="38" placeholder="DOCUMENTARY / ORIGINAL STORY"></label>
                   <label for="thumbnailTheme">Design style<select id="thumbnailTheme"><option value="cinematic">Cinematic · Dramatic</option><option value="documentary">Documentary · Premium</option><option value="bold">Bold · High contrast</option><option value="minimal">Minimal · Clean</option></select></label>
-                  <button class="secondary-button" id="regenerateThumbnail" type="button">✦ Update thumbnail design</button>
+                  <button class="primary-button" id="generateThumbnailArtwork" type="button">✦ Generate original AI artwork</button>
+                  <p class="muted small thumbnail-artwork-note">Creates a new story-specific image instead of reusing a video frame. Requires your existing Cloudflare AI image-generation connection and account sign-in; provider usage limits may apply.</p>
+                  <button class="secondary-button" id="regenerateThumbnail" type="button">Update text and design</button>
                   <a class="download-link" id="thumbnailDownloadLink" hidden download="neovidai-thumbnail.png">Download professional thumbnail (PNG)</a>
                 </div>
               </section>
