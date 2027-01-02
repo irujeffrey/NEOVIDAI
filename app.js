@@ -87,12 +87,15 @@ const thumbnailHeadline = document.querySelector('#thumbnailHeadline');
 const thumbnailKicker = document.querySelector('#thumbnailKicker');
 const thumbnailTheme = document.querySelector('#thumbnailTheme');
 const regenerateThumbnailButton = document.querySelector('#regenerateThumbnail');
+const generateThumbnailArtworkButton = document.querySelector('#generateThumbnailArtwork');
 const thumbnailDownloadLink = document.querySelector('#thumbnailDownloadLink');
 thumbnailDownloadLink.download = 'neovidai-thumbnail.png';
 thumbnailDownloadLink.textContent = 'Download professional thumbnail (PNG)';
 thumbnailDownloadLink.hidden = true;
 thumbnailStudioPreview?.append(thumbnailPreview);
 let thumbnailSourceBlob = null;
+let thumbnailArtworkBlob = null;
+let thumbnailArtworkBusy = false;
 let thumbnailDesignBusy = false;
 const draftPreview = document.createElement('video');
 draftPreview.className = 'draft-preview';
@@ -387,11 +390,63 @@ function clearThumbnail() {
   if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
   thumbnailUrl = null;
   thumbnailSourceBlob = null;
+  thumbnailArtworkBlob = null;
   thumbnailPreview.hidden = true;
   thumbnailDownloadLink.hidden = true;
   if (thumbnailStudio) thumbnailStudio.hidden = true;
   thumbnailPreview.removeAttribute('src');
   thumbnailDownloadLink.removeAttribute('href');
+}
+
+function buildThumbnailArtworkPrompt(plan) {
+  const clean = (value, limit) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit);
+  const scenes = Array.isArray(plan?.scenes) ? plan.scenes : [];
+  const story = scenes.slice(0, 5).map(scene => clean(scene?.visualPrompt || scene?.visual || scene?.narration, 220)).filter(Boolean).join('; ');
+  const narration = scenes.slice(0, 4).map(scene => clean(scene?.narration, 160)).filter(Boolean).join(' ');
+  const parts = [
+    'Create a premium, original YouTube thumbnail key-art image for a cinematic video. Landscape 16:9 composition, photorealistic, highly detailed, professional movie-poster art direction, dramatic lighting, clear visual hierarchy, one instantly readable focal subject, rich depth and atmosphere.',
+    'Video title and subject: ' + clean(plan?.title, 180),
+    'Story hook: ' + clean(plan?.hook, 240),
+    'Story summary: ' + clean(plan?.sourceText || plan?.sourceScript || narration, 650),
+    'Visual story cues: ' + story.slice(0, 650),
+    'Style direction: ' + clean(plan?.creativeDirection || plan?.visualBible?.style || 'Hollywood cinematic realism', 140),
+    'Palette: ' + clean(plan?.visualBible?.palette || 'cinematic deep shadows with controlled warm highlights', 120),
+    'Create a fresh scene that symbolizes the story; do not reproduce a frame, screenshot, collage, storyboard, or contact sheet. No words, letters, captions, typography, logos, watermarks, borders, UI, or fake text. Leave uncluttered negative space on the left for a headline overlay. Do not invent recognizable real people or celebrities.'
+  ];
+  return parts.join(' ').slice(0, 1850);
+}
+
+async function generateOriginalThumbnailArtwork() {
+  if (!currentPlan || thumbnailArtworkBusy || !thumbnailSourceBlob) return;
+  thumbnailArtworkBusy = true;
+  if (generateThumbnailArtworkButton) {
+    generateThumbnailArtworkButton.disabled = true;
+    generateThumbnailArtworkButton.textContent = 'Creating original artwork…';
+  }
+  try {
+    const response = await fetch('/api/generate-image', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aspectRatio: '16:9', prompt: buildThumbnailArtworkPrompt(currentPlan) })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Original thumbnail artwork could not be generated.');
+    if (typeof data.dataUrl !== 'string' || !data.dataUrl.startsWith('data:image/')) throw new Error('The image provider returned an invalid thumbnail artwork file.');
+    const artworkResponse = await fetch(data.dataUrl);
+    if (!artworkResponse.ok) throw new Error('The generated thumbnail artwork could not be loaded.');
+    thumbnailArtworkBlob = await artworkResponse.blob();
+    if (!thumbnailArtworkBlob.type.startsWith('image/')) throw new Error('The generated thumbnail artwork is not a valid image.');
+    await refreshProfessionalThumbnail();
+    showToast('Original thumbnail artwork created.');
+  } catch (error) {
+    showToast(error.message || 'Original thumbnail artwork generation failed.');
+  } finally {
+    thumbnailArtworkBusy = false;
+    if (generateThumbnailArtworkButton) {
+      generateThumbnailArtworkButton.disabled = false;
+      generateThumbnailArtworkButton.textContent = '✦ Generate original AI artwork';
+    }
+  }
 }
 
 async function refreshProfessionalThumbnail() {
@@ -401,6 +456,7 @@ async function refreshProfessionalThumbnail() {
   try {
     const blob = await window.NEOVIDAIThumbnailStudio.createThumbnail({
       imageBlob: thumbnailSourceBlob,
+      artworkBlob: thumbnailArtworkBlob,
       title: thumbnailHeadline?.value || currentPlan?.title || planTitle?.textContent || 'A story worth watching',
       kicker: thumbnailKicker?.value || '',
       theme: thumbnailTheme?.value || 'cinematic'
@@ -1005,6 +1061,7 @@ document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventList
 });
 publishPlatform?.addEventListener('change', updatePublishingPlatformUI);
 regenerateThumbnailButton?.addEventListener('click', refreshProfessionalThumbnail);
+generateThumbnailArtworkButton?.addEventListener('click', generateOriginalThumbnailArtwork);
 thumbnailHeadline?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); refreshProfessionalThumbnail(); } });
 
 generatePublishMetadataButton?.addEventListener('click', () => {
