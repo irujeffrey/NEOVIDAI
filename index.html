@@ -19,7 +19,6 @@
 
         <nav class="primary-nav" aria-label="Main navigation">
           <a class="nav-item active" href="/studio"><span class="nav-icon">✦</span>Studio</a>
-          <a class="nav-item" href="/jingle-studio"><span class="nav-icon">♫</span>Jingle Studio</a>
           <a class="nav-item" href="/projects"><span class="nav-icon">▣</span>Projects</a>
           <a class="nav-item" href="/publishing"><span class="nav-icon">↗</span>Publishing</a>
           <a class="nav-item" href="/video-series-studio"><span class="nav-icon">▤</span>Video Series</a>
@@ -190,12 +189,13 @@
             <p class="muted publishing-note">Generate publishing details from your video, review the title, description, hashtags and search tags, then publish now or schedule directly to your connected YouTube channel.</p>
             <div class="publishing-grid">
               <label>Destination platform
-                <select id="publishPlatform"><option value="youtube">YouTube</option><option value="tiktok">TikTok</option><option value="instagram">Instagram Reels</option><option value="facebook">Facebook Reels</option></select>
+                <select id="publishPlatform"><option value="youtube">YouTube · Direct publishing</option><option value="tiktok">TikTok · Package only</option><option value="instagram">Instagram Reels · Package only</option><option value="facebook" disabled>Facebook Reels · On hold</option></select>
               </label>
               <label>Post title
                 <input id="publishTitle" type="text" maxlength="100" placeholder="Your video title">
               </label>
             </div>
+            <p class="muted small" id="platformCapabilityNote" role="status" aria-live="polite">Direct publishing is currently available for YouTube only. TikTok and Instagram are preparation packages; Facebook publishing is on hold.</p>
             <label for="publishDescription">Description / caption
               <textarea id="publishDescription" rows="4" maxlength="5000" placeholder="Write the description or caption for your video..."></textarea>
             </label>
@@ -207,7 +207,7 @@
               <input id="publishTags" type="text" maxlength="500" placeholder="video topic, related keywords, channel">
             </label>
             <div class="publishing-actions"><button class="secondary-button" id="downloadPublishPack" type="button" disabled>Download publishing package</button><span class="muted small" id="publishStatus">Generate or open a project to prepare its publishing details.</span></div>
-            <div class="publishing-actions youtube-publishing-actions">
+            <div class="publishing-actions youtube-publishing-actions" id="youtubePublishingActions">
               <span class="muted small" id="youtubeChannelStatus">YouTube is not connected.</span>
               <label>Publish timing
                 <select id="youtubePublishMode"><option value="now" selected>Publish immediately</option><option value="schedule">Schedule for later</option></select>
@@ -281,7 +281,19 @@
           <div class="project-table" id="projectList"><div class="table-row table-head"><span>Project</span><span>Format</span><span>Updated</span><span>Status</span></div><div class="table-row project-empty"><span>Your local projects will appear here.</span></div></div>
         </section>
 
-        <section class="projects-section page-view" data-page-view="settings" id="settings"><div class="section-heading"><div><p class="eyebrow">Workspace preferences</p><h2>Settings</h2></div></div><div class="settings-panel"><p><strong>Personal workspace</strong><br><span class="muted">Projects save locally on this device without an account. Sign in with your private account to use cloud-synced projects. Public sign-up and paid features are disabled during this phase.</span></p><p><strong>Free narration</strong><br><span class="muted">AI voiceovers use Gemini 3.8 Flash TTS only when a dedicated Gemini API key is verified as Free Tier and the Free-Tier-only switch is enabled. NEOVIDAI does not fall back to paid voice services. Google may use Free Tier prompts and outputs to improve its products. Device speech preview, microphone recording and manual audio upload remain available.</span></p><p><strong>Local media and backups</strong><br><span class="muted">Uploaded visuals, narration and music are saved in this browser and can be restored when you reopen a project on this device. They are not cloud-synced or included in project-plan backups.</span></p><p><strong>Cost policy</strong><br><span class="muted">NEOVIDAI will not automatically subscribe to paid services or upgrade provider plans.</span></p></div></section>
+        <section class="projects-section page-view" data-page-view="settings" id="settings">
+          <div class="section-heading"><div><p class="eyebrow">Workspace preferences</p><h2>Settings & feature guide</h2></div></div>
+          <div class="settings-panel">
+            <p><strong>Personal workspace</strong><br><span class="muted">Projects save locally on this device without an account. Sign in with your private account to use optional cloud-synced projects. Public sign-up, billing and paid features are disabled during this phase.</span></p>
+            <p><strong>What works now</strong><br><span class="muted">Create topic- or script-based plans, edit scenes, add stock or uploaded visuals, record or upload narration, review transcript timing, add captions and soundtrack, render WebM drafts in your browser, and manage local projects and backups. Video Series Studio can split a long transcript, create per-part plans, render separate parts and prepare YouTube publishing.</span></p>
+            <p><strong>AI plan status</strong><br><span class="muted">Live script and scene planning requires the configured Gemini API. If that key is unavailable, NEOVIDAI can return a clearly labelled demo plan; demo text is a structure preview, not verified research or a finished AI-written script.</span></p>
+            <p><strong>Visuals and narration</strong><br><span class="muted">AI-generated still images use Cloudflare Workers AI when configured and remain subject to provider limits. AI-generated video clips are not available. Free AI narration is enabled only when the dedicated Gemini TTS key is verified as Free Tier and the Free-Tier-only switch is on. Device speech is preview only; upload or record audio to embed narration in a render.</span></p>
+            <p><strong>Export and media storage</strong><br><span class="muted">Browser rendering currently exports WebM, not a universal MP4. Cloudinary storage is optional and requires configured credentials. Local visuals, narration and music remain on this device and may need to be re-added after reopening a project; export a local project backup regularly.</span></p>
+            <p><strong>Publishing availability</strong><br><span class="muted">YouTube is the only connected direct-publishing destination. YouTube upload requires a rendered MP4 saved to Cloudinary, a connected channel and your explicit confirmation. Upload defaults to Private; Public requires an additional confirmation. Scheduling and custom thumbnails are supported. TikTok and Instagram currently support downloadable preparation packages only. Facebook publishing is on hold. NEOVIDAI never auto-publishes a video.</span></p>
+            <p><strong>Paused work</strong><br><span class="muted">Jingle Studio is temporarily paused while Creator Studio remains the priority. Its existing code and drafts are retained; it has been removed from the main navigation for now.</span></p>
+            <p><strong>Privacy and cost</strong><br><span class="muted">Local projects stay in this browser unless you choose cloud sync or a provider-backed feature. Free-tier provider prompts and outputs may be processed under that provider's terms. NEOVIDAI will not automatically subscribe to paid services or upgrade provider plans.</span></p>
+          </div>
+        </section>
         <footer class="footer"><span>NEOVIDAI <span class="muted">· Make more. Move faster.</span></span><span class="muted">v0.1 prototype</span></footer>
       </main>
     </div>
