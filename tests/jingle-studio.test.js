@@ -7,8 +7,9 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const script = fs.readFileSync(path.join(root, 'jingle-studio.js'), 'utf8');
 
-test('Jingle Studio is integrated into the NEOVIDAI navigation and page', () => {
-  assert.match(html, /href="\/jingle-studio"/);
+test('Jingle Studio is retained but paused and removed from main navigation', () => {
+  assert.doesNotMatch(html, /href="\/jingle-studio"/);
+  assert.match(html, /data-page-view="jingle-studio"/);
   assert.match(html, /data-page-view="jingle-studio"/);
   assert.match(html, /id="jingle-studio"/);
   assert.match(html, /href="jingle-studio\.css"/);
