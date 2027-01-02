@@ -17,7 +17,7 @@ test('cancellation is checked after scene media loading', () => {
 });
 
 test('cancellation is checked after the recorder finalizes the video blob', () => {
-  const recorderStop = renderSource.indexOf('const result = await finished;');
+  const recorderStop = renderSource.indexOf('const result = await waitForRecorderFinalization(finished, 20000);');
   assert.ok(recorderStop >= 0);
   assert.match(renderSource.slice(recorderStop, recorderStop + 180), /if \(isCancelled\(\)\) throw new Error\('Render cancelled by creator\.'\)/);
 });
