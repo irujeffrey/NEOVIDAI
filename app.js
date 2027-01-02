@@ -1858,6 +1858,56 @@ function waitForRecorderFinalization(finished, timeoutMs = 20000) {
   });
 }
 
+async function inspectRenderedVideoBlob(blob, timeoutMs = 12000) {
+  if (!(blob instanceof Blob) || blob.size === 0) {
+    throw new Error('The video export is empty. Please render again.');
+  }
+  if (!String(blob.type || '').startsWith('video/')) {
+    throw new Error('The browser returned an unsupported video file. Please render again.');
+  }
+  const previewUrl = URL.createObjectURL(blob);
+  const probe = document.createElement('video');
+  probe.preload = 'auto';
+  probe.muted = true;
+  probe.playsInline = true;
+  try {
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
+        probe.removeEventListener('loadeddata', onReady);
+        probe.removeEventListener('error', onError);
+        if (error) reject(error);
+        else resolve();
+      };
+      const onReady = () => finish();
+      const onError = () => finish(new Error('The rendered file could not be decoded for preview. Try Standard quality or render again.'));
+      const timeoutId = window.setTimeout(() => finish(new Error('The rendered file could not be checked in time. Try Standard quality or a shorter video.')), timeoutMs);
+      probe.addEventListener('loadeddata', onReady, { once: true });
+      probe.addEventListener('error', onError, { once: true });
+      probe.src = previewUrl;
+      probe.load();
+    });
+    if (!(probe.videoWidth > 0 && probe.videoHeight > 0)) {
+      throw new Error('The rendered file has no readable video dimensions. Please render again.');
+    }
+    return {
+      width: probe.videoWidth,
+      height: probe.videoHeight,
+      duration: Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : null,
+      sizeBytes: blob.size,
+      mimeType: blob.type
+    };
+  } finally {
+    probe.pause();
+    probe.removeAttribute('src');
+    probe.load();
+    URL.revokeObjectURL(previewUrl);
+  }
+}
+
 async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
   const isCancelled = () => typeof options.shouldCancel === 'function' ? Boolean(options.shouldCancel()) : renderCancelRequested;
   const renderFormat = ['landscape', 'square', 'portrait'].includes(options.format) ? options.format : format.value;
@@ -2206,6 +2256,9 @@ renderButton.addEventListener('click', async () => {
       return;
     }
     const blob = renderResult.video;
+    renderProgressLabel.textContent = 'Checking exported video…';
+    renderProgressDetail.textContent = 'Verifying that the file is readable before making it available to download.';
+    const outputInfo = await inspectRenderedVideoBlob(blob);
     draftBlob = blob;
     if (draftUrl) URL.revokeObjectURL(draftUrl);
     draftUrl = URL.createObjectURL(blob);
@@ -2231,8 +2284,10 @@ renderButton.addEventListener('click', async () => {
     renderButton.textContent = '↻ Render again';
     renderProgressBar.value = 100;
     renderProgressLabel.textContent = 'Video ready · 100%';
-    renderProgressDetail.textContent = 'Your video draft and thumbnail are ready to preview or download.';
-    let renderMessage = 'Video draft and thumbnail are ready to download.';
+    const durationLabel = outputInfo.duration ? Math.round(outputInfo.duration) + ' sec' : 'duration unavailable in browser metadata';
+    const sizeLabel = (outputInfo.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB';
+    renderProgressDetail.textContent = outputInfo.width + ' × ' + outputInfo.height + ' · ' + durationLabel + ' · ' + sizeLabel + '. File opened successfully for preview.';
+    let renderMessage = 'Video checked: ' + outputInfo.width + ' × ' + outputInfo.height + ', ' + sizeLabel + '. Ready to preview or download.';
     try { await setCurrentProjectStatus('rendered'); }
     catch (error) { renderMessage = 'Video rendered, but project status could not be updated: ' + error.message; }
     await recordRenderHistory('completed');
