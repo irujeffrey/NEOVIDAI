@@ -1,5 +1,5 @@
 function buildCompactSceneImagePrompt(plan, scene) {
-  const text = (value, limit) => String(value || '').replace(/\\s+/g, ' ').trim().slice(0, limit);
+  const text = (value, limit) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, limit);
   const list = (value, limit) => Array.isArray(value) ? value.map(item => text(item, 130)).filter(Boolean).slice(0, limit).join('; ') : '';
   const bible = plan.visualBible && typeof plan.visualBible === 'object' ? plan.visualBible : {};
   const sections = [
