@@ -19,7 +19,8 @@ test('the root URL and unknown paths safely open Studio', () => {
 });
 
 test('legacy section links resolve to their dedicated pages', () => {
-  assert.equal(resolvePageRoute('/', '#jingle-studio'), 'jingle-studio');
+  assert.equal(resolvePageRoute('/', '#jingle-studio'), 'studio');
+  assert.equal(resolvePageRoute('/jingle-studio'), 'studio');
   assert.equal(resolvePageRoute('/', '#projects'), 'projects');
   assert.equal(resolvePageRoute('/', '#publishing'), 'publishing');
   assert.equal(resolvePageRoute('/', '#video-series-studio'), 'video-series-studio');
@@ -29,7 +30,7 @@ test('legacy section links resolve to their dedicated pages', () => {
 test('navigation links and page sections are wired for every route', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   for (const [key, route] of Object.entries(PAGE_ROUTES)) {
-    assert.ok(html.includes('href="' + route.path + '"'), 'missing navigation link for ' + key);
+    if (key !== 'jingle-studio') assert.ok(html.includes('href="' + route.path + '"'), 'missing navigation link for ' + key);
     assert.ok(html.includes('data-page-view="' + key + '"'), 'missing page section for ' + key);
   }
   assert.ok(html.includes('id="pageTitle"'));
