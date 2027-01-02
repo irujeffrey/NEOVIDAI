@@ -422,12 +422,29 @@ function getPublishingMetadata(plan) {
   const saved = plan?.publishing || {};
   const generated = generateVideoPublishingMetadata(plan || {});
   return {
-    platform: ['youtube', 'tiktok', 'instagram', 'facebook'].includes(saved.platform) ? saved.platform : 'youtube',
+    platform: ['youtube', 'tiktok', 'instagram'].includes(saved.platform) ? saved.platform : 'youtube',
     title: typeof saved.title === 'string' ? saved.title : generated.title,
     description: typeof saved.description === 'string' ? saved.description : generated.description,
     hashtags: typeof saved.hashtags === 'string' ? saved.hashtags : generated.hashtags,
     tags: typeof saved.tags === 'string' ? saved.tags : generated.tags
   };
+}
+
+function updatePublishingPlatformUI() {
+  const platform = publishPlatform?.value || 'youtube';
+  const note = document.getElementById('platformCapabilityNote');
+  const youtubeControls = document.getElementById('youtubePublishingActions');
+  if (youtubeControls) youtubeControls.hidden = platform !== 'youtube';
+  if (note) {
+    const messages = {
+      youtube: 'YouTube direct publishing and scheduling are available after a rendered MP4 is saved to Cloudinary. Upload still requires your confirmation.',
+      tiktok: 'TikTok is not connected for direct publishing. You can prepare and download the title, caption and hashtags package here.',
+      instagram: 'Instagram Reels is not connected for direct publishing. You can prepare and download the title, caption and hashtags package here.',
+      facebook: 'Facebook publishing is on hold. Choose YouTube, TikTok or Instagram package preparation instead.'
+    };
+    note.textContent = messages[platform] || messages.youtube;
+  }
+  if (publishYoutubeButton) publishYoutubeButton.disabled = platform !== 'youtube' || !youtubeConnected || !((window.neovidaiPlan || currentPlan)?.mp4Url);
 }
 
 function renderPublishingPanel(plan) {
@@ -442,6 +459,7 @@ function renderPublishingPanel(plan) {
     downloadPublishPack.disabled = true;
     publishStatus.textContent = 'Generate or open a project to prepare its publishing details.';
     renderPublishingHistory(null);
+    updatePublishingPlatformUI();
     return;
   }
   const category = window.NEOVIDAIYouTubeCategory?.chooseYouTubeCategory(plan) || { id: '24', name: 'Entertainment' };
@@ -456,6 +474,7 @@ function renderPublishingPanel(plan) {
   downloadPublishPack.disabled = false;
   publishStatus.textContent = 'Publishing details are ready to edit. Download a package when you are satisfied.';
   renderPublishingHistory(plan);
+  updatePublishingPlatformUI();
 }
 
 function renderPublishingHistory(plan) {
@@ -580,7 +599,7 @@ function renderPlan(plan) {
   });
   planPanel.hidden = false;
   renderPublishingPanel(plan);
-  if (publishYoutubeButton) publishYoutubeButton.disabled = !youtubeConnected || !(plan?.mp4Url);
+  updatePublishingPlatformUI();
   if (youtubeVideoLink) {
     youtubeVideoLink.href = plan?.youtubeUrl || '';
     youtubeVideoLink.hidden = !plan?.youtubeUrl;
@@ -950,6 +969,7 @@ document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventList
 [publishPlatform, publishTitle, publishDescription, publishHashtags, publishTags].forEach((field) => {
   field?.addEventListener('change', savePublishingMetadata);
 });
+publishPlatform?.addEventListener('change', updatePublishingPlatformUI);
 
 generatePublishMetadataButton?.addEventListener('click', () => {
   const active = window.neovidaiPlan || currentPlan;
@@ -1473,12 +1493,12 @@ async function refreshYouTubeStatus() {
       ? 'Connected: ' + (status.channel?.title || 'YouTube channel')
       : (status.error || 'YouTube is not connected.');
     youtubeButton.textContent = youtubeConnected ? '✓ YouTube connected' : '↗ Connect YouTube';
-    if (publishYoutubeButton) publishYoutubeButton.disabled = !youtubeConnected || !(currentPlan?.mp4Url);
+    updatePublishingPlatformUI();
   } catch {
     youtubeConnected = false;
     youtubeChannelStatus.textContent = 'YouTube connection could not be checked.';
     youtubeButton.textContent = '↗ Connect YouTube';
-    if (publishYoutubeButton) publishYoutubeButton.disabled = true;
+    updatePublishingPlatformUI();
   }
 }
 
@@ -1600,7 +1620,7 @@ publishYoutubeButton?.addEventListener('click', async () => {
     showToast(error.message);
   } finally {
     publishYoutubeButton.textContent = youtubePublishMode?.value === 'schedule' ? '◷ Schedule video on YouTube' : '↗ Publish rendered video to YouTube';
-    publishYoutubeButton.disabled = !youtubeConnected || !(currentPlan?.mp4Url);
+    updatePublishingPlatformUI();
   }
 });
 
