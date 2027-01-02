@@ -19,6 +19,7 @@
 
         <nav class="primary-nav" aria-label="Main navigation">
           <a class="nav-item active" href="/studio"><span class="nav-icon">✦</span>Studio</a>
+          <a class="nav-item" href="/jingle-studio"><span class="nav-icon">♫</span>Jingle Studio</a>
           <a class="nav-item" href="/projects"><span class="nav-icon">▣</span>Projects</a>
           <a class="nav-item" href="/publishing"><span class="nav-icon">↗</span>Publishing</a>
           <a class="nav-item" href="/video-series-studio"><span class="nav-icon">▤</span>Video Series</a>
@@ -203,13 +204,13 @@
             <p class="muted publishing-note">Generate publishing details from your video, review the title, description, hashtags and search tags, then publish now or schedule directly to your connected YouTube channel.</p>
             <div class="publishing-grid">
               <label>Destination platform
-                <select id="publishPlatform"><option value="youtube">YouTube · Direct publishing</option><option value="tiktok">TikTok · Package only</option><option value="instagram">Instagram Reels · Package only</option><option value="facebook" disabled>Facebook Reels · On hold</option></select>
+                <select id="publishPlatform"><option value="youtube">YouTube · Direct publishing</option><option value="tiktok">TikTok · Package only</option><option value="instagram">Instagram Reels · Package only</option><option value="facebook">Facebook Reels · Package only</option></select>
               </label>
               <label>Post title
                 <input id="publishTitle" type="text" maxlength="100" placeholder="Your video title">
               </label>
             </div>
-            <p class="muted small" id="platformCapabilityNote" role="status" aria-live="polite">Direct publishing is currently available for YouTube only. TikTok and Instagram are preparation packages; Facebook publishing is on hold.</p>
+            <p class="muted small" id="platformCapabilityNote" role="status" aria-live="polite">YouTube supports direct publishing. TikTok, Instagram and Facebook can prepare downloadable publishing packages; direct publishing integrations are not connected.</p>
             <label for="publishDescription">Description / caption
               <textarea id="publishDescription" rows="4" maxlength="5000" placeholder="Write the description or caption for your video..."></textarea>
             </label>
@@ -301,10 +302,10 @@
             <p><strong>Personal workspace</strong><br><span class="muted">Projects save locally on this device without an account. Sign in with your private account to use optional cloud-synced projects. Public sign-up, billing and paid features are disabled during this phase.</span></p>
             <p><strong>What works now</strong><br><span class="muted">Create topic- or script-based plans, edit scenes, add stock or uploaded visuals, record or upload narration, review transcript timing, add captions and soundtrack, render WebM drafts in your browser, and manage local projects and backups. Video Series Studio can split a long transcript, create per-part plans, render separate parts and prepare YouTube publishing.</span></p>
             <p><strong>AI plan status</strong><br><span class="muted">Live script and scene planning requires the configured Gemini API. If that key is unavailable, NEOVIDAI can return a clearly labelled demo plan; demo text is a structure preview, not verified research or a finished AI-written script.</span></p>
-            <p><strong>Visuals and narration</strong><br><span class="muted">AI-generated still images use Cloudflare Workers AI when configured and remain subject to provider limits. AI-generated video clips are not available. Free AI narration is enabled only when the dedicated Gemini TTS key is verified as Free Tier and the Free-Tier-only switch is on. Device speech is preview only; upload or record audio to embed narration in a render.</span></p>
+            <p><strong>Visuals and narration</strong><br><span class="muted">AI-generated still images use Cloudflare Workers AI when configured and remain subject to provider limits. AI video clip requests are visible in the scene editor, but generation is unavailable until a free text-to-video provider is configured. Free AI narration is enabled only when the dedicated Gemini TTS key is verified as Free Tier and the Free-Tier-only switch is on. Device speech is preview only; upload or record audio to embed narration in a render.</span></p>
             <p><strong>Export and media storage</strong><br><span class="muted">Browser rendering currently exports WebM, not a universal MP4. Cloudinary storage is optional and requires configured credentials. Local visuals, narration and music remain on this device and may need to be re-added after reopening a project; export a local project backup regularly.</span></p>
-            <p><strong>Publishing availability</strong><br><span class="muted">YouTube is the only connected direct-publishing destination. YouTube upload requires a rendered MP4 saved to Cloudinary, a connected channel and your explicit confirmation. Upload defaults to Private; Public requires an additional confirmation. Scheduling and custom thumbnails are supported. TikTok and Instagram currently support downloadable preparation packages only. Facebook publishing is on hold. NEOVIDAI never auto-publishes a video.</span></p>
-            <p><strong>Paused work</strong><br><span class="muted">Jingle Studio is temporarily paused while Creator Studio remains the priority. Its existing code and drafts are retained; it has been removed from the main navigation for now.</span></p>
+            <p><strong>Publishing availability</strong><br><span class="muted">YouTube is the only connected direct-publishing destination. YouTube upload requires a rendered MP4 saved to Cloudinary, a connected channel and your explicit confirmation. Upload defaults to Private; Public requires an additional confirmation. Scheduling and custom thumbnails are supported. TikTok and Instagram currently support downloadable preparation packages only. Facebook direct publishing is not connected; downloadable publishing packages are available. NEOVIDAI never auto-publishes a video.</span></p>
+            <p><strong>Paused work</strong><br><span class="muted">Jingle Studio is available again from the main navigation. Its local drafts and browser-based workflow remain separate from Creator Studio.</span></p>
             <p><strong>Privacy and cost</strong><br><span class="muted">Local projects stay in this browser unless you choose cloud sync or a provider-backed feature. Free-tier provider prompts and outputs may be processed under that provider's terms. NEOVIDAI will not automatically subscribe to paid services or upgrade provider plans.</span></p>
           </div>
         </section>
