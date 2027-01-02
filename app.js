@@ -512,7 +512,7 @@ function getPublishingMetadata(plan) {
   const saved = plan?.publishing || {};
   const generated = generateVideoPublishingMetadata(plan || {});
   return {
-    platform: ['youtube', 'tiktok', 'instagram'].includes(saved.platform) ? saved.platform : 'youtube',
+    platform: ['youtube', 'tiktok', 'instagram', 'facebook'].includes(saved.platform) ? saved.platform : 'youtube',
     title: typeof saved.title === 'string' ? saved.title : generated.title,
     description: typeof saved.description === 'string' ? saved.description : generated.description,
     hashtags: typeof saved.hashtags === 'string' ? saved.hashtags : generated.hashtags,
@@ -530,7 +530,7 @@ function updatePublishingPlatformUI() {
       youtube: 'YouTube direct publishing and scheduling are available after a rendered MP4 is saved to Cloudinary. Upload still requires your confirmation.',
       tiktok: 'TikTok is not connected for direct publishing. You can prepare and download the title, caption and hashtags package here.',
       instagram: 'Instagram Reels is not connected for direct publishing. You can prepare and download the title, caption and hashtags package here.',
-      facebook: 'Facebook publishing is on hold. Choose YouTube, TikTok or Instagram package preparation instead.'
+      facebook: 'Facebook direct publishing is not connected. You can prepare and download the title, caption and hashtags package here.'
     };
     note.textContent = messages[platform] || messages.youtube;
   }

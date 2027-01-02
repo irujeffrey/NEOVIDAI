@@ -746,6 +746,31 @@ function buildCompactSceneImagePrompt(plan, scene) {
       else note.textContent = 'Changes are active in this editor. Local saving is unavailable in this browser.';
     }).catch(error => { note.textContent = 'Changes are active, but saving failed: ' + error.message; });
   }
+  async function requestSceneVideoClip(index, button, statusNote) {
+    const active = getPlan();
+    const scene = active?.scenes?.[index];
+    if (!active || !scene || button.disabled) return;
+    if (!window.confirm('Request an AI video clip for this scene? This uses the configured provider endpoint if one is available.')) return;
+    button.disabled = true;
+    button.textContent = 'Checking provider…';
+    if (statusNote) statusNote.textContent = 'Checking whether a free text-to-video provider is configured.';
+    try {
+      const response = await fetch('/api/generate-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: buildCompactSceneImagePrompt(active, scene), durationSeconds: Math.max(2, Math.min(10, Number(scene.durationSeconds) || 4)), aspectRatio: active.format === 'landscape' ? '16:9' : active.format === 'square' ? '1:1' : '9:16' })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'AI video clip generation is not currently available.');
+      if (statusNote) statusNote.textContent = 'The provider returned a clip request response. Review it before adding media.';
+    } catch (error) {
+      if (statusNote) statusNote.textContent = error.message || 'AI video clip generation is currently unavailable.';
+    } finally {
+      button.disabled = false;
+      button.textContent = 'AI video clip';
+    }
+  }
+
   const regeneratingSceneIndexes = new Set();
   async function regenerateSceneVisual(index, button, statusNote) {
     const active = getPlan();
@@ -877,6 +902,12 @@ function buildCompactSceneImagePrompt(plan, scene) {
       visualStatus.setAttribute('aria-live', 'polite');
       regenerateButton.addEventListener('click', () => regenerateSceneVisual(index, regenerateButton, visualStatus));
       actions.append(regenerateButton);
+      const videoClipButton = document.createElement('button');
+      videoClipButton.type = 'button';
+      videoClipButton.textContent = 'AI video clip';
+      videoClipButton.title = 'Request a provider-backed AI video clip for this scene';
+      videoClipButton.addEventListener('click', () => requestSceneVideoClip(index, videoClipButton, visualStatus));
+      actions.append(videoClipButton);
       card.append(visualStatus);
       top.append(heading,actions); card.append(top);
       const durationWrap=document.createElement('label');durationWrap.className='free-duration';durationWrap.textContent='Scene duration (seconds)';

@@ -12,10 +12,10 @@ test('scene editor can regenerate one AI visual without rebuilding the project',
   assert.match(editor, /AI visual/);
 });
 
-test('declined AI video clip generation is not exposed or callable from the scene editor', () => {
-  assert.doesNotMatch(editor, /generateSceneVideoClip/);
-  assert.doesNotMatch(editor, /\/api\/generate-video/);
-  assert.doesNotMatch(editor, /AI video clip/);
+test('AI video clip request action is restored and provider limitation remains explicit', () => {
+  assert.match(editor, /requestSceneVideoClip/);
+  assert.match(editor, /\/api\/generate-video/);
+  assert.match(editor, /AI video clip/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'api', 'generate-video.js'), 'utf8'), /No free text-to-video provider is configured/);
 });
 

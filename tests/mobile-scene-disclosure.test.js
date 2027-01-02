@@ -22,8 +22,8 @@ test('mobile scene editing controls have accessible touch targets and readable t
   assert.match(source, /\.scene-edit-actions button[^}]*min-height:44px/);
 });
 
-test('declined AI video clip generation is not exposed by the scene editor', () => {
-  assert.doesNotMatch(source, /AI video clip/);
-  assert.doesNotMatch(source, /generateSceneVideoClip/);
-  assert.doesNotMatch(source, /fetch\('\/api\/generate-video'/);
+test('AI video clip request action is restored and reports provider availability honestly', () => {
+  assert.match(source, /requestSceneVideoClip/);
+  assert.match(source, /AI video clip/);
+  assert.match(source, /fetch\('\/api\/generate-video'/);
 });

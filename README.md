@@ -82,7 +82,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - The older ElevenLabs endpoint remains separate and is not called by the zero-cost creator workflow.
 - Browser-side WebM draft rendering with generated ambient tones, adjustable soundtrack volume/mute, uploaded or microphone-recorded local narration audio and optional uploaded background music mixed into the export, adjustable audio levels, and optional burned-in captions. Uploaded narration can be transcribed from the actual audio in the browser; users can review and edit the transcript and its word-level timing before rendering. Device speech preview remains separate and is not embedded in the video.
 - Local IndexedDB project storage and editor auto-save work without a Supabase account, with editable project names and local workspace backup/restore; cloud project storage is optional and requires the user's own Supabase setup. Local visuals, narration audio and background music must be re-added after reopening a project.
-- Publishing preparation packages for YouTube, TikTok and Instagram. Direct publishing is currently YouTube-only; Facebook publishing is on hold.
+- Publishing preparation packages for YouTube, TikTok and Instagram. Direct publishing is currently YouTube-only; Facebook direct publishing is not connected; downloadable publishing preparation is available.
 - Authenticated, creator-scoped Cloudinary draft uploads with render asset metadata saved to each project.
 - Secure YouTube channel connection with encrypted HttpOnly tokens, creator binding, token refresh, channel status, and explicit Cloudinary-MP4 upload. Publishing defaults to Private; public visibility requires confirmation.
 - Responsive creator-studio layout and API contract tests.
@@ -102,8 +102,8 @@ Publishing must remain a separate, explicit approval step. Do not auto-publish a
 
 ## Current workflow notes
 
-- Jingle Studio is temporarily paused and removed from the main navigation while Creator Studio is the priority. Its source and existing browser drafts are retained.
-- TikTok and Instagram are preparation-package destinations only. YouTube is the only direct-publishing integration. Facebook publishing is intentionally on hold.
+- Jingle Studio is available from the main navigation alongside Creator Studio. The scene editor also exposes the AI video clip request control; generation remains unavailable until a free provider is configured.
+- TikTok, Instagram and Facebook support downloadable publishing-preparation packages. YouTube is the only connected direct-publishing integration.
 - The Settings page in the app contains a plain-language feature guide covering demo-plan limitations, local media persistence, WebM export, provider requirements and publishing boundaries.
 
 ## AI-generated scene visuals
