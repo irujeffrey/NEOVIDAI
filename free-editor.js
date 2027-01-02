@@ -83,8 +83,20 @@ function buildCompactSceneImagePrompt(plan, scene) {
     .free-recording-row button:first-child{background:var(--orange);color:#17100e;border-color:var(--orange);font-weight:700}
     .free-recording-row audio{width:min(100%,360px);height:34px}
     .free-edit-studio button:disabled{opacity:.45;cursor:not-allowed}
+    .free-scene-details{margin-top:8px;border-top:1px solid var(--line)}
+    .free-scene-details>summary{display:flex;align-items:center;gap:10px;min-height:38px;padding:8px 0;color:var(--orange-soft);font-size:11px;font-weight:700;cursor:pointer;list-style:none}
+    .free-scene-details>summary::-webkit-details-marker{display:none}
+    .free-scene-details>summary::after{content:'+';margin-left:auto;font-size:16px}
+    .free-scene-details[open]>summary::after{content:'−'}
+    .free-scene-fields{display:grid;gap:2px}
     @media(max-width:680px){
       .free-edit-studio{padding:14px 12px}
+      .free-scene-details>summary{min-height:44px;font-size:14px}
+      .free-scene-top strong{font-size:13px}
+      .free-scene input,.free-scene textarea,.free-scene select,.free-bible-grid input,.free-bible-grid textarea,.free-project-name-row input,.audio-caption-row input,.free-edit-studio select{min-height:44px;font-size:16px;line-height:1.4}
+      .free-scene textarea,.free-bible-grid textarea{min-height:96px}
+      .free-edit-studio input[type=file]{font-size:14px}
+      .free-edit-actions button,.scene-edit-actions button,.free-voice-row button,.free-music-row button,.free-recording-row button,.free-timeline-clip{min-height:44px}
       .free-edit-actions{width:100%}
       .free-edit-actions button{flex:1 1 auto;min-height:40px}
       .free-scene-top{align-items:flex-start;flex-wrap:wrap}
@@ -776,21 +788,7 @@ function buildCompactSceneImagePrompt(plan, scene) {
       regeneratingSceneIndexes.delete(index);
     }
   }
-  async function generateSceneVideoClip(index, button) {
-    const active = getPlan(); const scene = active?.scenes?.[index];
-    if (!active || !scene) return;
-    button.disabled = true; button.textContent = 'Checking…';
-    try {
-      const response = await fetch('/api/generate-video', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: active.title, scene: { visual: scene.visual, narration: scene.narration }, sourceMedia: scene.mediaIndex }) });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'AI video clip generation is unavailable.');
-      if (!data.videoUrl) throw new Error('The video provider returned no clip.');
-      const media = Array.isArray(active.media) ? [...active.media, { type: 'video', preview: data.videoUrl, url: data.videoUrl, author: 'AI video provider' }] : [{ type: 'video', preview: data.videoUrl, url: data.videoUrl, author: 'AI video provider' }];
-      updatePlan({ ...active, media, scenes: active.scenes.map((item, sceneIndex) => sceneIndex === index ? { ...item, mediaIndex: media.length - 1 } : item) });
-    } catch (error) {
-      editor.querySelector('#freeVoiceNote').textContent = error.message;
-    } finally { button.disabled = false; button.textContent = 'AI video clip'; }
-  }
+
   function renderContinuityAudit(active) {
     const output = continuityAuditPanel.querySelector('#freeContinuityAuditResults');
     const scenes = Array.isArray(active?.scenes) ? active.scenes : [];
@@ -847,10 +845,20 @@ function buildCompactSceneImagePrompt(plan, scene) {
       const clipTitle=document.createElement('strong');clipTitle.textContent='Scene '+(index+1);
       const clipDuration=document.createElement('span');clipDuration.textContent=(Number(scene.durationSeconds)||3)+' sec';
       clip.append(clipTitle,clipDuration);
-      clip.addEventListener('click',()=>{ selectedSceneIndex = index; list.children[index]?.scrollIntoView({behavior:'smooth',block:'center'}); });
+      clip.addEventListener('click',()=>{ selectedSceneIndex = index; const target = list.children[index]; const details = target?.querySelector('.free-scene-details'); if (details) details.open = true; target?.scrollIntoView({behavior:'smooth',block:'center'}); });
       timelineTrack.append(clip);
       const card = document.createElement('article'); card.className = 'free-scene';
       card.addEventListener('click', () => { selectedSceneIndex = index; });
+      const details = document.createElement('details');
+      details.className = 'free-scene-details';
+      details.open = window.matchMedia('(min-width: 681px)').matches || index === selectedSceneIndex;
+      const detailsSummary = document.createElement('summary');
+      detailsSummary.textContent = 'Edit scene details · ' + String(scene.visual || scene.narration || 'Add scene content').trim().slice(0, 72);
+      details.addEventListener('toggle', () => { if (details.open) selectedSceneIndex = index; });
+      details.append(detailsSummary);
+      const fields = document.createElement('div');
+      fields.className = 'free-scene-fields';
+      details.append(fields);
       const top = document.createElement('div'); top.className = 'free-scene-top';
       const heading = document.createElement('strong'); heading.textContent = 'SCENE ' + String(index + 1).padStart(2,'0');
       const actions = document.createElement('div'); actions.className = 'scene-edit-actions';
@@ -870,21 +878,17 @@ function buildCompactSceneImagePrompt(plan, scene) {
       regenerateButton.addEventListener('click', () => regenerateSceneVisual(index, regenerateButton, visualStatus));
       actions.append(regenerateButton);
       card.append(visualStatus);
-      const clipButton = document.createElement('button');
-      clipButton.type = 'button'; clipButton.textContent = 'AI video clip'; clipButton.title = 'Request a provider-backed AI video clip for this scene';
-      clipButton.addEventListener('click', () => generateSceneVideoClip(index, clipButton));
-      actions.append(clipButton);
       top.append(heading,actions); card.append(top);
       const durationWrap=document.createElement('label');durationWrap.className='free-duration';durationWrap.textContent='Scene duration (seconds)';
       const durationInput=document.createElement('input');durationInput.type='number';durationInput.min='2';durationInput.max='30';durationInput.step='1';durationInput.value=String(Math.max(2,Math.min(30,Number(scene.durationSeconds)||3)));
       durationInput.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,durationSeconds:Math.max(2,Math.min(30,Number(durationInput.value)||3))}:item)};updatePlan(copy)});
-      durationWrap.append(durationInput);card.append(durationWrap);
+      durationWrap.append(durationInput);fields.append(durationWrap);
       [['time','Timing','text'],['visual','Visual direction','text'],['visualPrompt','AI visual prompt · edit for precise imagery','textarea'],['narration','Narration','textarea']].forEach(([key,label,type])=>{
         const wrap=document.createElement('label');wrap.textContent=label;
         const field=document.createElement(type==='textarea'?'textarea':'input');if(type!=='textarea')field.type='text';field.value=scene[key]||'';
         field.addEventListener('input',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,[key]:field.value}:item)};plan=copy;window.neovidaiPlan=copy;scheduleAutoSave(copy);});
         field.addEventListener('change',()=>{const copy={...getPlan(),scenes:getPlan().scenes.map((item,i)=>i===index?{...item,[key]:field.value}:item)};updatePlan(copy)});
-        wrap.append(field);card.append(wrap);
+        wrap.append(field);fields.append(wrap);
       });
       const transitionRow = document.createElement('div');
       transitionRow.className = 'free-transition-row';
@@ -912,7 +916,7 @@ function buildCompactSceneImagePrompt(plan, scene) {
       transitionSelect.addEventListener('change', () => { transitionDuration.disabled = transitionSelect.value === 'cut'; });
       transitionDurationLabel.append(transitionDuration);
       transitionRow.append(transitionLabel, transitionDurationLabel);
-      card.append(transitionRow);
+      fields.append(transitionRow);
       const motionLabel = document.createElement('label');
       motionLabel.textContent = 'Motion for this scene';
       const motionSelect = document.createElement('select');
@@ -929,7 +933,7 @@ function buildCompactSceneImagePrompt(plan, scene) {
         updatePlan(copy);
       });
       motionLabel.append(motionSelect);
-      card.append(motionLabel);
+      fields.append(motionLabel);
       const mediaItems = (active.media || []).filter(item => item && (item.preview || item.url));
       const mediaWrap = document.createElement('label');
       mediaWrap.textContent = 'Visual for this scene';
@@ -954,7 +958,7 @@ function buildCompactSceneImagePrompt(plan, scene) {
         updatePlan(copy);
       });
       mediaWrap.append(mediaSelect);
-      card.append(mediaWrap);
+      fields.append(mediaWrap);
       const selectedMedia = mediaSelect.value === '' ? null : mediaItems[Number(mediaSelect.value)];
       if (selectedMedia?.preview || selectedMedia?.url) {
         const preview = document.createElement(selectedMedia.type === 'video' ? 'video' : 'img');
@@ -962,7 +966,7 @@ function buildCompactSceneImagePrompt(plan, scene) {
         preview.src = selectedMedia.preview || selectedMedia.url;
         preview.alt = 'Preview of the visual assigned to scene ' + (index + 1);
         if (selectedMedia.type === 'video') { preview.controls = true; preview.playsInline = true; }
-        card.append(preview);
+        fields.append(preview);
       }
       if (selectedMedia?.type === 'video') {
         const trimRow = document.createElement('div');
@@ -979,17 +983,18 @@ function buildCompactSceneImagePrompt(plan, scene) {
           label.append(input); return label;
         };
         trimRow.append(makeTrimField('Video in-point (sec)', 'mediaTrimStartSeconds', '0'), makeTrimField('Video out-point (sec)', 'mediaTrimEndSeconds', '0 = full clip'));
-        card.append(trimRow);
+        fields.append(trimRow);
         const trimHint = document.createElement('p'); trimHint.className = 'free-edit-note';
         trimHint.textContent = 'Trim applies to this scene only. Leave out-point at 0 to use the full source video.';
-        card.append(trimHint);
+        fields.append(trimHint);
       }
       if (!mediaItems.length) {
         const mediaHint = document.createElement('p');
         mediaHint.className = 'free-edit-note';
         mediaHint.textContent = 'Add local visuals above or wait for stock visuals to load to assign one to this scene.';
-        card.append(mediaHint);
+        fields.append(mediaHint);
       }
+      card.append(details);
       list.append(card);
     });
   }
