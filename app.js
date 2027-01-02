@@ -79,15 +79,21 @@ const renderHistoryList = document.querySelector('#renderHistoryList');
 const downloadLink = document.querySelector('#downloadLink');
 const thumbnailPreview = document.createElement('img');
 thumbnailPreview.className = 'thumbnail-preview';
-thumbnailPreview.alt = 'Video thumbnail preview';
+thumbnailPreview.alt = 'Professional 16:9 video thumbnail preview';
 thumbnailPreview.hidden = true;
-const thumbnailDownloadLink = document.createElement('a');
-thumbnailDownloadLink.className = 'download-link';
+const thumbnailStudio = document.querySelector('#thumbnailStudio');
+const thumbnailStudioPreview = document.querySelector('#thumbnailStudioPreview');
+const thumbnailHeadline = document.querySelector('#thumbnailHeadline');
+const thumbnailKicker = document.querySelector('#thumbnailKicker');
+const thumbnailTheme = document.querySelector('#thumbnailTheme');
+const regenerateThumbnailButton = document.querySelector('#regenerateThumbnail');
+const thumbnailDownloadLink = document.querySelector('#thumbnailDownloadLink');
 thumbnailDownloadLink.download = 'neovidai-thumbnail.png';
-thumbnailDownloadLink.textContent = 'Download video thumbnail (PNG)';
+thumbnailDownloadLink.textContent = 'Download professional thumbnail (PNG)';
 thumbnailDownloadLink.hidden = true;
-downloadLink.insertAdjacentElement('afterend', thumbnailPreview);
-thumbnailPreview.insertAdjacentElement('afterend', thumbnailDownloadLink);
+thumbnailStudioPreview?.append(thumbnailPreview);
+let thumbnailSourceBlob = null;
+let thumbnailDesignBusy = false;
 const draftPreview = document.createElement('video');
 draftPreview.className = 'draft-preview';
 draftPreview.controls = true;
@@ -380,10 +386,38 @@ let draftBlob = null;
 function clearThumbnail() {
   if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
   thumbnailUrl = null;
+  thumbnailSourceBlob = null;
   thumbnailPreview.hidden = true;
   thumbnailDownloadLink.hidden = true;
+  if (thumbnailStudio) thumbnailStudio.hidden = true;
   thumbnailPreview.removeAttribute('src');
   thumbnailDownloadLink.removeAttribute('href');
+}
+
+async function refreshProfessionalThumbnail() {
+  if (!thumbnailSourceBlob || !window.NEOVIDAIThumbnailStudio || thumbnailDesignBusy) return;
+  thumbnailDesignBusy = true;
+  if (regenerateThumbnailButton) { regenerateThumbnailButton.disabled = true; regenerateThumbnailButton.textContent = 'Designing thumbnail…'; }
+  try {
+    const blob = await window.NEOVIDAIThumbnailStudio.createThumbnail({
+      imageBlob: thumbnailSourceBlob,
+      title: thumbnailHeadline?.value || currentPlan?.title || planTitle?.textContent || 'A story worth watching',
+      kicker: thumbnailKicker?.value || '',
+      theme: thumbnailTheme?.value || 'cinematic'
+    });
+    if (thumbnailUrl) URL.revokeObjectURL(thumbnailUrl);
+    thumbnailUrl = URL.createObjectURL(blob);
+    thumbnailPreview.src = thumbnailUrl;
+    thumbnailPreview.hidden = false;
+    thumbnailDownloadLink.href = thumbnailUrl;
+    thumbnailDownloadLink.hidden = false;
+    thumbnailStudio.hidden = false;
+  } catch (error) {
+    showToast(error.message || 'Thumbnail design failed.');
+  } finally {
+    thumbnailDesignBusy = false;
+    if (regenerateThumbnailButton) { regenerateThumbnailButton.disabled = false; regenerateThumbnailButton.textContent = '✦ Update thumbnail design'; }
+  }
 }
 
 function clearRenderedDraft() {
@@ -970,6 +1004,8 @@ document.querySelector('.icon-button[aria-label="Notifications"]')?.addEventList
   field?.addEventListener('change', savePublishingMetadata);
 });
 publishPlatform?.addEventListener('change', updatePublishingPlatformUI);
+regenerateThumbnailButton?.addEventListener('click', refreshProfessionalThumbnail);
+thumbnailHeadline?.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); refreshProfessionalThumbnail(); } });
 
 generatePublishMetadataButton?.addEventListener('click', () => {
   const active = window.neovidaiPlan || currentPlan;
@@ -2294,11 +2330,12 @@ renderButton.addEventListener('click', async () => {
     downloadLink.href = draftUrl;
     downloadLink.hidden = false;
     if (renderResult.thumbnail) {
-      thumbnailUrl = URL.createObjectURL(renderResult.thumbnail);
-      thumbnailPreview.src = thumbnailUrl;
-      thumbnailPreview.hidden = false;
-      thumbnailDownloadLink.href = thumbnailUrl;
-      thumbnailDownloadLink.hidden = false;
+      thumbnailSourceBlob = renderResult.thumbnail;
+      if (thumbnailHeadline) thumbnailHeadline.value = String(currentPlan?.title || planTitle?.textContent || 'A story worth watching').slice(0, 110);
+      if (thumbnailKicker) thumbnailKicker.value = '';
+      if (thumbnailTheme) thumbnailTheme.value = currentPlan?.creativeDirection === 'documentary' ? 'documentary' : 'cinematic';
+      if (thumbnailStudio) thumbnailStudio.hidden = false;
+      await refreshProfessionalThumbnail();
     }
     // A YouTube upload requires the HTTPS MP4 asset created by Cloudinary.
     // Keep the upload action visible after rendering so the creator can create
