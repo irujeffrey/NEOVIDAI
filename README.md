@@ -102,7 +102,7 @@ Publishing must remain a separate, explicit approval step. Do not auto-publish a
 
 ## Current workflow notes
 
-- Jingle Studio is available from the main navigation alongside Creator Studio.
+- Jingle Studio is available from the main navigation alongside Creator Studio. The scene editor also exposes the AI video clip request control; generation remains unavailable until a free provider is configured.
 - TikTok, Instagram and Facebook support downloadable publishing-preparation packages. YouTube is the only connected direct-publishing integration.
 - The Settings page in the app contains a plain-language feature guide covering demo-plan limitations, local media persistence, WebM export, provider requirements and publishing boundaries.
 
