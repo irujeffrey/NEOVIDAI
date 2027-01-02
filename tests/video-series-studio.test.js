@@ -78,7 +78,9 @@ test('series parts render independently with generated visuals, per-part cancell
   assert.ok(script.includes("fetch('/api/generate-image'"));
   assert.ok(script.includes('part.renderCancelled'));
   assert.ok(script.includes('shouldCancel: () => part.renderCancelled'));
-  assert.ok(script.includes('window.neovidaiRenderSeriesPart'));
+  assert.ok(script.includes('window.neovidaiRenderVisualDraft(plan'));
+  assert.ok(app.includes('window.neovidaiRenderVisualDraft = renderVisualDraft;'));
+  assert.ok(!script.includes('window.neovidaiRenderSeriesPart'));
   assert.ok(script.includes("download.download = 'neovidai-part-' + (index + 1) + '.webm'"));
   assert.ok(script.includes('part.thumbnailUrl'));
   assert.ok(app.includes('window.neovidaiRenderVisualDraft = renderVisualDraft;'));
