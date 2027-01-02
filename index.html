@@ -129,7 +129,19 @@
         <section class="plan-panel page-view" data-page-view="studio" id="planPanel" hidden>
           <div class="section-heading"><div><p class="eyebrow">Generated plan</p><h2 id="planTitle">Your video plan</h2></div><span class="status-pill green" id="planStatus">Ready to review</span></div>
           <div class="plan-grid">
-            <div class="plan-summary"><span class="plan-label">Hook</span><p id="planHook"></p><div class="plan-meta"><span id="planDuration"></span><span id="planVoice"></span><span id="planMedia"></span></div><button class="primary-button render-button" id="renderButton" type="button">▶ Render free video draft</button><a class="download-link" id="downloadLink" hidden download="neovidai-video-draft.webm">Download video draft →</a><button class="secondary-button upload-button" id="uploadButton" type="button" hidden>Cloud upload disabled in free mode</button><a class="download-link" id="cloudinaryLink" hidden target="_blank" rel="noreferrer">Open saved video →</a></div><section class="render-history" id="renderHistory" hidden><strong>Render history</strong><div id="renderHistoryList"></div></section>
+            <div class="plan-summary"><span class="plan-label">Hook</span><p id="planHook"></p><div class="plan-meta"><span id="planDuration"></span><span id="planVoice"></span><span id="planMedia"></span></div><button class="primary-button render-button" id="renderButton" type="button">▶ Render free video draft</button><a class="download-link" id="downloadLink" hidden download="neovidai-video-draft.webm">Download video draft →</a>
+              <section class="thumbnail-studio" id="thumbnailStudio" hidden aria-labelledby="thumbnailStudioTitle">
+                <div class="thumbnail-studio-heading"><div><p class="eyebrow">Thumbnail studio</p><h3 id="thumbnailStudioTitle">Create a professional cover</h3><p class="muted small">Designed in 16:9 at 1280 × 720 using your video's opening frame. No extra AI service or paid API is required.</p></div><span class="status-pill">YouTube ready</span></div>
+                <div class="thumbnail-studio-preview" id="thumbnailStudioPreview"></div>
+                <div class="thumbnail-studio-controls">
+                  <label for="thumbnailHeadline">Thumbnail headline<input id="thumbnailHeadline" type="text" maxlength="110" placeholder="A powerful, short headline"></label>
+                  <label for="thumbnailKicker">Small top label<input id="thumbnailKicker" type="text" maxlength="38" placeholder="DOCUMENTARY / ORIGINAL STORY"></label>
+                  <label for="thumbnailTheme">Design style<select id="thumbnailTheme"><option value="cinematic">Cinematic · Dramatic</option><option value="documentary">Documentary · Premium</option><option value="bold">Bold · High contrast</option><option value="minimal">Minimal · Clean</option></select></label>
+                  <button class="secondary-button" id="regenerateThumbnail" type="button">✦ Update thumbnail design</button>
+                  <a class="download-link" id="thumbnailDownloadLink" hidden download="neovidai-thumbnail.png">Download professional thumbnail (PNG)</a>
+                </div>
+              </section>
+              <button class="secondary-button upload-button" id="uploadButton" type="button" hidden>Cloud upload disabled in free mode</button><a class="download-link" id="cloudinaryLink" hidden target="_blank" rel="noreferrer">Open saved video →</a></div><section class="render-history" id="renderHistory" hidden><strong>Render history</strong><div id="renderHistoryList"></div></section>
             <div class="scene-list" id="sceneList"></div>
           </div>
           <div class="media-strip"><div><span class="plan-label">Media used in render</span><p class="media-note" id="mediaNote">Searching Pixabay for matching visuals…</p></div><div class="media-search"><input id="mediaSearch" type="search" maxlength="180" placeholder="Search stock media for a scene"><button class="secondary-button" id="mediaSearchButton" type="button">Search</button></div><div class="media-grid" id="mediaGrid"></div></div>
@@ -299,7 +311,8 @@
     </div>
     <dialog class="auth-dialog" id="authDialog"><form id="authForm" class="auth-card"><button type="button" class="dialog-close" id="closeAuth" aria-label="Close">×</button><p class="eyebrow">Creator account</p><h2>Sign in to NEOVIDAI</h2><p class="muted">Optional cloud sync for your private projects and future connected channels. Local projects work without signing in.</p><label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="username" required placeholder="you@example.com"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" required placeholder="Your password"><button class="primary-button" type="submit" id="authSubmit">Sign in</button><p class="auth-help" id="authHelp">Personal account access is configured through Supabase.</p></form></dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="youtube-category.js"></script>\n    <script src="app.js"></script>
+    <script src="youtube-category.js"></script>
+    <script src="thumbnail-studio.js"></script>\n    <script src="app.js"></script>
     <script src="free-editor.js?v=20261223-1"></script>
     <script src="jingle-studio.js"></script>
     <script src="video-series.js"></script>
