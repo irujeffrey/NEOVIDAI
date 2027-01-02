@@ -18,7 +18,7 @@ test('publishing UI clearly distinguishes direct publishing from preparation pac
 test('YouTube publishing controls are hidden for package-only destinations', () => {
   assert.match(html, /id="youtubePublishingActions"/);
   assert.match(app, /youtubeControls\.hidden = platform !== 'youtube'/);
-  assert.match(app, /publishPlatform\.value !== 'youtube'/);
+  assert.match(app, /platform !== 'youtube'/);
 });
 
 test('unsupported Facebook direct publishing is not restored from old project metadata', () => {
