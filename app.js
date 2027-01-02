@@ -1846,6 +1846,18 @@ function buildCaptionSegments(text, durationSeconds) {
   });
 }
 
+function waitForRecorderFinalization(finished, timeoutMs = 20000) {
+  let timeoutId;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = window.setTimeout(() => {
+      reject(new Error('Your browser did not finish encoding the video in time. The render was stopped safely. Try Standard quality, a shorter video, or fewer large media files.'));
+    }, timeoutMs);
+  });
+  return Promise.race([finished, timeout]).finally(() => {
+    if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+  });
+}
+
 async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
   const isCancelled = () => typeof options.shouldCancel === 'function' ? Boolean(options.shouldCancel()) : renderCancelRequested;
   const renderFormat = ['landscape', 'square', 'portrait'].includes(options.format) ? options.format : format.value;
@@ -1955,7 +1967,7 @@ async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
   };
   const abortRender = async (message) => {
     try { if (recorder.state !== 'inactive') recorder.stop(); } catch {}
-    await finished.catch(() => {});
+    await waitForRecorderFinalization(finished, 5000).catch(() => {});
     await cleanupRender();
     throw new Error(message);
   };
@@ -2136,14 +2148,14 @@ async function renderVisualDraft(plan, onProgress = () => {}, options = {}) {
     onProgress(Math.min(1, elapsedBeforeScene / totalDuration), index + 1, scenes.length);
   }
   recorder.stop();
-  const result = await finished;
+  const result = await waitForRecorderFinalization(finished, 20000);
   if (isCancelled()) throw new Error('Render cancelled by creator.');
   const thumbnail = thumbnailPromise ? await thumbnailPromise : null;
   await cleanupRender();
   return { video: result, thumbnail };
   } catch (error) {
     try { if (recorder.state !== 'inactive') recorder.stop(); } catch {}
-    await finished.catch(() => {});
+    await waitForRecorderFinalization(finished, 5000).catch(() => {});
     await cleanupRender();
     throw error;
   }
