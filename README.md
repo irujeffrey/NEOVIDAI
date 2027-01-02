@@ -20,7 +20,7 @@ The codebase is currently a small, root-level application. It does **not** yet u
 
 ## Local development
 
-Requirements: Node.js 18 or newer. No package installation is currently required. The local server reads a root `.env` file if present; `.env` is ignored by Git.
+Requirements: Node.js 26.x (matching `package.json`). No package installation is currently required. The local server reads a root `.env` file if present; `.env` is ignored by Git.
 
 Run the local server:
 
@@ -93,7 +93,7 @@ See [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). Create a Supabase projec
 - AI-generated video generation is not yet integrated. AI-generated still scene visuals are available through Cloudflare Workers AI (FLUX Schnell), subject to the account's provider limits.
 - A searchable, persistent cloud asset library; current user media and narration uploads are local to the browser session.
 - Reliable cross-browser MP4 export; current browser render produces WebM. Caption timing is audio-derived when a reviewed audio transcript is available; otherwise it uses estimated scene timing.
-- YouTube upload/publishing is available for Cloudinary MP4 drafts after explicit creator approval; scheduling and thumbnail uploads remain out of scope.
+- YouTube upload/publishing is available for Cloudinary MP4 drafts after explicit creator approval. YouTube scheduling and custom thumbnail uploads are supported; scheduling uses the creator-selected time and thumbnails are uploaded after the video is available.
 - Facebook Pages connection and publishing.
 - Production monitoring, rate limiting, abuse protection, and complete deployment checks.
 
