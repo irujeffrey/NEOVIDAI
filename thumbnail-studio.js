@@ -40,9 +40,10 @@
     });
   }
 
-  async function createThumbnail({ imageBlob, title, kicker, theme = 'cinematic' }) {
-    if (!(imageBlob instanceof Blob) || !imageBlob.type.startsWith('image/')) throw new Error('A rendered video frame is required to design the thumbnail.');
-    const image = await loadImage(imageBlob);
+  async function createThumbnail({ imageBlob, artworkBlob, title, kicker, theme = 'cinematic' }) {
+    const backgroundBlob = artworkBlob instanceof Blob && artworkBlob.type.startsWith('image/') ? artworkBlob : imageBlob;
+    if (!(backgroundBlob instanceof Blob) || !backgroundBlob.type.startsWith('image/')) throw new Error('Generate original artwork or render a video frame before designing the thumbnail.');
+    const image = await loadImage(backgroundBlob);
     const canvas = document.createElement('canvas');
     canvas.width = 1280;
     canvas.height = 720;
