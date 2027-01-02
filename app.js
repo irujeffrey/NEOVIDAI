@@ -118,6 +118,7 @@ const publishHashtags = document.querySelector('#publishHashtags');
 const publishTags = document.querySelector('#publishTags');
 const generatePublishMetadataButton = document.querySelector('#generatePublishMetadata');
 const youtubeCategory = document.querySelector('#youtubeCategory');
+const youtubeCategoryHint = document.querySelector('#youtubeCategoryHint');
 const youtubeMadeForKids = document.querySelector('#youtubeMadeForKids');
 const youtubeSyntheticMedia = document.querySelector('#youtubeSyntheticMedia');
 const youtubeLanguage = document.querySelector('#youtubeLanguage');
@@ -443,6 +444,9 @@ function renderPublishingPanel(plan) {
     renderPublishingHistory(null);
     return;
   }
+  const category = window.NEOVIDAIYouTubeCategory?.chooseYouTubeCategory(plan) || { id: '24', name: 'Entertainment' };
+  if (youtubeCategory) youtubeCategory.value = category.id;
+  if (youtubeCategoryHint) youtubeCategoryHint.textContent = 'Automatically selected: ' + category.name + '. You can change it before publishing.';
   const metadata = getPublishingMetadata(plan);
   publishPlatform.value = metadata.platform;
   publishTitle.value = metadata.title;
@@ -1502,6 +1506,9 @@ publishYoutubeButton?.addEventListener('click', async () => {
     showToast('Render your video and save it to Cloudinary before publishing.');
     return;
   }
+  const category = window.NEOVIDAIYouTubeCategory?.chooseYouTubeCategory(active) || { id: '24', name: 'Entertainment' };
+  if (youtubeCategory) youtubeCategory.value = category.id;
+  if (youtubeCategoryHint) youtubeCategoryHint.textContent = 'Automatically selected: ' + category.name + '. You can change it before publishing.';
   const isScheduled = youtubePublishMode?.value === 'schedule';
   let publishAt = null;
   if (isScheduled) {
